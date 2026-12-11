@@ -4,6 +4,7 @@ import { request as httpsRequest } from 'node:https';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getText } from './fetchText';
+import { APP_UPDATES } from '../shared/buildFeatures';
 import { reduceStatus, clampPercent, isNewerRelease, installerUrl, isInstallRefusal, shouldMarkJustUpdated, REPO, type UpdateStatus } from '../shared/updateState';
 
 /**
@@ -47,6 +48,8 @@ import { reduceStatus, clampPercent, isNewerRelease, installerUrl, isInstallRefu
  *      downgrade is per-check, not a permanent latch.
  */
 
+/** What every update action answers while APP_UPDATES is off. */
+const OWN_VERSION = { ok: false, error: "This is the owner's own version: it is never replaced by the original." };
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h
 const FALLBACK_CACHE_MS = 60 * 60 * 1000;     // 1h between releases/latest polls
 
@@ -392,6 +395,7 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
 
   // IPC surface is registered unconditionally so the renderer can always call it.
   ipcMain.handle('update:restartAndInstall', async () => {
+    if (!APP_UPDATES) return OWN_VERSION;
     // Re-entry guard: a restart is already in flight. Firing quitAndInstall a
     // second time hits a native command Squirrel has already disabled and it
     // throws "The command is disabled and cannot be executed", the recurring
@@ -417,10 +421,12 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
     }
   });
   ipcMain.handle('update:checkNow', async () => {
+    if (!APP_UPDATES) return OWN_VERSION;
     if (!app.isPackaged) return { ok: false, error: 'dev build: updates are only checked in packaged apps' };
     return runCheck();
   });
   ipcMain.handle('update:download', async () => {
+    if (!APP_UPDATES) return OWN_VERSION;
     if (!app.isPackaged) return { ok: false, error: 'dev build: updates are only downloaded in packaged apps' };
     return runDownload();
   });
@@ -499,11 +505,13 @@ export function initAutoUpdater(getWebContents: () => WebContents | null): void 
     // the only trace the manual path leaves in updater.log. Nothing depends on
     // it and openExternal has already been decided above.
     const asset = /\/releases\/download\/v([0-9][^/]*)\//.exec(href);
+    if (asset && !APP_UPDATES) return OWN_VERSION;
     if (asset) logLine(`manual download opened: ${asset[1]}`);
     void shell.openExternal(href);
     return { ok: true };
   });
 
+  if (!APP_UPDATES) return;
   if (!app.isPackaged) return;
   if (started) return;
   started = true;

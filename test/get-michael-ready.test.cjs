@@ -109,7 +109,7 @@ test('setup ends on the Ready step with Claude, and Open the office waits for it
   // Value: protects=an owner whose Michael runs on another engine still has a way out of setup; fails_when=the permissions Finish button is removed or tied to Claude, so with no Ready step the last step has neither Next nor Finish; why_new=only the Claude path was pinned; seam=none (source pin, the renderer has no DOM harness)
   assert.match(w, /\{step !== lastStep && step !== 'resume' && \(/, 'Next hides only on the real last step');
   assert.match(w, /\{step === 'permissions' && lastStep === 'permissions' && \(\s*<PixelButton variant="primary" size="md" onClick=\{finish\}/);
-  assert.match(w, /const steps: readonly Step\[\] = withReady \? ORDERED_STEPS : ORDERED_STEPS\.filter\(\(s\) => s !== 'ready'\);/, 'the counter does not promise a step that never comes');
+  assert.match(w, /const steps: readonly Step\[\] = ORDERED_STEPS\.filter\(\(s\) => \(withReady \|\| s !== 'ready'\)/, 'the counter does not promise a step that never comes');
 });
 
 test('Ask me holds one card, counted, until Michael can start, and Claude turning ready restarts everyone on it', () => {

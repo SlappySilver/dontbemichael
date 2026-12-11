@@ -35,6 +35,9 @@ function loadCards(): Promise<Map<string, AgentDefinitionV2>> {
 export async function readWorkStyleOffers(): Promise<WorkStyleOffer[]> {
   const [map, config] = await Promise.all([loadCards(), window.cth.getConfig()]);
   const c = config as { businessType?: string; businessName?: string; businessCity?: string; workStyleUpdatesDecided?: Record<string, string> };
+  // Last session's people are still listed until the app has looked who runs: an offer for
+  // one of them opened by itself and asked Claude with nobody started (owner, 2026-12-10).
+  if (useStore.getState().godStatus === 'checking') return [];
   return workStyleOffers(useStore.getState().agents, map, c.businessType, { name: c.businessName, city: c.businessCity }, { ...c.workStyleUpdatesDecided, ...decidedHere });
 }
 

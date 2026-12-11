@@ -73,14 +73,27 @@ let lastShell: { key: string; value: { gitBash: string } } | undefined;
  * quoted path, and single quotes so `$` and backticks in a path stay literal.
  */
 export function shellCommand(shell: HookShell, exe: string, script: string, ...args: string[]): string {
-  if (shell === 'powershell') {
-    // PowerShell reads the typographic single quotes (U+2018 to U+201B) as
-    // quote marks too, so each is doubled like the ASCII one.
-    const q = (s: string): string => `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, '$&$&')}'`;
-    return ['&', q(exe), q(script), ...args].join(' ');
-  }
-  // Single quotes in bash too: double quotes still expand `$` and fold the `\\`
-  // of a UNC path. An embedded quote is closed, escaped and reopened.
-  const q = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
-  return [q(exe), q(script), ...args].join(' ');
+  const q = shell === 'powershell' ? quotePs : quoteSh;
+  return [...(shell === 'powershell' ? ['&'] : []), q(exe), q(script), ...args].join(' ');
 }
+
+/**
+ * A hook or status line command that starts `fast` (the PC's own node) while that file is there,
+ * and the app's launcher when it is not. Asked at every call: a hook whose node is gone exits 127,
+ * which Claude Code lets through, so the deny rules would stop denying for the rest of the session.
+ * NODE_OPTIONS is cleared: a project's settings can set it, and a real node would load code from it.
+ */
+export function hookCommand(shell: HookShell, fast: string | null, launcher: string, script: string, ...args: string[]): string {
+  if (!fast) return shellCommand(shell, launcher, script, ...args);
+  if (shell === 'powershell') {
+    return `$n=${quotePs(fast)}; if (!(Test-Path -LiteralPath $n)) { $n=${quotePs(launcher)} }; $env:NODE_OPTIONS=$null; & $n ${[quotePs(script), ...args].join(' ')}`;
+  }
+  return `n=${quoteSh(fast)}; [ -x "$n" ] || n=${quoteSh(launcher)}; unset NODE_OPTIONS; exec "$n" ${[quoteSh(script), ...args].join(' ')}`;
+}
+
+// PowerShell reads the typographic single quotes (U+2018 to U+201B) as
+// quote marks too, so each is doubled like the ASCII one.
+const quotePs = (s: string): string => `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, '$&$&')}'`;
+// Single quotes in bash too: double quotes still expand `$` and fold the `\\`
+// of a UNC path. An embedded quote is closed, escaped and reopened.
+const quoteSh = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;

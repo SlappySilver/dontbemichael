@@ -42,6 +42,16 @@ useStore.setState({
   godStatus: 'ready'
 } as never);
 
+// ?team=16&working=3: that many people, the first so many at work, everyone else idle (tools/measure-idle-draw.mjs).
+if (params.has('team') || params.has('working')) {
+  const base = useStore.getState().agents;
+  const size = Number(params.get('team') ?? base.length), busy = Number(params.get('working') ?? 0);
+  useStore.setState({ agents: Array.from({ length: size }, (_, i) => {
+    const a = base[i] ?? { ...base[1 + (i % (base.length - 1))], id: `extra${i}`, name: `Extra ${i}` };
+    return { ...a, status: i < busy ? 'working' : 'idle', action: i < busy ? a.action || 'At work' : '' };
+  }) } as never);
+}
+
 /** What each person is doing on a normal day, so the opening can restore it. */
 const normal = new Map(useStore.getState().agents.map((a) => [a.id, { status: a.status, action: a.action }]));
 

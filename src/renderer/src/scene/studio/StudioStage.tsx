@@ -239,6 +239,8 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
   const paused = docHidden || floorView !== 'office';
+  // Nobody at work: the board's cards in progress stand still too. Everything else that moves belongs to one busy desk or asks for the owner.
+  const calm = !agents.some((a) => ACTIVE.has(a.status) && a.status !== 'blocked');
   const svgRef = useRef<SVGSVGElement | null>(null);
   useEffect(() => {
     const svg = svgRef.current;
@@ -300,7 +302,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   // a pod's when the first of its people is in, Michael's office when he is.
   const away = useClockingIn(agents);
   const godStatus = useStore((s) => s.godStatus);
-  const hubAway = godStatus === 'booting' || (!!god && away.has(god.id));
+  const hubAway = godStatus !== 'ready' || (!!god && away.has(god.id));
   const kickoff = useKickoff(plan.pods, paused);
   const hour = useHour();
   const night = hour >= 19 || hour < 6;
@@ -428,6 +430,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
         }} />
         <svg
           ref={svgRef}
+          data-calm={calm ? '' : undefined}
           aria-hidden="true"
           viewBox={`0 0 ${STAGE_W} ${STAGE_H}`}
           width={STAGE_W * k}

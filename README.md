@@ -1,3 +1,11 @@
+> **This is a fork** of [Don't Be Michael](https://github.com/agentvivekkumar/dontbemichael) by Vivek Kumar, not the original project.
+> It is not made or supported by the original authors. Changes in this fork (see [CHANGELOG](./CHANGELOG.md), 0.6.0 and 0.7.0):
+>
+> - Opening the app starts nobody; Michael starts members when a job needs them, and stops them after.
+> - A lighter app, projects, and crews of makers.
+> - An Android app that shows the office, with alerts you choose, at home or away (through an optional relay in your own Cloudflare account, see [relay/README.md](./relay/README.md)).
+> - This fork does not update itself from the original project's releases.
+
 <div align="center">
 
 <picture>

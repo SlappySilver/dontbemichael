@@ -3,14 +3,9 @@ appId: io.github.agentvivekkumar.dontbemichael
 productName: "Don't Be Michael"
 copyright: Copyright © 2026 Vivek Kumar
 
-# Where electron-updater looks for new versions (latest*.yml + assets on GitHub
-# releases). The release workflow still uploads assets itself (--publish never);
-# this block only stamps app-update.yml into the packaged app so the updater
-# knows which repo to poll.
-publish:
-  provider: github
-  owner: agentvivekkumar
-  repo: dontbemichael
+# This fork: no update address goes into the package, so the
+# original project's releases can never replace it.
+publish: null
 
 # Bake the update toast's "What's new" list straight into latest*.yml.
 #

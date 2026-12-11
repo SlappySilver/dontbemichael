@@ -18,7 +18,7 @@ import { freshOfficeTime } from '../../../shared/officeTime';
 import { heldByBreak } from '../../../shared/officeBreak';
 import { getOfficeBreak } from '@/components/OfficeBreakNotice';
 import { resolveGodName } from '../../../shared/godIdentity';
-import { acquireTerminal, resetTerminal, isTerminalAutomationSafe, hasTerminalDraft } from '@/components/terminalPool';
+import { acquireTerminal, disposeTerminal, resetTerminal, isTerminalAutomationSafe, hasTerminalDraft } from '@/components/terminalPool';
 import { canDeliverToAgent, deliverWithAcknowledgement, checkPrecondition, startWaveHold, START_RELEASE_GRACE_MS, START_WINDOW_MS } from './queueDelivery';
 import { RunningToolCalls } from './runningToolCalls';
 import { DEFAULT_CHARACTER, HIREABLE_CAST, type OfficeCharacterName } from '@/scene/office/cast';
@@ -32,6 +32,7 @@ import { ACTION_AT_PROMPT, ACTION_CLOCKING_IN } from '@/store/store';
 import { engineStarted } from '@/shell/clockingIn';
 import { teamWillStart } from '@/shell/firstDay';
 import { ENGINE_READY_EVENT } from '@/shell/useNeedsYou';
+import { restoreInFlight } from './useRestoreTeam';
 import { seedStarterJobs } from '@/shell/seedStarterJobs';
 import { PromptSubmits, confirmSubmit } from '../../../shared/submitConfirm';
 import { isTerminalPrompt } from '../../../shared/hookEvents';
@@ -319,7 +320,11 @@ async function startBusinessTeam(config: HarnessConfig): Promise<void> {
   // Research, when the owner picked it in the Team step (issue #230): started
   // with the first run even when no other member was picked.
   if (team.length === 0 || retry?.size === 0) {
-    if (!retry) await startPickedResearch(config);
+    if (!retry) {
+      await startPickedResearch(config);
+      // Started once, like a team: Michael's next start does not bring Research back.
+      await window.cth.updateConfig({ businessTeamStarted: true }).catch((e: unknown) => console.warn('[team] could not save the team start:', e));
+    }
     return;
   }
 
@@ -524,7 +529,7 @@ async function respawnResumed(a: Agent, ptyId: string): Promise<{ ok: boolean; e
     ? { id: a.id, name: a.name, cwd, provider, isGod: true, role: roleForHiveSpawn(a) }
     : a.isAssistant
     ? { id: a.id, name: a.name, cwd, provider, isAssistant: true, role: roleForHiveSpawn(a) }
-    : { id: a.id, name: a.name, cwd, provider, role: roleForHiveSpawn(a) };
+    : { id: a.id, name: a.name, cwd, provider, role: roleForHiveSpawn(a), roleKey: a.sourceCard };
   // Spawn at the terminal's real grid so the TUI's absolute cursor moves land
   // in the right cells (a size mismatch scatters the redraw).
   const entry = acquireTerminal(ptyId);
@@ -545,6 +550,40 @@ async function respawnResumed(a: Agent, ptyId: string): Promise<{ ok: boolean; e
     resume: true,
     hive
   });
+}
+
+/** A member's terminal is gone: his card leaves the floor for the list Restore team starts from. */
+export function memberStopped(id: string): void {
+  const st = useStore.getState();
+  const ptyId = st.agents.find((a) => a.id === id)?.ptyId;
+  if (!ptyId) return;
+  st.reconcileWithLivePtys(st.agents.flatMap((a) => (a.ptyId && a.id !== id ? [a.ptyId] : [])));
+  disposeTerminal(ptyId);
+}
+
+/** Office control: start one member the way Restore team does (his own id,
+ *  folder, command and model, his last session resumed). He is put on the floor
+ *  first, so a window that reloads during the start still shows him. */
+export async function startMember(id: string): Promise<{ ok: boolean; error?: string }> {
+  const st = useStore.getState();
+  const has = (x: Agent): boolean => x.id === id;
+  const closed = !st.agents.some(has) && st.archivedAgents.some(has);
+  const a = st.agents.find(has) ?? st.archivedAgents.find(has) ?? st.restorableAgents.find(has);
+  if (!a) {
+    // Michael has no card until his first start; his own start path makes it.
+    if (id === 'god') { st.requestMichaelStart(); return { ok: true }; }
+    return { ok: false, error: 'the office screen does not know this member' };
+  }
+  if (restoreInFlight()) return { ok: false, error: 'the team is being restored right now; ask again in a minute' };
+  const ptyId = a.ptyId ?? `pty-${a.id}`;
+  const live = { ptyId, archived: false, status: 'idle' as const, action: ACTION_CLOCKING_IN, currentStation: 'desk' as const, carrying: undefined, recentTextTs: Date.now() };
+  if (st.agents.some(has)) st.updateAgent(id, live);
+  else st.addAgent({ ...a, ...live }, { select: false });
+  let res: { ok: boolean; error?: string };
+  try { res = await respawnResumed({ ...a, ptyId }, ptyId); } catch (e) { res = { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+  if (res.ok) return { ok: true };
+  if (closed) useStore.getState().archiveAgent(id); else memberStopped(id);
+  return { ok: false, error: res.error ?? 'it would not start' };
 }
 
 export function useHive(config: HarnessConfig | null): void {
@@ -646,51 +685,79 @@ export function useHive(config: HarnessConfig | null): void {
   useEffect(() => {
     if (!config?.onboardingComplete || !config.harnessHome) return;
     let cancelled = false;
-    useStore.getState().setGodStatus('booting');
+    const godProvider = config.godProvider ?? 'claude';
+    const godModel = config.godModel;
+    const command = buildSpawnCommand(config, godModel, godProvider);
+    // Decision 44: on a business install Michael works in the business folder,
+    // his own private folder holding his team's (folderAccess.ts), not the
+    // hive's plumbing. Main makes that call and reports where he started.
+    // Older installs have none and keep the harness folder, exactly as before.
+    const requestedCwd = config.businessFolder || config.harnessHome;
+    // A prior rename (Edit Agent panel → renameAgent() → hive.ts's renameAgent())
+    // persists straight into registry.json, so read it back here rather than
+    // hardcoding DEFAULT_GOD_NAME below — otherwise a custom name reverts on
+    // every respawn even though the registry still has it right.
+    const readName = async (): Promise<string> =>
+      resolveGodName((await window.cth.hiveRegistry().catch(() => null))?.agents?.[GOD_ID]?.name);
+    const card = (cwd: string, name: string): Agent => ({
+      id: GOD_ID,
+      name,
+      character: 'michael',
+      accent: 'lemon',
+      description: 'office manager: runs the floor, triages requests, and brings you only the critical calls',
+      project: 'hive',
+      tmuxTarget: '',
+      cwd,
+      status: 'idle',
+      action: 'running the floor',
+      progress: 0,
+      currentStation: 'desk',
+      ptyId: GOD_PTY,
+      command: command.trim(),
+      provider: godProvider,
+      model: godModel,
+      isGod: true,
+      recentTextTs: Date.now()
+    });
     const t = setTimeout(async () => {
       if (cancelled) return;
       const live = await window.cth.listPtys().catch(() => []);
       if (live.some((p) => p.id === GOD_PTY)) { // already running — keep restored entry
         if (cancelled) return;
-        // A reload while Michael runs: a team that never started (or members
-        // that failed) still starts, under the same hold (O3, X4). A member
-        // already on the floor is not started twice (teamMemberStart).
-        const fresh = await window.cth.getConfig().catch(() => config);
-        if (cancelled) return;
-        const hold = teamWillStart(fresh);
-        if (hold) useStore.getState().setTeamStarting(true);
+        // A reload while Michael runs. Opening the app starts nobody (owner,
+        // 2026-12-10), so no team is started here either.
+        // A reload in the middle of his start: he runs, but his card was not
+        // saved yet. Without it what the owner sent him is never delivered.
+        if (!useStore.getState().agents.some((a) => a.isGod)) {
+          const name = await readName();
+          if (cancelled) return;
+          if (!useStore.getState().agents.some((a) => a.isGod)) useStore.getState().addAgent(card(requestedCwd, name));
+        }
         useStore.getState().setGodStatus('ready');
-        if (hold) void runTeamStart(fresh, true);
-        else useStore.getState().setTeamStartDone(true);
+        useStore.getState().setTeamStartDone(true);
         return;
       }
+      if (cancelled) return; // a start asked for meanwhile has its own run
+      // Opening the app starts nobody, Michael included (owner, 2026-12-10):
+      // he starts only when asked (wakeMichael, requestMichaelStart).
+      if (michaelStartRequest === 0) {
+        useStore.getState().setGodStatus('asleep');
+        useStore.getState().setTeamStartDone(true);
+        return;
+      }
+      useStore.getState().setGodStatus('booting');
       // His terminal is gone, so the start that made it is over: Start again
       // may start him once more.
       if (michaelStartRequest > 0) godSpawning.current = false;
       // Synchronous guard (no await between check and set) → exactly one spawn.
-      if (cancelled || godSpawning.current) return;
+      if (godSpawning.current) return;
       godSpawning.current = true;
       // Start again keeps what the owner queued for him: the board says it waits.
-      const kept = michaelStartRequest > 0 ? useStore.getState().messageQueues[GOD_ID] : undefined;
-      useStore.getState().removeAgent(GOD_ID); // clear any stale restored entry
-      if (kept?.length) useStore.setState((s) => ({ messageQueues: { ...s.messageQueues, [GOD_ID]: kept } }));
+      // On disk too, so a reload or a quit mid start loses none of it.
+      useStore.getState().removeAgent(GOD_ID, { keepQueue: true }); // clear any stale restored entry
 
-      // A prior rename (Edit Agent panel → renameAgent() → hive.ts's renameAgent())
-      // persists straight into registry.json, so read it back here rather than
-      // hardcoding DEFAULT_GOD_NAME below — otherwise a custom name reverts on
-      // every respawn even though the registry still has it right.
-      const reg = await window.cth.hiveRegistry().catch(() => null);
-      const godName = resolveGodName(reg?.agents?.[GOD_ID]?.name);
-
-      const godProvider = config.godProvider ?? 'claude';
-      const godModel = config.godModel;
-      const command = buildSpawnCommand(config, godModel, godProvider);
+      const godName = await readName();
       const [exe, ...args] = tokenizeCommand(command.trim());
-      // Decision 44: on a business install Michael works in the business folder,
-      // his own private folder holding his team's (folderAccess.ts), not the
-      // hive's plumbing. Main makes that call and reports where he started.
-      // Older installs have none and keep the harness folder, exactly as before.
-      const requestedCwd = config.businessFolder || config.harnessHome!;
       const res = await window.cth.spawnPty({
         id: GOD_PTY,
         cwd: requestedCwd,
@@ -706,7 +773,7 @@ export function useHive(config: HarnessConfig | null): void {
         // the orchestrator's — was lost on every restart.
         resume: true,
         hive: { id: GOD_ID, name: godName, provider: godProvider, cwd: requestedCwd, isGod: true, role: MICHAEL_ROLE }
-      });
+      }).catch((e: unknown): Awaited<ReturnType<typeof window.cth.spawnPty>> => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
       if (cancelled) { godSpawning.current = false; return; }
       if (!res.ok) {
         godSpawning.current = false;
@@ -716,43 +783,27 @@ export function useHive(config: HarnessConfig | null): void {
         useStore.getState().setGodStatus('failed');
         return;
       }
-      const godCwd = res.cwd || requestedCwd;
-      const god: Agent = {
-        id: GOD_ID,
-        name: godName,
-        character: 'michael',
-        accent: 'lemon',
-        description: 'office manager: runs the floor, triages requests, and brings you only the critical calls',
-        project: 'hive',
-        tmuxTarget: '',
-        cwd: godCwd,
-        status: 'idle',
-        action: 'running the floor',
-        progress: 0,
-        currentStation: 'desk',
-        ptyId: GOD_PTY,
-        command: command.trim(),
-        provider: godProvider,
-        model: godModel,
-        isGod: true,
-        recentTextTs: Date.now()
-      };
-      // The opening holds for the team before Michael reads as ready: the
-      // first render after ready used to end it with nobody else on the floor.
-      const hold = teamWillStart(config);
+      const god = card(res.cwd || requestedCwd, godName);
+      // Only the owner's first-ever start (onboarding) brings the picked team:
+      // the opening holds for it before Michael reads as ready.
+      // Read fresh: this window's copy is from before that start.
+      const fresh = await window.cth.getConfig().catch(() => config);
+      if (cancelled) { godSpawning.current = false; return; }
+      const hold = !fresh.businessTeamStarted && teamWillStart(fresh);
       if (hold) useStore.getState().setTeamStarting(true);
       useStore.getState().setGodStartError(null);
       useStore.getState().addAgent(god);
       useStore.getState().setGodStatus('ready');
       // The team picked during onboarding starts once Michael is up, each member
       // inside its own folder. After this they restore like any hired agent.
-      void runTeamStart(config, hold);
+      if (hold) void runTeamStart(fresh, hold);
+      else useStore.getState().setTeamStartDone(true);
 
       // Nothing is typed into Michael's terminal at start (owner cleanup,
-      // 2026-09-25): his startup instructions cover orientation, and the standup
-      // sent when the office opens (standupOnOfficeOpen) gives him his first turn
-      // through the inbox. /remote-control is no longer switched on.
-    }, 1200);
+      // 2026-09-25): his startup instructions cover orientation, and his first
+      // turn comes from the owner's message, through the queue.
+      // At open this only looks whether he runs, so the first card is the true one.
+    }, michaelStartRequest === 0 ? 0 : 1200);
     return () => { cancelled = true; clearTimeout(t); };
   }, [config?.onboardingComplete, config?.harnessHome, michaelStartRequest]);
 
@@ -1368,4 +1419,14 @@ export function useHive(config: HarnessConfig | null): void {
     const iv = setInterval(tick, POLL_MS);
     return () => clearInterval(iv);
   }, [config?.onboardingComplete]);
+
+  // Office control: main asks this screen to start one member and waits for the
+  // answer, and says when one was stopped.
+  useEffect(() => {
+    const offStart = window.cth.onOfficeStart(({ requestId, id }) => {
+      void startMember(id).then((r) => window.cth.officeStartDone({ requestId, ...r }));
+    });
+    const offStopped = window.cth.onOfficeStopped(({ id }) => memberStopped(id));
+    return () => { offStart(); offStopped(); };
+  }, []);
 }

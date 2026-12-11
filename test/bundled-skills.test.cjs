@@ -93,3 +93,14 @@ test('only Codex receives the private skill copy and every provider leaves the u
     });
   }
 });
+
+test('maker skills reach a renamed member by its card key, and nobody else', async (t) => {
+  const { source, hive } = setup(t);
+  skill(source, 'check-a-website');
+  const spawn = async (id, role, roleKey) => (await hive.ensureAgent({ id, name: id, provider: 'codex', cwd: path.join(source, '..', 'Business Folder'), role, roleKey }, { skillsDir: source })).env.CODEX_HOME;
+  const has = (home) => fs.existsSync(path.join(home, 'skills', 'check-a-website'));
+  assert.equal(has(await spawn('wb', 'Renamed job', 'makers/webbuilder')), true);
+  assert.equal(has(await spawn('old', 'Web Builder', undefined)), true, 'hired before: job title');
+  assert.equal(has(await spawn('fin', 'Finance', 'saas-consulting/oscar')), false);
+  assert.equal(fs.existsSync(path.join(await spawn('fin2', 'Finance'), 'skills', 'weekly-report')), true, 'other skills still go to all');
+});

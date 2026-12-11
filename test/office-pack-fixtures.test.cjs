@@ -54,9 +54,9 @@ test('the core pack exists, defines finance, and extends nothing', () => {
   );
 });
 
-test('a business pack merged with core always carries finance', () => {
+test('a business pack merged with core always carries finance (makers does not extend core)', () => {
   const core = validateOfficePack(readPack('core.json'), 'bundled').pack;
-  for (const file of packFiles().filter((f) => f !== 'core.json')) {
+  for (const file of packFiles().filter((f) => f !== 'core.json' && f !== 'makers.json')) {
     const business = validateOfficePack(readPack(file), 'bundled').pack;
     const merged = mergeWithCore(business, core);
     assert.ok(
@@ -140,7 +140,7 @@ test('every character keeps the same job in every business type (the owner\'s ru
   // A business type picks WHICH characters join and how each job reads for that
   // trade; it never gives a character a different job. The folder follows the job.
   const { OFFICE_ROLES } = loadTs('src/shared/officeRoles.ts');
-  for (const file of packFiles()) {
+  for (const file of packFiles().filter((f) => f !== 'makers.json')) { // makers: roles named for their job, not Office cast jobs
     for (const agent of validateOfficePack(readPack(file), 'bundled').pack.agents) {
       const canon = OFFICE_ROLES[agent.character];
       assert.ok(canon, `${file}: ${agent.character} is not in the Office role map`);

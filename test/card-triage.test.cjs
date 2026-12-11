@@ -481,9 +481,11 @@ test('a put back restores the whole Done card, an untriage the whole open card, 
   h2.writeTasks(Array.from({ length: 12 }, (_, i) => card(`p${i}`, { nextAt: '2020-01-06T09:00:00Z' })));
   const { execFileSync } = require('node:child_process');
   const count = () => Number(execFileSync('git', ['-C', h2.root(), 'rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim());
+  await h2.flushCommits(); // commits are async now: let the setup ones land first
   const before = count();
   h2.refreshOwnerRequests();
   assert.equal(inboxOf(h2, 'god').filter((m) => m.subject.startsWith('Next step due')).length, 12);
+  await h2.flushCommits();
   assert.ok(count() - before <= 1, 'one commit for the tick, not one per reminder');
   assert.ok(home);
 });

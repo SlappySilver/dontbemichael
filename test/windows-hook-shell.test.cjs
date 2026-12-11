@@ -144,9 +144,9 @@ test('on Windows with Git Bash found, hooks name bash, keep the quoted form, and
   assert.ok(hooks.length > 0);
   for (const h of hooks) {
     assert.equal(h.shell, 'bash');
-    assert.match(h.command, /^'.+' '.+cth-hook\.cjs'$/, h.command);
+    assert.match(h.command, /^('.+'|n='.+'; \[ -x "\$n" \] \|\| n='.+'; unset NODE_OPTIONS; exec "\$n") '.+cth-hook\.cjs'$/, h.command);
   }
-  assert.match(settings.statusLine.command, /^'.+' '.+cth-hook\.cjs' --status$/);
+  assert.match(settings.statusLine.command, /^('.+'|n='.+'; \[ -x "\$n" \] \|\| n='.+'; unset NODE_OPTIONS; exec "\$n") '.+cth-hook\.cjs' --status$/);
 });
 
 test('a found Git Bash is reused between spawns only while it exists, and none is looked for again', (t) => {

@@ -192,7 +192,7 @@ function officeHours(raw: unknown, out: FieldErrors): OfficeHours | undefined {
  * restating the agent, which is verbose and unmistakable.
  */
 export function mergeWithCore(pack: OfficePack, core: OfficePack): OfficePack {
-  if (pack.businessType === 'core') return pack;
+  if (pack.businessType === 'core' || pack.extends !== 'core') return pack; // a pack that does not extend core (makers) brings no Finance
   const overridden = new Set(pack.agents.map((a) => a.id));
   const inherited = core.agents.filter((a) => !overridden.has(a.id));
   const agents = [...inherited, ...pack.agents];

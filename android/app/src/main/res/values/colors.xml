@@ -1,0 +1,10 @@
+<resources>
+    <color name="bg">#F7F7FB</color>
+    <color name="ink">#1E1B2E</color>
+    <color name="ink2">#4A4660</color>
+    <color name="accent">#4338CA</color>
+    <color name="bad">#C8303A</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="field">#FFFFFF</color>
+    <color name="ic_bg">#FFFDF5</color>
+</resources>

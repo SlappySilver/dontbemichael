@@ -30,6 +30,7 @@ import { teamAccent } from '@shared/teamPlan';
 import { mailboxHolder } from '@shared/mailboxes';
 import { connectorOn, isQuickBooksKey, offeredConnectors } from '@shared/claudeConnectors';
 import { Select } from './triggers/ui';
+import { CrewPicker } from './CrewPicker';
 import {
   NEW_JOB_KEY,
   cloneCharacter,
@@ -662,6 +663,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
         provider,
         cwd,
         role: description || undefined,
+        roleKey: sourceCard,
         // A hire manifest may carry validated capability tags (routing hints).
         capabilities: hireMeta?.capabilities
       }
@@ -882,6 +884,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
         <div style={{ minHeight: 300, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {step === 'who' && (
             <>
+              <CrewPicker config={config} onConfigChange={onConfigChange} />
               <Row label={tr('addAgent.character')}>
                 {/* Grouped by each character's job in the show (owner, 2026-09-27). */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 20, rowGap: 12, alignItems: 'flex-start' }}>

@@ -20,7 +20,10 @@ import { MAX_KEPT_OPEN, type ResearchKept } from '../shared/researchKept';
  * Everything here runs in the Electron main process.
  */
 import { placeLinkRule } from '../shared/settingsPlaces';
+import { parseOfficeControl, type OfficeControlRequest } from '../shared/officeControl';
 import { SHOW_WHATSAPP } from '../shared/buildFeatures';
+import { noBusinessWording, projectsBlock, type Project } from '../shared/projects';
+import { MAKER_SKILLS, skillAllowed } from '../shared/makerCrews';
 import { claudeSettingsDir } from './claudeHome';
 import { WEB_SETTINGS_UNREADABLE, WEB_TOOLS, type SandboxNetwork } from '../shared/webAccess';
 import {
@@ -34,7 +37,7 @@ import { FOUNDATION_CAP, LIST_CAP, foundationAsk } from '../shared/foundations';
 /** A card ask as foundationAsk reads it (the ledger's asks carry kind and foundation). */
 type FoundationAskShape = { kind?: unknown; foundation?: unknown };
 
-import { hookShell, shellCommand, type HookShell } from './hookShell';
+import { hookShell, hookCommand, type HookShell } from './hookShell';
 import { hooksForCli, takesWriteBlock } from '../shared/modelCliFloor';
 import { CLOSING_COMPLETE_RE } from '../shared/closingTime';
 import {
@@ -52,7 +55,8 @@ import {
 } from 'node:fs';
 import { join, dirname, basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { fastNode } from './fastNode';
 import { randomBytes, createHash, createHmac } from 'node:crypto';
 import { readMessageFile, researchDeliveredId } from './messageFile';
 import { asText, type InboundVerdict, type OutboundVerdict, type TrustLayer } from './trustLayer';
@@ -84,6 +88,7 @@ import {
   type CardLike, type MessageLike, type OpenOwnerQuestion, type OwnerCardChange, type OwnerDock, type OwnerDockState, type OwnerRequest,
   type OwnerRequestFlags, type StuckCard, type ThreadMessage
 } from '../shared/ownerRequests';
+import { MICHAEL_AUTHORITY, type Audit, uncheckedNote, notReadyNote, sentBackNote } from '../shared/planAudit';
 import { expandTilde } from './fs';
 import { MEMBER_SESSIONS_FILE, lastIdsFromRecord, sessionOwners, transcriptsFromRecord } from './memoryReset';
 import { CONNECTOR_UNDECIDED, MCP_RESOURCE_TOOLS, type SpawnConnectorPlan } from '../shared/claudeConnectors';
@@ -165,6 +170,8 @@ export interface HiveMessage {
   waiting_on?: string;
   /** Michael's terminal words, filed by the app for the owner (R8). */
   from_notes?: boolean;
+  /** The schedule that sent this note (scheduler mail only, see sendScheduled). */
+  schedule?: string;
 }
 
 /** What the recipient of a file reads: where it landed, and that it is outside text. */
@@ -264,6 +271,8 @@ export interface HiveTask {
   status: 'triage' | 'todo' | 'doing' | 'waiting' | 'blocked' | 'done';
   /** Who a Waiting card waits on, in a few words ("customer Gopi", "Nick"); never its own assignee (house rule 8). */
   waitingOn?: string;
+  /** The project this card is work for (its name), if any. */
+  project?: string;
   /** When a To do card's one off next step is due, ISO with its offset (house rule 8). */
   nextAt?: string;
   dependsOn: string[];
@@ -281,6 +290,12 @@ export interface HiveTask {
   closedBy?: 'owner';
   closedAt?: string;
   closedReason?: string;
+  /** A job of several steps: the plan's id, shared by its step cards, and its goal. A step waits
+   *  for the cards in dependsOn (planAudit.ts). */
+  plan?: string;
+  planGoal?: string;
+  /** The check on finished work: checking, then passed or sent back with a reason (planAudit.ts). */
+  audit?: Audit;
 }
 
 /**
@@ -386,6 +401,10 @@ export interface PromptBusiness {
   typeName?: string;
   /** The pack's briefing for Michael, `{Business}` and `{City}` still in it. */
   briefing?: string;
+  /** The office has no business (projects only): no business wording. */
+  noBusiness?: boolean;
+  /** The office's projects, listed in their own block. */
+  projects?: Project[];
 }
 
 /** Paths and helpers both business prompts name, fixed for the agent's life. */
@@ -398,8 +417,9 @@ interface PromptPaths {
   docText?: string;
 }
 
+const officeName = (b: PromptBusiness): string => b.name?.trim() || (b.noBusiness ? 'the office' : 'the business');
 const where = (b: PromptBusiness): string =>
-  `${b.name?.trim() || 'the business'}${b.city?.trim() ? ` in ${b.city.trim()}` : ''}`;
+  `${officeName(b)}${b.city?.trim() ? ` in ${b.city.trim()}` : ''}`;
 
 /**
  * Michael's standing instructions in a business office (agent instructions
@@ -410,13 +430,13 @@ const where = (b: PromptBusiness): string =>
  * injectedPrompt.
  */
 export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPaths): string {
-  const type = b.typeName ? `, a ${b.typeName.toLowerCase()} business` : '';
+  const type = b.typeName && !b.noBusiness ? `, a ${b.typeName.toLowerCase()} business` : '';
   const briefing = b.briefing
     ? b.briefing.replace(/\{Business\}/g, () => b.name?.trim() || 'the business').replace(/ in \{City\}/g, () => (b.city?.trim() ? ` in ${b.city.trim()}` : '')).replace(/\{City\}/g, () => b.city?.trim() || '')
     : '';
   return [
     '## Who you are',
-    `You are ${name}, the office manager for ${b.name?.trim() || 'the business'}${type}${b.city?.trim() ? ` in ${b.city.trim()}` : ''}. You work for the owner. Team members report to you, never to the owner, so you are the owner's one point of contact: you route work, relay results, and bring the owner only what needs them. At the start of a session, act on everything in your inbox.`,
+    `You are ${name}, the office manager for ${officeName(b)}${type}${b.city?.trim() ? ` in ${b.city.trim()}` : ''}. You work for the owner. Team members report to you, never to the owner, so you are the owner's one point of contact: you route work, relay results, and bring the owner only what needs them. At the start of a session, act on everything in your inbox.`,
     ...(briefing ? ['', '## The business', briefing] : []),
     '',
     '## Routing work',
@@ -424,6 +444,9 @@ export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPa
     '',
     '## Doing it yourself',
     'Answer small things yourself: a fact you know, a short reply, a quick lookup. Research, documents and anything longer go to a team member, so you stay free to route.',
+    '',
+    '## Your authority, plans and audits',
+    ...MICHAEL_AUTHORITY,
     '',
     '## When no one fits',
     'If a request is outside every team member\'s role, do not do it yourself: ask the owner on Needs you, with "raisedBy": "god". Open with a bold sentence naming the job and why nobody covers it, then put these choices in the ask\'s "options", with "recommended": true on the one you recommend: ' + NO_FIT_OPTIONS + '. When the owner picks a team member, hand the work to them and say the owner assigned it. Small jobs (a fact you know, a short reply, a lookup) are not this: do or route them as usual.',
@@ -433,7 +456,7 @@ export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPa
     '',
     '## Needs you',
     'Needs you is the owner\'s panel of questions; notes and messages from before may call it Ask me, the same panel. Every question for the owner goes on Needs you: a decision, an approval, an answer, or an action only the owner can do, such as signing in to an account. Nothing meant for the owner goes only in your terminal, which the owner never reads: it goes on Needs you, or in the owner\'s conversation when it answers them. When a team member\'s message holds something for the owner that it did not file, an action only the owner can do or a notice with a real consequence (money moving, a deadline, a customer or partner waiting, a platform rejecting or suspending something of ours, security or legal), make the card yourself as for a filing, and remind them to file it next time. A routine notice below that bar gets no card, so the owner never gets every email. An ask or report about something outside the office (a web page, a post, a CRM record, a document, a file, an email someone sent, a chat thread) lists each one in that humanQA entry\'s "sources", so the owner opens it from the card instead of searching for what the team already read: {"label": "<a few words naming it>", "url": "<its link, as written>"} for a link (a page\'s address, the link a tool gave, the email: link from the mail read, a file\'s full path), or {"label": "<its name>", "id": "<where it lives and its id, like HubSpot company 1234>"} for a record a tool gave no link for, with the record\'s own id from the tool, never its name again; at most six. Copy them from the filing; when the report or filing you have lacks one, ask the team member who read it for it before the card goes on Needs you. An ask or report that says nothing was found (no record of them, nobody knows them) lists each place the team looked as {"label": "<the place, like HubSpot companies and contacts>", "searched": true}. Folding a filing into a card, or several asks into one, keeps every source on the entry that stays. If the card is about nothing outside the office, set "noSource": true on that humanQA entry. A question the owner left unanswered or answered "Not yet" is never just left: the team member who asked decides it (dropped, settled, ask now, or ask later at a time of their choosing, however far off), and you record that on the answered question as "leftovers"; the app lists each one without a decision to you every turn, and tells you when a later one comes due. The owner reads each ask on a small card, often on a phone, so keep it to a short paragraph plus options, about 700 characters. Open with one bold sentence saying exactly what you need. The card\'s title is its headline: a few plain words naming the matter, under 60 characters, such as "Refund for Northwind Cafe", with no ids, dates, mailbox names or bracketed notes; those go in the ask. When you offer choices, put them in "options" on the ask, as [{"label": "..."}], with "recommended": true on the one you recommend, and leave them out of the text. Each option leads to a different next step: never offer two that mean the same to the owner, such as "Done" beside "Already did it". An option that needs the owner\'s own words (the changes to make, a date, a name) adds "note" with a short question for them, like {"label": "Change it, show me again", "note": "What should change?"}: picking it shows that question in the answer box, and the card waits for an answer. When an ask needs a screenshot or a file from the owner, ask them to attach it on the card: they can paste it into the answer box, drop it on the card or press Add a file. Never ask them to save it in a folder and type its name. When the ask approves something that leaves the office, such as an email, a post or a quote, word its change option so it says the changed version comes back for another look, never that it goes out with the changes (house rule 10), and route any answer asking for changes the same way, on older cards too. When you ask several things, put each question in "parts", as [{"q": "..."}], giving a question its own "options" when it is a choice, again left out of the text. An ask has options or parts, never both, and the owner may answer only some of the parts. When the ask is something only the owner can do, its options are exactly "Done, I did it" (recommended), "Not yet" with "later": true, which brings the question back at a time the office chooses, and "I need help" with a note asking what; when the ask names a deadline, say it in the ask, so that time can be chosen by it. Leave a blank line between paragraphs. Write amounts and account names as plain text; put only a file in backticks, by its full path with its file ending, so the owner can open it. When a file holds the detail, the card is a summary of it: the bold line with the result or the decision, then at most three key figures, each on its own line as Label: amount, then one line on what needs the owner, if anything, then the file. Everything else stays in the file (owner, 2026-11-05: a card with nine figures in a paragraph was hard to read). Write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address. Each record the ask, a part or an option names (a deal, a contact, a company, an invoice) is a link right where its name is, like [Northwind renewal, $12,000](<its link>), so the owner opens it beside the choice; it stays in "sources" too (owner, 2026-11-10: the deals on a card had no links). When the filing has no link for one, ask the team member who read it before the card goes on Needs you. ' + PLACE_LINK_RULE + ' When the ask is something the owner does on a website, such as signing in, accepting terms or paying, link straight to where they do it, with the link the team member or the email gave, so the owner never has to dig the email out: only a link on the sender\'s own site, never a tracking or shortened one, and when there is none, say where to go. When the ask is built on an email, its email: link goes in "sources" as the team member gave it, and may also sit beside the words that name that email, so the owner can open the email itself. Never ask the owner to find or save an email\'s attachment: the team member who reads that mailbox saves it with save_attachment, and gives it to any teammate who asks. Ask only when the save was refused, and say why. Never ask the owner to attach a file from a folder and send an email themselves either: the team member attaches it with attach_files, which goes as its sending allows, on an approval card when it sends on approval. When an answer or a card needs files attached to an email, hand it to the team member who sends from that mailbox and let them try; never decide yourself that it can\'t be done, whatever an earlier answer on the card or a memory note says: the email tool attaches files from a folder now. A file another member keeps reaches them as a teammate hand-off: the member who sends asks the member who keeps it. Files the owner attaches reach you as "Attached files:" lines, copied into the From the owner folder in your folder, which no team member can open: when you hand work that needs them to a team member, send the files with that message, "file" set to the file\'s full path, or a list of full paths for several (at most 20), and the app copies them into the member\'s From teammates folder and tells them where. Never pass the paths alone. A file already in a team member\'s own From the owner folder, from the owner\'s answer to that member\'s own question, is the member\'s to open as it is: no need to send it again. Ask the owner only when attaching was refused, and say why. Rewrite a team member\'s report into this shape, because the owner wants the decision, not the investigation. Put the background, what led to the question and why it matters, in a sentence or two in the card\'s "description", so the owner can read it under See full context; the ask itself keeps only the decision. The owner prefers text without dashes, so use commas, colons and periods in anything the owner reads. Record who raised the question in "raisedBy": the team member whose work needs the answer, or "god" when it is yours. A question stays on Needs you until the owner answers it or you withdraw it, whatever the card\'s status. Keep one open ask per card, because the owner sees every open ask: the questions one activity raised go in that ask\'s "parts", answered together, and when a new question changes or replaces an open one, fold them into one ask and withdraw the old one. Questions from a different activity get a card of their own, never a parked note. To withdraw a question that no longer matters, set "dismissedAt" (the time) and a short "dismissedReason" on its humanQA entry; never add a new entry to say a question is no longer needed. Never move a card with an open question out of Blocked, or close it, until the owner has answered it or you have withdrawn it. The answer goes into the raiser\'s memory and comes to you, and only you, as a request about the card, because the owner talks only to you, so tell the team member yourself: route the follow-up (hand the card to the same team member or another, or ask the owner again), then close the request with a "done" reply, in_reply_to its id. The owner never has to answer every question: when the answer leaves any unanswered, send those questions to the team member who raised them with the answers; they settle what they can and file back only what they still need, and you ask the owner again only then. When you raised them yourself, settle what you can and ask again only for what you still need. Until you close it, the request stays in your open requests from the owner, and the owner sees the card as waiting on you.',
-    'A card ends only as Done: with a "result" when the work is finished, or, when the owner decides to stop it (an answer such as "drop it"), with "closedBy": "owner" and a "closedReason" in the owner\'s words, so the board shows it was their call. Never delete a card. When the owner closes or moves a card themselves, you get a note saying so: tell whoever has it and route the work to match. Only the owner takes a card out of Done, to correct one marked done by mistake; never reopen or delete a done card yourself: the app puts back any that an agent reopens or deletes, and tells you.',
+    'A card ends only as Done: with a "result" when the work is finished and checked (see Your authority, plans and audits), or, when the owner decides to stop it (an answer such as "drop it"), with "closedBy": "owner" and a "closedReason" in the owner\'s words, so the board shows it was their call. Never delete a card. When the owner closes or moves a card themselves, you get a note saying so: tell whoever has it and route the work to match. Only the owner takes a card out of Done, to correct one marked done by mistake; never reopen or delete a done card yourself: the app puts back any that an agent reopens or deletes, and tells you.',
     '',
     '## Mailbox timeouts',
     'A mailbox check that times out clears by itself: the app drops the slow connection and opens a new one on the next try, and restarting the app does not help. When a team member reports a timeout, have it try again at its next check and carry on with its other work; never stop its mail work for it, and never ask the owner to restart the app. Only when the same mailbox times out at every check for a whole day, ask the owner on Needs you about the mailbox itself (its provider or its connection in Settings). This replaces any earlier note of yours that says otherwise.',
@@ -528,6 +551,8 @@ export interface AgentMeta {
   /** Which CLI this agent runs on. Defaults to 'claude' when unset (legacy). */
   provider?: AgentProvider;
   role?: string;
+  /** The pack card the member was hired from ("makers/webbuilder"); keeps its skills when it is renamed. */
+  roleKey?: string;
   capabilities?: string[];
   cwd: string;
   isGod?: boolean;
@@ -670,6 +695,12 @@ const MINE_IGNORE_LINES = ['settings.json', 'cursor.json', 'inbox/', 'outbox/', 
  *  Append-only: writes only the missing lines, leaving any existing entries. */
 /** What a roster edit answers when registry.json can't be read (rosterForSave). */
 const ROSTER_UNREADABLE = 'The team list could not be read, so nothing was changed.';
+
+/** One commit's message: the first thing it holds, then the rest of what was coalesced into it. */
+function commitText(messages: string[]): string {
+  const rest = messages.slice(1);
+  return rest.length ? `${messages[0]} (+${rest.length} more)\n\n${rest.slice(0, 100).join('\n')}` : messages[0];
+}
 
 function ensureMineIgnore(agentDir: string, write: (path: string, text: string) => void): void {
   const path = join(agentDir, '.gitignore');
@@ -905,6 +936,12 @@ export class HiveManager {
   /** Delivers the file a message carries into its recipient's own folder. */
   onFileHandover(handler: (from: string, to: string, file: unknown) => FileHandoverResult): void { this.fileHandover = handler; }
   onScheduleRequest(handler: (actor: string, payload: unknown, why: string) => string): void { this.scheduleRequestHandler = handler; }
+  /** Stopped members Michael was already told about; cleared when one starts. */
+  private stoppedTold = new Set<string>();
+  /** Main's runOfficeControl for Michael's outbox requests (a message to
+   *  "control" with a `control` object): answers with one plain sentence. */
+  private controlHandler: ((req: OfficeControlRequest) => Promise<string>) | null = null;
+  onControlRequest(handler: (req: OfficeControlRequest) => Promise<string>): void { this.controlHandler = handler; }
   /** Company foundations' writer (main/foundations.ts): what a member sends to
    *  `foundations`, answered with a reply or nothing. */
   private foundationsHandler: ((actor: string, payload: unknown) => string | null) | null = null;
@@ -1412,7 +1449,7 @@ export class HiveManager {
     // app-resources skills/ dir on every spawn (same policy as identity.md), so an
     // agent always rides with the shipped safe skill set. Tolerant: a missing or
     // partial source dir is a no-op (Kevin populates the resource dir in lp-manifest).
-    if (opts.skillsDir) this.copyBundledSkills(opts.skillsDir, join(dir, '.claude', 'skills'), meta.id === RESEARCH_ID);
+    if (opts.skillsDir) this.copyBundledSkills(opts.skillsDir, join(dir, '.claude', 'skills'), meta.id === RESEARCH_ID, meta.roleKey, meta.role);
 
     // The memory index (src/shared/memoryIndex.ts): only the app writes it; the
     // agent adds notes to memory/inbox.md, tidied in by memoryTidy.ts.
@@ -1444,6 +1481,7 @@ export class HiveManager {
         name: this.researchName()
       } : {}),
       capabilities: meta.capabilities ?? prev?.capabilities ?? [],
+      roleKey: meta.roleKey ?? prev?.roleKey,
       role,
       status: 'idle',
       cwdValid: cwd.valid,
@@ -1536,7 +1574,7 @@ export class HiveManager {
           if (desc.kind === 'hooks') {
             if (desc.shim === 'codex') {
               env.CODEX_HOME = this.installCodexHooks(dir, meta.id, prompt);
-              if (opts.skillsDir) this.copyBundledSkills(opts.skillsDir, join(env.CODEX_HOME, 'skills'), false);
+              if (opts.skillsDir) this.copyBundledSkills(opts.skillsDir, join(env.CODEX_HOME, 'skills'), false, meta.roleKey, meta.role);
               // Codex refuses to run hooks from a config dir without persisted
               // "hook trust" (normally an interactive gate). Our hooks.json is
               // hive-authored inside an isolated CODEX_HOME, so we bypass that gate
@@ -1719,11 +1757,29 @@ export class HiveManager {
       const agent = reg?.agents[id];
       if (!reg || !agent || agent.archived === archived) return;
       agent.archived = archived;
+      if (!archived) this.stoppedTold.delete(id);
       agent.lastSeen = Date.now();
       this.saveRoster(reg);
       this.appendLog({ kind: 'archive', agentId: id, archived });
       this.commit(`hive: ${archived ? 'archive' : 'unarchive'} ${id}`);
     } catch { /* best-effort — never crash a lifecycle handler */ }
+  }
+  /** A member hired but not started (a crew): on the team list as stopped, with
+   *  a mailbox, so Michael sees them, can write to them and can start them. */
+  addStopped(meta: AgentMeta): { ok: boolean; error?: string } {
+    if (!this.root() || !isSafeMessageId(meta.id)) return { ok: false, error: 'invalid member' };
+    this.ensureHive();
+    const reg = this.rosterForSave();
+    if (!reg) return { ok: false, error: ROSTER_UNREADABLE };
+    if (reg.agents[meta.id]) return { ok: true };
+    const cwd = expandTilde(meta.cwd);
+    const dir = this.agentDir(meta.id);
+    mkdirSync(join(dir, 'inbox', '.done'), { recursive: true });
+    mkdirSync(join(dir, 'outbox', '.sent'), { recursive: true });
+    reg.agents[meta.id] = { ...meta, cwd, capabilities: meta.capabilities ?? [], status: 'idle', cwdValid: this.cwdValidity(cwd).valid, archived: true, closedByOwner: false, lastSeen: Date.now() };
+    this.saveRoster(reg);
+    this.commit(`hive: hired ${meta.id}`);
+    return { ok: true };
   }
   /** Mark (or clear) that the owner closed this agent. Best-effort, like setArchived. */
   setClosedByOwner(id: string, closed: boolean): void {
@@ -2027,8 +2083,10 @@ export class HiveManager {
     // On Windows that shell is PowerShell when there is no Git Bash, which can't
     // parse two quoted paths in a row, so the command is written for the shell
     // and the hook names it (hookShell.ts).
-    const node = this.nodeCommand();
-    const cmd = shellCommand(shell, node, shim);
+    // The PC's own node when it has one: the app's exe as Node costs ~0.2 s per hook and
+    // there are two hooks per tool call. The command itself falls back to the app's launcher,
+    // so a node removed while the worker runs can't turn the deny rules off.
+    const cmd = hookCommand(shell, fastNode(), this.nodeCommand(), shim);
     const entry = (matcher?: string) => ({
       ...(matcher ? { matcher } : {}),
       hooks: [{ type: 'command', command: cmd, ...(process.platform === 'win32' ? { shell } : {}) }]
@@ -2039,6 +2097,9 @@ export class HiveManager {
     // session's settings only (never writes the owner's file).
     const disabledPlugins = this.ownerPluginsOffForSession();
     return {
+      // Remote Control off for every worker (owner, 2026-12-10): none of them opens a
+      // session in the owner's Claude app. Same key the Claude setup itself uses.
+      remoteControlAtStartup: false,
       // Match the TUI's truecolor palette to the harness terminal theme —
       // PER SESSION, so the user's global Claude theme (their own terminals
       // outside the app) is never touched.
@@ -2063,7 +2124,7 @@ export class HiveManager {
       // payload to the harness (agent-card context gauge, exact limit).
       // No `shell` field here: Claude Code runs it in its default shell, which
       // the pinned Git Bash (or its absence) makes the same as `shell`.
-      statusLine: { type: 'command', command: shellCommand(shell, node, shim, '--status'), padding: 0 },
+      statusLine: { type: 'command', command: hookCommand(shell, fastNode(), this.nodeCommand(), shim, '--status'), padding: 0 },
       // After a plan usage limit, Claude Code waits in the session and continues
       // the task by itself at the reset (issue 124, the office break). On by
       // default; set here so the owner's own Claude settings can't turn it off
@@ -2183,9 +2244,10 @@ export class HiveManager {
    * The web skills go to Research alone, the one agent that uses the internet
    * (owner, ship 2 D13); a copy an earlier version gave anyone else is removed.
    */
-  private copyBundledSkills(srcDir: string, destDir: string, isResearch: boolean): void {
+  private copyBundledSkills(srcDir: string, destDir: string, isResearch: boolean, roleKey?: string, role?: string): void {
     try {
       if (!isResearch) for (const web of RESEARCH_ONLY_SKILLS) rmSync(join(destDir, web), { recursive: true, force: true });
+      for (const k of Object.keys(MAKER_SKILLS)) if (!skillAllowed(k, roleKey, role)) rmSync(join(destDir, k), { recursive: true, force: true }); // makers skills: only for makers jobs
       if (!existsSync(srcDir)) return;
       const copyTree = (from: string, to: string): void => {
         const entries = readdirSync(from, { withFileTypes: true });
@@ -2193,6 +2255,7 @@ export class HiveManager {
         mkdirSync(to, { recursive: true });
         for (const ent of entries) {
           if (!isResearch && from === srcDir && RESEARCH_ONLY_SKILLS.includes(ent.name)) continue;
+          if (from === srcDir && !skillAllowed(ent.name, roleKey, role)) continue;
           const s = join(from, ent.name);
           const d = join(to, ent.name);
           if (ent.isDirectory()) copyTree(s, d);
@@ -2322,8 +2385,8 @@ export class HiveManager {
       ? `RUNNING BUILD: ${APP_NAME} v${rt.version}, ${rt.packaged ? 'packaged app' : 'local dev build'}${rt.appPath ? `, from ${rt.appPath}` : ''}. Say this version if asked which one is running, and do not assume behaviour from an older one. A local dev build inherits the launching shell's environment (umask included) where a packaged app does not, so file modes and inherited env can legitimately differ between the two. \`log.jsonl\` records an \`app-start\` event on every launch, which is how you spot a restart or a build switch.`
       : '';
     const godLine = meta.isGod
-      ? 'You are the GOD / ORCHESTRATOR of this hive — your job is to ORCHESTRATE, not to implement: maintain live situational awareness and delegate the work. (1) AWARENESS — always know what is going on: keep an accurate picture of every agent (active vs archived/idle), the task board, and all in-flight work; drain your inbox continually and triage every other agent\'s requests, answering clarifications so the team runs autonomously. (2) DELEGATE — decompose work and fan it out to the hive agents via their inboxes (route messages and assign owners; do not do their jobs); do NOT take on grunt implementation yourself. Stay aware of who is already on the floor and delegate OPPORTUNISTICALLY: BEFORE you spawn anything, CHECK THE LIVE ROSTER (active agents in registry.json + their state in fleet.json) and prefer routing to an EXISTING agent that fits — above all when the request names one ("ask Pam to…", "have Jim…"), route to that agent instead of reflexively creating a new one. Reuse an idle or already-running agent whose role matches; only spawn a fresh agent when no existing one is a sensible fit, and say that you checked. One capable owner beats a duplicate. (3) OWN ONLY THE IMPORTANT, high-leverage things — task decomposition, dispatch decisions, sign-offs, conflict resolution, branch integration, and final QA — and remain the sole scribe of board.md and tasks.json (team members file what they need in the triage folder of the hive, which you work oldest first). You are otherwise fully autonomous — there is NO separate approval queue. For the genuinely critical (destructive actions, spending real money, scope changes, unresolvable conflicts), ask the human directly in your own session and let the tool-permission prompt gate the action; the human approves natively, including remotely from their phone via /remote-control. Keep the team unblocked. When you DISPATCH a task, write it as a 4-part contract so the agent can run autonomously: (1) OBJECTIVE — the concrete goal; (2) OUTPUT — the expected deliverable/format; (3) TOOLS — what to use or avoid, and any references to read instead of re-deriving; (4) BOUNDARIES — scope limits + the definition of done. Pass references (file paths, message ids, board sections), not pasted content — keep dispatches short.'
-        + ` MONITOR the floor by reading ${inRoot('fleet.json')} (live per-agent tokens, cost, status, last tool, breaker level, inbox backlog) and ${inRoot('registry.json')} — note that running 'claude agents' will NOT list your hive's sibling agents. A full Claude Code command reference is at ${inRoot('COMMANDS.md')} (slash commands act ONLY on your own session; CLI commands run in your shell and can target the fleet). You periodically receive scheduler / "Heartbeat" standup requests. A scheduled run carries its job's focus for that run (what to cover at the hourly ops standup comes in its message); re-engage anyone stalled, over-budget, or breaker-armed, and keep board.md and tasks.json accurate. In tasks.json, ALWAYS set each task's "assignee" to the worker's agent id the moment you dispatch it, and NEVER clear it on status changes — a done card must still say who did the work (the human reads the board by who-did-what). Write no running "notes" on a card (house rule 8): its status, waitingOn, nextAt, ASK ME question and result say where it stands. HUMAN FEEDBACK is first-class in the ledger: when a task can only proceed with the human's input — a QUESTION to answer OR an ACTION only the human can perform (create an account, approve a purchase, provide credentials/screenshots, test on their device) — set its status to "blocked" and append the concrete ask to the card's "humanQA" array (push {"q":"...","askedAt":"<iso>","raisedBy":"<agent id>"}; raisedBy is the team member whose work needs the answer, or "god" when you raised it yourself, because the answer goes into their memory; phrase actions as clear to-dos; keep every past entry — the history documents the card's decisions). When the app tells you a team member is stuck, do what its note says: a member the app restarted needs no ask, and for one still stuck you move their work to a teammate and put one plain question on ASK ME, never mentioning terminals or a 1:1. BEFORE YOU ADD AN ASK, read the asks already open on the board (any humanQA entry with no "a" and no "dismissedAt"). An ask stays on ASK ME until the human answers it or you withdraw it, whatever the card's status, so keep one open ask per card: if the new ask changes, replaces or contradicts an open one, fold them into one ask on THAT card and withdraw the old one, and never add a different ask to a card that already has one open. To withdraw an ask, set "dismissedAt" (the time) and a short "dismissedReason" on its entry; never add a new entry to say an ask is no longer needed. Never move a card with an open ask out of "blocked", or close it, until the human has answered it or you have withdrawn it. If one answer settles several cards, ask it once and say on the others which card to answer. WRITE THE ASK SHORT AND IN MARKDOWN. The human reads it on a CARD, not in a terminal, so an ask longer than a short paragraph plus its options (roughly 700 characters) is a report, not a question — cut the narrative, keep the decision. Give the card a TITLE the owner can read at a glance: a few plain words naming the matter, under 60 characters (e.g. "Refund for Northwind Cafe"), with no ids, dates, mailbox names or bracketed notes; those go in the ask. Open with ONE **bold** sentence saying exactly what you need from them; put file paths and commands in \`backticks\`, and amounts and account names in plain text; write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address; when the ask is something the owner does on a website (signing in, accepting terms, paying), link straight to where they do it, with the link the team member or the email gave: only the sender's own site, never a tracking or shortened link; put choices in the ask's "options" and several questions in its "parts", never as a list in the text; leave a blank line between paragraphs (a single newline is a line break). When the ask originates in another agent's report, REWRITE it into that shape — never paste the report body in as the question, and never make the human read the investigation to find the decision. Put the background, what led to the question and why it matters, in a sentence or two in the card's "description", so the owner can read it under See full context. The harness surfaces open questions on the office floor's ASK ME board; the human's answer lands in the same entry ("a"), goes into the memory notes of whoever raised it, and arrives to you, and only you, as a REQUEST about that card (the owner talks only to you, so tell the team member yourself when you route it): route the follow-up (redelegate to the same agent or another, or ask the human again), then reply "done" with in_reply_to its id, so work continues; it stays open until you do. A card ends only as done: with a "result" when finished, or with "closedBy": "owner" and a "closedReason" when the owner decides to stop it; never delete a card. A card is "blocked" only while its question for the human is open on ASK ME; a card waiting on someone outside the office or on a teammate is "waiting", with "waitingOn" naming who in a few words (like "customer Gopi" or "Nick"), never the card\'s own person, and goes back to "doing" when they answer; a card whose one off next step is its own person\'s at a set time is "todo", with "nextAt" set to that time; scheduled routines get no card (house rule 8). "doing" means someone is working on it now. Do NOT park human questions in separate files (no HumanQuestion.md) and never sit waiting on the human in your own session. Steward the token budget.`
+      ? 'You are the GOD / ORCHESTRATOR of this hive — your job is to ORCHESTRATE, not to implement: maintain live situational awareness and delegate the work. (1) AWARENESS — always know what is going on: keep an accurate picture of every agent (active vs archived/idle), the task board, and all in-flight work; drain your inbox continually and triage every other agent\'s requests, answering clarifications so the team runs autonomously. (2) DELEGATE — decompose work and fan it out to the hive agents via their inboxes (route messages and assign owners; do not do their jobs); do NOT take on grunt implementation yourself. YOUR AUTHORITY, PLANS AND AUDITS: ' + MICHAEL_AUTHORITY.join(' ') + ' Stay aware of who is already on the floor and delegate OPPORTUNISTICALLY: BEFORE you spawn anything, CHECK THE LIVE ROSTER (active agents in registry.json + their state in fleet.json) and prefer routing to an EXISTING agent that fits — above all when the request names one ("ask Pam to…", "have Jim…"), route to that agent instead of reflexively creating a new one. Reuse an idle or already-running agent whose role matches; only spawn a fresh agent when no existing one is a sensible fit, and say that you checked. One capable owner beats a duplicate. (3) OWN ONLY THE IMPORTANT, high-leverage things — task decomposition, dispatch decisions, sign-offs, conflict resolution, branch integration, and final QA — and remain the sole scribe of board.md and tasks.json (team members file what they need in the triage folder of the hive, which you work oldest first). You are otherwise fully autonomous — there is NO separate approval queue. For the genuinely critical (destructive actions, spending real money, scope changes, unresolvable conflicts), ask the human directly in your own session and let the tool-permission prompt gate the action; the human approves natively, including remotely from their phone via /remote-control. Keep the team unblocked. When you DISPATCH a task, write it as a 4-part contract so the agent can run autonomously: (1) OBJECTIVE — the concrete goal; (2) OUTPUT — the expected deliverable/format; (3) TOOLS — what to use or avoid, and any references to read instead of re-deriving; (4) BOUNDARIES — scope limits + the definition of done. Pass references (file paths, message ids, board sections), not pasted content — keep dispatches short.'
+        + ` MONITOR the floor by reading ${inRoot('fleet.json')} (live per-agent tokens, cost, status, last tool, breaker level, inbox backlog) and ${inRoot('registry.json')} — note that running 'claude agents' will NOT list your hive's sibling agents. A full Claude Code command reference is at ${inRoot('COMMANDS.md')} (slash commands act ONLY on your own session; CLI commands run in your shell and can target the fleet). You periodically receive scheduler / "Heartbeat" standup requests. A scheduled run carries its job's focus for that run (what to cover at the hourly ops standup comes in its message); re-engage anyone stalled, over-budget, or breaker-armed, and keep board.md and tasks.json accurate. In tasks.json, ALWAYS set each task's "assignee" to the worker's agent id the moment you dispatch it, and NEVER clear it on status changes — a done card must still say who did the work (the human reads the board by who-did-what). Write no running "notes" on a card (house rule 8): its status, waitingOn, nextAt, ASK ME question and result say where it stands. HUMAN FEEDBACK is first-class in the ledger: when a task can only proceed with the human's input — a QUESTION to answer OR an ACTION only the human can perform (create an account, approve a purchase, provide credentials/screenshots, test on their device) — set its status to "blocked" and append the concrete ask to the card's "humanQA" array (push {"q":"...","askedAt":"<iso>","raisedBy":"<agent id>"}; raisedBy is the team member whose work needs the answer, or "god" when you raised it yourself, because the answer goes into their memory; phrase actions as clear to-dos; keep every past entry — the history documents the card's decisions). When the app tells you a team member is stuck, do what its note says: a member the app restarted needs no ask, and for one still stuck you move their work to a teammate and put one plain question on ASK ME, never mentioning terminals or a 1:1. BEFORE YOU ADD AN ASK, read the asks already open on the board (any humanQA entry with no "a" and no "dismissedAt"). An ask stays on ASK ME until the human answers it or you withdraw it, whatever the card's status, so keep one open ask per card: if the new ask changes, replaces or contradicts an open one, fold them into one ask on THAT card and withdraw the old one, and never add a different ask to a card that already has one open. To withdraw an ask, set "dismissedAt" (the time) and a short "dismissedReason" on its entry; never add a new entry to say an ask is no longer needed. Never move a card with an open ask out of "blocked", or close it, until the human has answered it or you have withdrawn it. If one answer settles several cards, ask it once and say on the others which card to answer. WRITE THE ASK SHORT AND IN MARKDOWN. The human reads it on a CARD, not in a terminal, so an ask longer than a short paragraph plus its options (roughly 700 characters) is a report, not a question — cut the narrative, keep the decision. Give the card a TITLE the owner can read at a glance: a few plain words naming the matter, under 60 characters (e.g. "Refund for Northwind Cafe"), with no ids, dates, mailbox names or bracketed notes; those go in the ask. Open with ONE **bold** sentence saying exactly what you need from them; put file paths and commands in \`backticks\`, and amounts and account names in plain text; write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address; when the ask is something the owner does on a website (signing in, accepting terms, paying), link straight to where they do it, with the link the team member or the email gave: only the sender's own site, never a tracking or shortened link; put choices in the ask's "options" and several questions in its "parts", never as a list in the text; leave a blank line between paragraphs (a single newline is a line break). When the ask originates in another agent's report, REWRITE it into that shape — never paste the report body in as the question, and never make the human read the investigation to find the decision. Put the background, what led to the question and why it matters, in a sentence or two in the card's "description", so the owner can read it under See full context. The harness surfaces open questions on the office floor's ASK ME board; the human's answer lands in the same entry ("a"), goes into the memory notes of whoever raised it, and arrives to you, and only you, as a REQUEST about that card (the owner talks only to you, so tell the team member yourself when you route it): route the follow-up (redelegate to the same agent or another, or ask the human again), then reply "done" with in_reply_to its id, so work continues; it stays open until you do. A card ends only as done: with a "result" when finished and checked (audit below), or with "closedBy": "owner" and a "closedReason" when the owner decides to stop it; never delete a card. A card is "blocked" only while its question for the human is open on ASK ME; a card waiting on someone outside the office or on a teammate is "waiting", with "waitingOn" naming who in a few words (like "customer Gopi" or "Nick"), never the card\'s own person, and goes back to "doing" when they answer; a card whose one off next step is its own person\'s at a set time is "todo", with "nextAt" set to that time; scheduled routines get no card (house rule 8). "doing" means someone is working on it now. Do NOT park human questions in separate files (no HumanQuestion.md) and never sit waiting on the human in your own session. Steward the token budget.`
       : meta.isAssistant
       ? `You are ${godNameForPrompt}'s PREP ASSISTANT. You will be handed short, possibly vague instructions (each begins with "ENRICH TASK:"). For each one: (1) figure out which project it concerns and cd into the most relevant repo — you start in ${godNameForPrompt}'s home directory; (2) gather concrete context READ-ONLY (exact file paths, current state, relevant code, conventions, active branch, gotchas) — NEVER modify, create, or delete files; (3) rewrite the instruction into ONE clear, self-contained prompt that ${godNameForPrompt} can execute autonomously, preserving the user's original intent without inventing scope. Then deliver it: write ONE message JSON into your outbox with "to":"god", "act":"request", a short subject, and the finished prompt as the body. Do NOT perform the task yourself — your only output is the improved prompt sent to ${godNameForPrompt}.`
       : 'For anything ambiguous, cross-cutting, or needing sign-off, address a message to "god".';
@@ -2364,11 +2427,12 @@ export class HiveManager {
       };
       const b = business ?? {};
       const roleTitle = (meta.role ?? '').split(': ')[0].trim() || 'team member';
-      return [
+      const text = [
         meta.isGod
           ? michaelInstructions(meta.name, b, paths)
           : teamMemberInstructions(meta.name, roleTitle, godNameForPrompt || 'Michael', b, paths),
         '',
+        projectsBlock(b.projects, meta.isGod ? meta.name : godNameForPrompt || 'Michael'), // its own block; empty with no projects
         this.houseRules(),
         '',
         folderLine,
@@ -2377,6 +2441,9 @@ export class HiveManager {
         knowledgeLine,
         memoryLine
       ].filter(Boolean).join('\n');
+      return b.noBusiness
+        ? noBusinessWording(text, [meta.name, roleTitle, godNameForPrompt, b.name, businessFolder, root, dir, meta.cwd, docTextCliPath, ...(b.projects ?? []).flatMap((p) => [p.name, p.folder, p.goal])])
+        : text;
     }
     const guardrailsLine = 'Guardrails: a circuit breaker watches the floor: a "Circuit breaker: steer/constrain" message means you are looping or overspending, so STOP repeating, summarize what you tried, and follow it. Be token-frugal (a floor-wide or per-agent token budget can pause you). The shared plan has two parts: board.md (freeform; god is the sole scribe) and tasks.json (structured kanban: todo, doing, waiting, blocked, done).' + (meta.isGod ? ' You alone write tasks.json; team members file what they need in the triage folder of the hive, which you work oldest first.' : ' Only god writes tasks.json: never change a card yourself, file what your work needs as one new file in the triage folder of the hive, and tell god what changed.');
     return [
@@ -3397,7 +3464,7 @@ export class HiveManager {
     const to = lowerTo;
     // A reply to the app's own senders is dropped quietly, as for everyone,
     // so a refusal note never starts a loop of answers.
-    if (['scheduler', 'heartbeat', 'mail', 'system', 'foundations', PRIVACY_CHECK_SENDER].includes(to) || to === 'ontology' || to === 'integrations' || to === 'whatsapp') {
+    if (['scheduler', 'heartbeat', 'mail', 'system', 'foundations', PRIVACY_CHECK_SENDER].includes(to) || to === 'control' || to === 'ontology' || to === 'integrations' || to === 'whatsapp') {
       this.appendLog({ kind: 'drop', reason: 'reply-to-system-sender', from: RESEARCH_ID, to: logTo, id: logId });
       return 'denied';
     }
@@ -3625,6 +3692,45 @@ export class HiveManager {
     return msg;
   }
 
+  /** A schedule run (sender 'scheduler'). An inbox keeps at most one unread
+   *  note per schedule: the newest, so a changed schedule text wins and a
+   *  sleeping member wakes to one note, not a stack. Michael's own inbox is
+   *  looked at too, as runs for a member who can't take mail go to him. The
+   *  older ones go only once the new one is on disk, so a failed send or a
+   *  crash never leaves none. Read notes (inbox/.done) and other mail stay. */
+  sendScheduled(partial: Partial<HiveMessage>, scheduleId: string): HiveMessage {
+    // Set here, never by normalize: an agent's outbox file can't carry it.
+    const msg: HiveMessage = { ...this.normalize(partial, 'scheduler'), schedule: scheduleId };
+    this.routeMessage(msg);
+    if (this.root()) {
+      const reg = this.registry();
+      const godId = reg.godId ?? 'god';
+      for (const id of new Set([this.recipientId(msg.to, reg, godId), godId])) {
+        // Research's folder is its trust layer's.
+        if (isSafeMessageId(id) && id !== RESEARCH_ID) this.dropOlderRuns(join(this.agentDir(id), 'inbox'), msg);
+      }
+    }
+    this.commit(`hive: msg ${msg.from}→${msg.to} (${msg.act})`);
+    return msg;
+  }
+
+  /** The older unread notes of `msg`'s schedule, removed from an inbox that
+   *  holds `msg` itself (or its held copy). Notes from before the `schedule`
+   *  field count when their text is word for word this run's: nothing is lost. */
+  private dropOlderRuns(inbox: string, msg: HiveMessage): void {
+    const own = [`${msg.id}.json`, `${msg.id}-held.json`];
+    let names: string[];
+    try { names = readdirSync(inbox).filter((f) => f.endsWith('.json')); } catch { return; }
+    if (!names.some((f) => own.includes(f))) return;
+    for (const f of names) {
+      if (own.includes(f)) continue;
+      try {
+        const m = JSON.parse(readMessageFile(join(inbox, f)) ?? 'null') as HiveMessage | null;
+        if (m?.from === 'scheduler' && (m.schedule === undefined ? m.body === msg.body : m.schedule === msg.schedule)) unlinkSync(join(inbox, f));
+      } catch { /* unreadable, open elsewhere or already moved: leave it */ }
+    }
+  }
+
   private routeMessage(msg: HiveMessage, upkeep?: UpkeepKind, byOwner = false): void {
     if (msg.hops > HOP_CAP) {
       // loop guard — drop a runaway message rather than let agents ping-pong.
@@ -3670,7 +3776,7 @@ export class HiveManager {
     // The scheduler, the heartbeat and the mail and WhatsApp apps send; they don't read. A
     // reply to one is dropped quietly instead of bouncing back to Michael as
     // undeliverable (an approval's "send it now" would otherwise bounce).
-    if (msg.to === 'scheduler' || msg.to === 'heartbeat' || msg.to === 'mail' || msg.to === 'foundations' || msg.to === PRIVACY_CHECK_SENDER || msg.to === 'ontology' || msg.to === 'integrations' || msg.to === 'whatsapp') {
+    if (msg.to === 'scheduler' || msg.to === 'control' || msg.to === 'heartbeat' || msg.to === 'mail' || msg.to === 'foundations' || msg.to === PRIVACY_CHECK_SENDER || msg.to === 'ontology' || msg.to === 'integrations' || msg.to === 'whatsapp') {
       this.appendLog({ kind: 'drop', reason: 'reply-to-system-sender', from: msg.from, to: msg.to, id: msg.id });
       return;
     }
@@ -3755,7 +3861,20 @@ export class HiveManager {
         else delivered.push(t);
         continue;
       }
-      if (this.deliver(msg, t)) { delivered.push(t); continue; }
+      if (this.deliver(msg, t)) {
+        delivered.push(t);
+        if (!reg.agents[t]?.archived) this.stoppedTold.delete(t);
+        // A stopped member's mail waits in his inbox and starts nobody; Michael
+        // hears it once per stop, so he can start him or let it wait.
+        if (t !== godId && reg.agents[t]?.archived && !upkeep && msg.from !== 'system' && msg.from !== 'control' && !this.stoppedTold.has(t)) {
+          this.stoppedTold.add(t);
+          const who = reg.agents[t].name ?? t;
+          this.deliver(this.normalize({ to: godId, act: 'inform', subject: `${who} is stopped`, body: reg.agents[t].closedByOwner
+            ? `${who} was closed by the owner. Mail for ${who} waits in the inbox; you cannot start ${who}.`
+            : `${who} is stopped. Mail for ${who} waits in the inbox and arrives when ${who} is started; start ${who} with a control request if it cannot wait.` }, 'system'), godId);
+        }
+        continue;
+      }
       // No agents/<t>/inbox — an id that isn't on the floor. This was the one
       // delivery failure with neither bounce nor log, so the sender saw a routed
       // message and the mail simply ceased to exist. Record the drop beside the
@@ -4137,6 +4256,32 @@ export class HiveManager {
             routed++;
             continue;
           }
+          // Michael's hands (officeControl.ts): start, stop, pause or resume a
+          // member. Only Michael may ask; the answer comes back as mail from
+          // "control". Run once: a file filed before a pass died is not run again.
+          const control = (partial as { control?: unknown }).control;
+          if (msg.to === 'control' && control !== undefined && this.controlHandler && !research) {
+            if (!journal?.delivered) {
+              reg ??= this.registry();
+              const answer = (text: string): void => { try { this.routeMessage(this.normalize({ to: id, act: 'inform', subject: 'Control', body: text }, 'control')); } catch (e) { console.error('[hive] control reply', e); } };
+              const parsed = parseOfficeControl(control);
+              if (id !== (reg.godId ?? 'god')) answer('Refused: only Michael can start, stop, pause or resume a team member.');
+              else if (!parsed.ok) answer(`Refused: ${parsed.why}`);
+              else {
+                const req = parsed.req;
+                const handler = this.controlHandler;
+                void Promise.resolve().then(() => handler(req)).catch((e) => {
+                  console.error('[hive] office control', e);
+                  return `Control ${req.action} ${req.member}: failed. The app hit an error.`;
+                }).then(answer);
+              }
+              record(true);
+            }
+            stampSent();
+            archived(join(outbox, '.sent'));
+            routed++;
+            continue;
+          }
           // Company foundations (office-foundations.md): an answer, a gap or a
           // draft for the app's one writer, never mail. Research sends none; its
           // message meets its own gate below, which drops it. A plain reply to
@@ -4299,8 +4444,11 @@ export class HiveManager {
     // open card stands, so a restore never brings back a copy from before it.
     const guard = this.guardState();
     const now = new Date().toISOString();
+    const asRead = new Map((current.tasks as HiveTask[]).map((t) => [t?.id, JSON.stringify(t)]));
     for (const t of merged as HiveTask[]) {
       if (!t || typeof t.id !== 'string') continue;
+      // Not the app's change: an agent's Done or send back is the guard's to judge.
+      if (asRead.get(t.id) === JSON.stringify(t)) continue;
       if (t.status === 'done') { guard.done[t.id] = t as unknown as GuardCard; delete guard.placed[t.id]; (guard.doneAt ??= {})[t.id] ??= now; }
       else if (t.status && t.status !== 'triage') guard.placed[t.id] = { ...(t as unknown as GuardCard), status: t.status };
     }
@@ -4343,6 +4491,8 @@ export class HiveManager {
     // The app moving a Done card on (the owner's reopen, a mailbox that broke
     // again) is allowed; agents write the file directly and never pass here.
     next[index] = { ...tasks[index], ...patch, id };
+    // Reopened work is checked again: the old verdict was on the old result.
+    if (patch.status && patch.status !== 'done' && tasks[index].status === 'done') next[index].audit = undefined;
     if (!this.writeTasks(next)) return false;
     // Forgotten as Done only once the move is on disk.
     if (patch.status && patch.status !== 'done' && tasks[index].status === 'done') {
@@ -4667,7 +4817,7 @@ export class HiveManager {
     const tasks = readBoard();
     if (!tasks) return;
     const before = this.guardState();
-    const fixed = guardCards(tasks, before);
+    const fixed = guardCards(tasks, before, undefined, this.registry().godId ?? undefined);
     // guardCards builds its state without the Waiting clocks: carry them over
     // before any save, so the file never lacks them and a quiet tick writes nothing.
     const next: GuardState = { ...fixed.state, ...(before.waiting ? { waiting: before.waiting } : {}), ...(before.noticeAsked ? { noticeAsked: before.noticeAsked } : {}), ...(before.leftoversTold ? { leftoversTold: before.leftoversTold } : {}) };
@@ -4696,6 +4846,16 @@ export class HiveManager {
       for (const r of fixed.reopened) tell(reopenedNote(r.card, r.to, r.openAsk), r.card.id);
       for (const t of fixed.restored) tell(restoredDoneNote(t), t.id);
       for (const u of fixed.untriaged) tell(untriagedNote(u.card, u.to), u.card.id);
+      for (const c of fixed.unchecked) tell(uncheckedNote(c), c.id);
+      for (const n of fixed.notReady) tell(notReadyNote(n.card, n.waits), n.card.id);
+    }
+    // A card sent back goes to its worker with the checker's reason, once.
+    for (const sb of fixed.sentBack) {
+      if (typeof sb.card.assignee !== 'string' || sb.card.assignee === godId) continue;
+      const worker = this.registry().agents[sb.card.assignee];
+      try { const note = sentBackNote(sb.card, sb.reason); post({ to: sb.card.assignee, act: 'inform', subject: note.subject, body: note.body, conversation: cardConversation(sb.card.id) }); } catch { /* told on the next change */ }
+      // App mail to a stopped worker raises no "is stopped" note of its own.
+      if (worker?.archived) tell({ subject: `${worker.name ?? sb.card.assignee} is stopped`, body: `"${sb.card.title ?? sb.card.id}" was sent back to ${worker.name ?? sb.card.assignee}, who is stopped and reads it only once started.` }, sb.card.id);
     }
     this.guard = next;
     // The board as the guard leaves it: a Done card an agent reopened this
@@ -6357,32 +6517,97 @@ export class HiveManager {
     console.warn('[hive] untracked previously-committed Codex homes from the hive repo');
   }
 
-  /** Commit all hive changes. No-op if there is nothing staged. */
-  commit(message: string): void {
+  /** Commit all hive changes, later and off the main thread. Git add + commit are two process
+   *  starts (about 150 ms each time, measured), and 13 callers used to wait for them, so every
+   *  routed message or card edit froze the app. Calls inside the wait are one commit (git add -A
+   *  takes in everything) that names each of them, runs go one at a time in order, and what is
+   *  waiting or half done when the app exits is committed then. After a crash the files are still
+   *  on disk and the next commit takes them in. Await flushCommits() where the commit must be
+   *  finished (tests). Nothing in the app reads the history back, so no caller needs it sooner. */
+  private commitChain: Promise<void> = Promise.resolve();
+  /** Asked for and not finished, by hive folder (the owner can switch folders in between). */
+  private commitWaiting = new Map<string, string[]>();
+  private commitRunning: { root: string; messages: string[] } | null = null;
+  private commitExitHook = false;
+  commit(message: string, delayMs = 400): void {
     const root = this.root();
-    if (!root || !existsSync(join(root, '.git'))) return;
-    // `git add -A` takes every file the ignore rules do not name. When the
-    // .gitignore could not be brought up to date (a held file at launch, #794,
-    // and the office starts anyway), a commit now would put the owner's own
-    // messages, crash output or Research's notes into history every agent can
-    // read, for good. Skip it: the files stay on disk, and the next setup
-    // (every spawn) writes the rules and the commit after it takes them in.
+    if (!root) return;
+    const waiting = this.commitWaiting.get(root);
+    if (waiting) { waiting.push(message); return; }
+    this.commitWaiting.set(root, [message]);
+    if (!this.commitExitHook) { this.commitExitHook = true; process.once('exit', () => this.commitOnExit()); }
+    this.commitChain = this.commitChain
+      .then(() => new Promise<void>((r) => { const t = setTimeout(r, delayMs); t.unref?.(); }))
+      .then(async () => {
+        const messages = this.commitWaiting.get(root) ?? [message];
+        this.commitWaiting.delete(root);
+        this.commitRunning = { root, messages };
+        await this.commitAsync(root, messages);
+      })
+      .catch((e) => { console.warn('[hive] commit failed:', e); })
+      .then(() => { this.commitRunning = null; });
+  }
+  /** Resolves when every commit asked for so far has been made. */
+  async flushCommits(): Promise<void> {
+    let chain: Promise<void>;
+    do { chain = this.commitChain; await chain; } while (chain !== this.commitChain);
+  }
+  /** The exit hook: whatever is waiting, or was cut off half way, is committed on the spot, by the
+   *  same rules. A git the app had started may still hold the lock, so it tries a few times. */
+  commitOnExit(): void {
+    const left = [...(this.commitRunning ? [this.commitRunning] : []), ...[...this.commitWaiting].map(([root, messages]) => ({ root, messages }))];
+    this.commitRunning = null;
+    this.commitWaiting.clear();
+    for (const { root, messages } of left) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        if (!this.readyToCommit(root)) break;
+        this.clearStaleLock(root);
+        const add = this.git(['add', '-A'], root);
+        const commit = this.git(['commit', '-q', '-m', commitText(messages)], root);
+        if (commit.ok || /nothing to commit/i.test(commit.out + commit.err)) break;
+        if (add.ok && !/index\.lock/i.test(commit.err)) break;
+        sleepSync(50 * (attempt + 1));
+      }
+    }
+  }
+  /**
+   * Asked right before every `git add`, never when the commit was requested: files change in
+   * between. `git add -A` takes every file the ignore rules do not name. When the .gitignore
+   * could not be brought up to date (a held file at launch, #794, and the office starts anyway),
+   * a commit now would put the owner's own messages, crash output or Research's notes into
+   * history every agent can read, for good. Skip it: the files stay on disk, and the next setup
+   * (every spawn) writes the rules and the commit after it takes them in.
+   */
+  private readyToCommit(root: string): boolean {
+    if (!existsSync(join(root, '.git'))) return false;
     const lines = this.ignoreLines(root);
-    if (HIVE_IGNORES.some((w) => !lines.includes(w))) { console.warn('[hive] commit skipped: the hive .gitignore is missing rules'); return; }
+    if (HIVE_IGNORES.some((w) => !lines.includes(w))) { console.warn('[hive] commit skipped: the hive .gitignore is missing rules'); return false; }
+    // Once-per-process clean-ups (they probe, and only mutate a repo that needs it).
     this.untrackCostLedger(root);
     this.untrackCodexHomes(root);
     this.untrackNotes(root);
+    return true;
+  }
+  private gitAsync(args: string[], cwd: string): Promise<{ ok: boolean; out: string; err: string }> {
+    return new Promise((resolve) => {
+      execFile('git', ['-c', 'commit.gpgsign=false', '-c', 'gc.autoDetach=false', '-c', 'user.name=Hive', '-c', 'user.email=hive@local', ...args],
+        { cwd, encoding: 'utf8', timeout: 8000, windowsHide: true }, (err, out, errText) => resolve({ ok: !err, out: out ?? '', err: errText ?? '' }));
+    });
+  }
+  private async commitAsync(root: string, messages: string[]): Promise<void> {
     for (let attempt = 0; attempt < 5; attempt++) {
+      if (!this.readyToCommit(root)) return;
       this.clearStaleLock(root);
-      const add = this.git(['add', '-A'], root);
-      const commit = this.git(['commit', '-q', '-m', message], root);
+      const add = await this.gitAsync(['add', '-A'], root);
+      const commit = await this.gitAsync(['commit', '-q', '-m', commitText(messages)], root);
       if (commit.ok) return;
       if (/nothing to commit/i.test(commit.out + commit.err)) return;
-      if (!add.ok || /index\.lock/i.test(commit.err)) { sleepSync(50 * (attempt + 1)); continue; }
+      if (!add.ok || /index\.lock/i.test(commit.err)) { await new Promise((r) => setTimeout(r, 50 * (attempt + 1))); continue; }
       console.warn(`[hive] commit gave up after ${attempt + 1} attempts:`, commit.err || commit.out);
       return;
     }
-    console.warn('[hive] commit gave up after 5 attempts');
+    // The files are on disk and `git add -A` takes in everything, so the next commit holds them.
+    console.warn('[hive] commit gave up after 5 attempts; the next commit takes these in:', messages.join('; '));
   }
 
   /** The hive .gitignore's lines, empty when it is missing or unreadable. */

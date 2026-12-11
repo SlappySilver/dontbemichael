@@ -104,8 +104,8 @@ export function NeedsYouBoard() {
 export function RestoreTeamBanner({ config }: { config: HarnessConfig }) {
   const { t } = useTranslation();
   const restorable = useStore((s) => s.restorableAgents);
-  const { restoring, autoRestoring, restoreTeam } = useRestoreTeam(config);
-  const busy = restoring || autoRestoring;
+  const { restoring, restoreTeam } = useRestoreTeam(config);
+  const busy = restoring;
   if (!restorable.length && !busy) return null;
   return (
     <div style={{

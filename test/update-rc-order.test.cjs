@@ -31,6 +31,9 @@ require.cache[updaterModule] = {
 };
 
 const { isNewerRelease, isNewer, pendingVersion, reduceStatus } = loadTs('src/shared/updateState.ts');
+// Updating is off in this version (APP_UPDATES): switched on here, since these
+// tests are about what it does when it is on.
+loadTs('src/shared/buildFeatures.ts').APP_UPDATES = true;
 const { isMissingChannelFile, initAutoUpdater } = loadTs('src/main/updater.ts');
 
 const sent = [];

@@ -1,6 +1,6 @@
 {
   "name": "dontbemichael",
-  "version": "0.5.8",
+  "version": "0.7.0",
   "private": true,
   "description": "An AI office for small business owners: Michael, your office manager, runs a team of AI agents on your own computer.",
   "main": "out/main/index.js",
@@ -16,8 +16,10 @@
   "scripts": {
     "predev": "node tools/name-dev-electron.cjs",
     "dev": "electron-vite dev",
-    "build": "electron-vite build && npm run copy:main-assets",
+    "build": "electron-vite build && npm run copy:main-assets && npm run phone:build",
     "copy:main-assets": "node tools/copy-main-assets.cjs",
+    "phone:build": "node tools/phone-build.mjs",
+    "android:build": "node tools/android-build.mjs",
     "preview": "electron-vite preview",
     "postinstall": "electron-rebuild -f && node tools/ensure-pty-perms.cjs && node tools/patch-node-pty-conpty.cjs && node tools/name-dev-electron.cjs",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
@@ -49,6 +51,7 @@
     "mailparser": "^3.9.28",
     "node-pty": "^1.0.0",
     "nodemailer": "^10.0.10",
+    "qrcode-generator": "2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^17.0.11",
@@ -57,6 +60,7 @@
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5",
     "unpdf": "^1.8.1",
+    "ws": "^8.23.2",
     "zustand": "^4.5.5"
   },
   "devDependencies": {

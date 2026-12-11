@@ -159,7 +159,7 @@ export const LOG_KIND_CLASS: Readonly<Record<string, FailureClass>> = {
   'memory-read': 'none', 'memory-reset': 'none', 'memory-reset-start': 'none', 'memory-tidy': 'none',
   'memory-tidy-abort': 'none', 'message': 'none', 'message-held-for-trust-layer': 'none',
   'message-held-not-reporting': 'none', 'outbox-repair': 'none', 'owner-reply-unmatched': 'none',
-  'owner-request-closed': 'none', 'rename': 'none', 'reroute': 'none', 'research-reply-flagged': 'none',
+  'office-control': 'none', 'owner-request-closed': 'none', 'rename': 'none', 'reroute': 'none', 'research-reply-flagged': 'none',
   'role': 'none', 'run-compare-held': 'none', 'schedule-request': 'none', 'session': 'none',
   'session-restored': 'none', 'silent-auto-restart': 'none', 'spawn': 'none', 'tasks': 'none',
   'terminal-handoff': 'none', 'trust-checked': 'none', 'trust-denied': 'none', 'trust-held': 'none',

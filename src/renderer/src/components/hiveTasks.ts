@@ -1,5 +1,6 @@
 import { openAskIndexes } from '@shared/askMeRouting';
 import { isNextAt } from '@shared/cardGuards';
+import { readAudit, type Audit } from '@shared/planAudit';
 
 /* The hive task ledger as the renderer reads it: the card types, the open
  * question rule and the one parser every reader goes through. Plain TypeScript
@@ -52,6 +53,8 @@ export interface HiveTask {
   status: 'todo' | 'doing' | 'waiting' | 'blocked' | 'done';
   /** Who a Waiting card waits on, in a few words (Michael writes it). */
   waitingOn?: string;
+  /** The project this card is work for (its name). */
+  project?: string;
   dependsOn: string[];
   priority: number;
   createdAt: string;
@@ -65,6 +68,10 @@ export interface HiveTask {
   /** What came of the card, in Michael's words: he writes it when he marks the
    *  card Done (issue 51). Shown on the card, never checked or invented. */
   result?: string;
+  /** Plan and audit (shared/planAudit.ts). */
+  plan?: string;
+  planGoal?: string;
+  audit?: Audit;
 }
 
 /** The card's open questions for the human, oldest first: every ask with no
@@ -122,6 +129,7 @@ export function parseTasks(raw: unknown): HiveTask[] {
       status: (['todo', 'doing', 'waiting', 'blocked', 'done'] as const).includes(t.status as TaskStatus)
         ? (t.status as TaskStatus) : 'todo',
       waitingOn: typeof t.waitingOn === 'string' && t.waitingOn.trim() ? t.waitingOn.trim() : undefined,
+      project: typeof t.project === 'string' && t.project.trim() ? t.project.trim().slice(0, 80) : undefined,
       dependsOn: Array.isArray(t.dependsOn) ? t.dependsOn.filter((d): d is string => typeof d === 'string') : [],
       priority: typeof t.priority === 'number' ? t.priority : 3,
       createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
@@ -148,7 +156,10 @@ export function parseTasks(raw: unknown): HiveTask[] {
         : undefined,
       closedBy: t.closedBy === 'owner' ? 'owner' as const : undefined,
       closedReason: typeof t.closedReason === 'string' ? t.closedReason : undefined,
-      result: typeof t.result === 'string' && t.result.trim() ? t.result : undefined
+      result: typeof t.result === 'string' && t.result.trim() ? t.result : undefined,
+      plan: typeof t.plan === 'string' && t.plan.trim() ? t.plan.trim() : undefined,
+      planGoal: typeof t.planGoal === 'string' && t.planGoal.trim() ? t.planGoal.trim() : undefined,
+      audit: readAudit(t.audit)
     }));
 }
 

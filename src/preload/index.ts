@@ -78,6 +78,8 @@ export interface HiveAgentMeta {
   /** Which CLI this agent runs on (claude/codex/gemini); defaults claude. */
   provider?: AgentProvider;
   role?: string;
+  /** The pack card the member was hired from ("makers/webbuilder"). */
+  roleKey?: string;
   capabilities?: string[];
   cwd: string;
   isGod?: boolean;
@@ -287,6 +289,8 @@ export interface HarnessConfig {
   /** Recently-opened hive home folders (most-recent first). Mirrors src/main/config.ts. */
   recentHives?: string[];
   registeredRepos: string[];
+  officePurpose?: 'projects' | 'business' | 'both';
+  projects?: Array<{ id: string; name: string; folder: string; goal: string; members?: string[] }>;
   autoMode: boolean;
   defaultCommand: string;
   defaultModel?: string;
@@ -835,6 +839,9 @@ const api = {
 
   // ─── Hive (multi-agent coordination) ─────────────────────────────────────
   hiveRegistry: (): Promise<HiveRegistry> => ipcRenderer.invoke('hive:registry'),
+  /** A member hired but not started: on the team list as stopped, so Michael can start them. */
+  hiveAddStopped: (m: { id: string; name: string; cwd: string; role?: string; roleKey?: string; provider?: string }): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('hive:addStopped', m),
   /** Persist a hire/job role to hive registry.json + identity.md (no respawn). */
   hivePatchAgentRole: (id: string, role: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('hive:patchAgentRole', id, role),
@@ -1088,6 +1095,30 @@ const api = {
     ipcRenderer.on('hive:terminalHandoff', listener);
     return () => ipcRenderer.removeListener('hive:terminalHandoff', listener);
   },
+
+  // ─── Phone view ────────────────────────────────────────────────────────────
+  onPhoneSay: (cb: (r: { id: string; text: string }) => void): (() => void) => {
+    const l = (_e: IpcRendererEvent, r: { id: string; text: string }) => cb(r);
+    ipcRenderer.on('phone:say', l);
+    return () => ipcRenderer.removeListener('phone:say', l);
+  },
+  onPhoneAnswered: (cb: () => void): (() => void) => {
+    const l = () => cb();
+    ipcRenderer.on('phone:answered', l);
+    return () => ipcRenderer.removeListener('phone:answered', l);
+  },
+  onPhoneWanted: (cb: (on: boolean) => void): (() => void) => {
+    const l = (_e: IpcRendererEvent, on: boolean) => cb(on === true);
+    ipcRenderer.on('phone:wanted', l);
+    return () => ipcRenderer.removeListener('phone:wanted', l);
+  },
+  phoneSaid: (r: { id: string; ok: boolean; error?: string }): void => ipcRenderer.send('phone:said', r),
+  phoneLive: (list: unknown[]): void => ipcRenderer.send('phone:live', list),
+  phoneStatus: (): Promise<import('../main/phone/phoneMain').PhoneStatus> => ipcRenderer.invoke('phone:status'),
+  phoneEnable: (on: boolean): Promise<import('../main/phone/phoneMain').PhoneStatus> => ipcRenderer.invoke('phone:enable', on),
+  phoneNewCode: (): Promise<{ ok: boolean; svg?: string; url?: string; code?: string; expiresAt?: number; away?: boolean }> => ipcRenderer.invoke('phone:newCode'),
+  phoneAppLink: (): Promise<{ ok: boolean; svg?: string; url?: string }> => ipcRenderer.invoke('phone:appLink'),
+  phoneDisconnect: (id: string): Promise<import('../main/phone/phoneMain').PhoneStatus> => ipcRenderer.invoke('phone:disconnect', id),
 
   // ─── Shareable hires (deep link / file import) ────────────────────────────
   /** Fired when a validated hire manifest arrives via the dontbemichael://
@@ -1383,6 +1414,21 @@ const api = {
   listScheduleRequests: (): Promise<ScheduleRequest[]> => ipcRenderer.invoke('scheduleRequests:list'),
   decideScheduleRequest: (id: string, approve: boolean): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('scheduleRequests:decide', id, approve),
+  /** Office control: main asks this screen to start one member; it answers with officeStartDone. */
+  onOfficeStart: (cb: (r: { requestId: string; id: string }) => void): (() => void) => {
+    const listener = (_e: unknown, r: { requestId: string; id: string }): void => cb(r);
+    ipcRenderer.on('office:start', listener);
+    return () => ipcRenderer.removeListener('office:start', listener);
+  },
+  /** Office control stopped this member: his card leaves the floor. */
+  onOfficeStopped: (cb: (r: { id: string }) => void): (() => void) => {
+    const listener = (_e: unknown, r: { id: string }): void => cb(r);
+    ipcRenderer.on('office:stopped', listener);
+    return () => ipcRenderer.removeListener('office:stopped', listener);
+  },
+  officeStartDone: (r: { requestId: string; ok: boolean; error?: string }): void => { ipcRenderer.send('office:startDone', r); },
+  /** The owner's start/stop/pause/resume buttons: the same path Michael uses. */
+  officeControl: (req: { action: string; member: string; reason: string }): Promise<string> => ipcRenderer.invoke('office:control', req),
   onScheduleRequestsUpdated: (cb: () => void): (() => void) => {
     const listener = (): void => cb();
     ipcRenderer.on('scheduleRequests:updated', listener);
@@ -1501,9 +1547,6 @@ const api = {
    *  restricts the scheme; the renderer just points at the pane. */
   openExternal: (url: string): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('app:openExternal', url),
-  /** Toggle macOS "Open at Login". Resolves to the resulting state (no prompt). */
-  setLoginItem: (enabled: boolean): Promise<boolean> =>
-    ipcRenderer.invoke('app:setLoginItem', enabled),
 
   // ─── Agent lifecycle (archival) ─────────────────────────────────────────────
   /** Archive/unarchive a hive agent in the registry. Closing a terminal tab

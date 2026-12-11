@@ -20,6 +20,9 @@ import {
   type OfficeRecord,
   type RegistryAgentFields
 } from '../shared/officeRecord';
+import { expandTilde } from './fs';
+import { makerRoleId } from '../shared/makerCrews';
+import type { Project } from '../shared/projects';
 import { homeFolderStatus } from './homeFolder';
 import type { FolderLayout } from '../shared/folderAccess';
 import { claudeProjectsRoot, engineHistoryFile } from './transcript';
@@ -274,6 +277,53 @@ export function folderLayoutFor(businessFolder: string | undefined, folders: str
     engineRecords: { projects: recordOnDisk(claudeProjectsRoot()), history: recordOnDisk(engineHistoryFile()) },
     credentialFiles: credentialFiles().map(recordOnDisk)
   };
+}
+
+/** What projectFoldersFor reads of a member: the registry's own fields. */
+type ProjectMate = { cwd?: string; role?: string; roleKey?: string; isGod?: boolean; isAssistant?: boolean };
+
+/**
+ * The project folders this member may work in besides its own: those of the
+ * projects it is on (its folder is inside, or the owner put it on one). As
+ * written and as the real folder on disk, so a link is judged by where it goes.
+ *
+ * A folder too wide to be one project opens nothing: a disk root, the home
+ * folder, one holding Michael's folder or the app's own, one inside the app's
+ * own, or one holding the folder of a member who is neither a maker nor on the
+ * project (a Finance folder stays private).
+ */
+export function projectFoldersFor(
+  cfg: { projects?: Project[]; businessFolder?: string; harnessHome?: string | null },
+  agents: Record<string, ProjectMate>,
+  id: string,
+  home = homedir()
+): string[] {
+  const me = agents[id];
+  if (!me || me.isGod || me.isAssistant || !cfg.projects?.length) return [];
+  const real = (p: string) => {
+    const r = resolve(expandTilde(p));
+    try { return realpathSync.native(r); } catch { return r; }
+  };
+  const fold = (p: string) => (process.platform === 'linux' ? p : p.toLowerCase());
+  const within = (parent: string, child: string) => {
+    const a = fold(parent); const b = fold(child);
+    return a === b || b.startsWith(a.endsWith(sep) ? a : a + sep);
+  };
+  const app = cfg.harnessHome ? real(cfg.harnessHome) : undefined;
+  const holds = [home, cfg.businessFolder, cfg.harnessHome].filter((f): f is string => !!f).map(real);
+  const out: string[] = [];
+  for (const p of cfg.projects) {
+    const asked = expandTilde(p.folder);
+    if (!isUsableTeamFolder(asked, home)) continue;
+    const f = real(asked);
+    if (holds.some((h) => within(f, h)) || (app && within(app, f))) continue;
+    const on = (mate: string) => !!p.members?.includes(mate);
+    if (!on(id) && !(me.cwd && within(f, real(me.cwd)))) continue;
+    if (Object.entries(agents).some(([mate, a]) => mate !== id && !a.isGod && !a.isAssistant && a.cwd && !on(mate)
+      && !makerRoleId(a.roleKey, (a.role ?? '').split(': ')[0]) && within(f, real(a.cwd)))) continue;
+    out.push(resolve(asked), f);
+  }
+  return [...new Set(out)];
 }
 
 /** The owner's login and key files (CEO D7, eng D3): gh, git, netrc, npm and

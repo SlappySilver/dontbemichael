@@ -234,7 +234,9 @@ export function OpeningStatus() {
   // ends (R7): a count of who is in disagreed with the card's own rows.
   // A Michael who never started stops the setup, so the pill stops saying it.
   const setup = useStore((s) => setupCardOn(s.firstDay) && s.godStatus !== 'failed');
-  if (!opening && !setup) return null;
+  // Nobody is clocking in while the app looks whether Michael runs, or he is asleep.
+  const quiet = useStore((s) => s.godStatus === 'asleep' || s.godStatus === 'checking');
+  if (quiet || (!opening && !setup)) return null;
   return (
     <span
       role="status"
@@ -244,7 +246,7 @@ export function OpeningStatus() {
         fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
       }}
     >
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-indigo)', boxShadow: '0 0 0 3px var(--cth-indigo-soft)', animation: 'cth-pulse 1.6s ease-in-out infinite' }} />
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-indigo)', boxShadow: '0 0 0 3px var(--cth-indigo-soft)', animation: 'cth-pulse 1.6s steps(3) infinite' }} />
       <span>{t(setup ? 'shell.settingUp' : 'shell.opening')}</span>
       {!setup && total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
     </span>
@@ -352,7 +354,7 @@ export function NeedsYouButton() {
         fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 600
       }}
     >
-      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', animation: 'cth-pulse 1.6s ease-in-out infinite' }} />
+      <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'currentColor', animation: 'cth-pulse 1.6s steps(3) infinite' }} />
       {t('shell.needsYou')}
       <span style={{
         minWidth: 21, height: 21, padding: '0 6px', borderRadius: 'var(--cth-r-pill)', display: 'inline-grid', placeItems: 'center',

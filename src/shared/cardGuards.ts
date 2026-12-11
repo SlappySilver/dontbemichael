@@ -22,6 +22,7 @@
  * load it directly.
  */
 import { openAskIndexes } from './askMeRouting';
+import { planFix, unfinishedBefore, readAudit } from './planAudit';
 
 export interface GuardCard {
   id: string;
@@ -65,6 +66,9 @@ export interface GuardState {
   /** Later leftovers Michael was told have come due (askLeftovers.ts), so he
    *  is told once per time. Absent in older saves. */
   leftoversTold?: string[];
+  /** The plan and audit rules have seen this board once. Absent in older saves:
+   *  cards already there count as they stand, so finished work stays finished. */
+  audits?: true;
 }
 
 /** The state as it is saved, so a tick that changed nothing writes nothing.
@@ -87,6 +91,10 @@ export interface GuardResult {
   restored: GuardCard[];
   /** Cards moved back into Triage, returned to their last status. */
   untriaged: Array<{ card: GuardCard; to: string }>;
+  /** Plan and audit rules (planAudit.ts): done without a check, a step not ready, a card sent back. */
+  unchecked: GuardCard[];
+  notReady: Array<{ card: GuardCard; waits: string[] }>;
+  sentBack: Array<{ card: GuardCard; reason: string }>;
   state: GuardState;
 }
 
@@ -117,12 +125,16 @@ export function restoreDone(was: GuardCard, live: GuardCard): GuardCard {
 const placedOf = (id: string, p: Placed | string | undefined): Placed | undefined => (typeof p === 'string' ? { id, status: p } : p);
 
 /** Check the board against what the app saw before, and record what it sees now. */
-export function guardCards(raw: unknown[], before: GuardState, at = new Date().toISOString()): GuardResult {
+export function guardCards(raw: unknown[], before: GuardState, at = new Date().toISOString(), godId?: string): GuardResult {
   const tasks = raw.filter(isCard);
   const reopened: GuardResult['reopened'] = [];
   const untriaged: GuardResult['untriaged'] = [];
+  const unchecked: GuardCard[] = [];
+  const notReady: GuardResult['notReady'] = [];
+  const sentBack: GuardResult['sentBack'] = [];
   const fixes: GuardResult['fixes'] = {};
-  const now: GuardCard[] = tasks.map((t) => {
+  const now: GuardCard[] = tasks.map((t0) => {
+    let t = t0;
     const was = before.done[t.id];
     if (was && t.status !== 'done') {
       fixes[t.id] = restoreDone(was, t);
@@ -135,13 +147,23 @@ export function guardCards(raw: unknown[], before: GuardState, at = new Date().t
       fixes[t.id] = { ...placed };
       return { ...t, ...fixes[t.id] };
     }
+    // A card seen Done before is never judged again; the rest follow the plan and audit rules.
+    const pf = was || !before.audits ? null : planFix(t, tasks, godId);
+    if (pf) {
+      fixes[t.id] = pf.fields;
+      if (pf.kind === 'unchecked') unchecked.push(t); else notReady.push({ card: t, waits: unfinishedBefore(t, tasks) });
+      t = { ...t, ...pf.fields };
+    }
+    const audit = readAudit(t.audit);
+    const told = readAudit(before.placed[t.id]?.audit);
+    if (audit?.state === 'sent-back' && t.status !== 'done' && (told?.state !== 'sent-back' || told.reason !== audit.reason)) sentBack.push({ card: t, reason: audit.reason! });
     return t;
   });
   const present = new Set(now.map((t) => t.id));
   const restored = Object.values(before.done).filter((t) => !present.has(t.id));
   now.push(...restored);
 
-  const state: GuardState = { hive: before.hive, done: {}, doneAt: {}, placed: {}, reminders: {} };
+  const state: GuardState = { hive: before.hive, done: {}, doneAt: {}, placed: {}, reminders: {}, audits: true };
   for (const t of now) {
     if (t.status === 'done') { state.done[t.id] = t; state.doneAt![t.id] = before.doneAt?.[t.id] ?? at; }
     else if (t.status && t.status !== 'triage') state.placed[t.id] = { ...t, status: t.status };
@@ -150,7 +172,7 @@ export function guardCards(raw: unknown[], before: GuardState, at = new Date().t
     const r = before.reminders[t.id];
     if (r && t.status === 'todo' && t.nextAt === r.nextAt) state.reminders[t.id] = r;
   }
-  return { changed: Object.keys(fixes).length > 0 || restored.length > 0, fixes, reopened, restored, untriaged, state };
+  return { changed: Object.keys(fixes).length > 0 || restored.length > 0, fixes, reopened, restored, untriaged, unchecked, notReady, sentBack, state };
 }
 
 /** The board as read just now with the fixes applied: only the fixed cards'

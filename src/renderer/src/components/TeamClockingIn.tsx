@@ -33,7 +33,7 @@ export function TeamClockingIn({ show }: { show: boolean }) {
   // them (owner, 2026-10-30), and still names them as not clocked in.
   const coming = [...arriving].filter((id) => !stopped[id]).length;
   // A Michael whose engine never started counts as stopped too (DT5).
-  const michaelStopped = Object.values(stopped).some((m) => m.isMichael) || godStatus === 'failed';
+  const michaelStopped = Object.values(stopped).some((m) => m.isMichael) || godStatus === 'failed' || godStatus === 'asleep';
   const [, tick] = useState(0);
   // What the screen reader heard when this opening began, kept for its whole run.
   const said = useRef<{ since: number; text: string } | null>(null);
@@ -63,7 +63,7 @@ export function TeamClockingIn({ show }: { show: boolean }) {
   }, [live]);
   useEffect(() => {
     const next = nextOpening(opening, {
-      team: agents, arriving: coming, michaelStarting: godStatus === 'booting',
+      team: agents, arriving: coming, michaelStarting: godStatus === 'booting' || godStatus === 'checking',
       restoring: restoreInFlight(), teamStarting, marker: ACTION_CLOCKING_IN
     }, Date.now());
     if (next !== opening) useStore.getState().setOpening(next);
@@ -78,7 +78,8 @@ export function TeamClockingIn({ show }: { show: boolean }) {
   });
 
   // A stopped Michael's own card says what happened instead (MichaelStopped).
-  if (!show || michaelStopped) return null;
+  // Nothing is known yet at open: say nothing rather than "clocking in".
+  if (!show || michaelStopped || godStatus === 'checking') return null;
   const joined = (names: string[]) => names.join(t('office.opening.nameSep'));
 
   if (opening.kind === 'opening') {

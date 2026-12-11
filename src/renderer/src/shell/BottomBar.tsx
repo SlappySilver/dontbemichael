@@ -143,7 +143,8 @@ function TalkToMichael() {
     add(files.map((f) => ({ path: window.cth.pathForFile(f), name: f.name })).filter((a) => a.path));
   };
 
-  const canSend = !!god && !sending && (!!text.trim() || attachments.length > 0);
+  // No Michael on the floor is fine: the message is what starts him.
+  const canSend = !sending && (!!text.trim() || attachments.length > 0);
   // A known command goes to Michael's terminal; anything else is a question
   // for the dock, handed to him as its own work order (R3, R6, R7).
   const send = async () => {

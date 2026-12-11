@@ -1,3 +1,4 @@
+import { PlansPanel } from './PlansPanel';
 import { askTitle, askedAgo } from './askHeadline';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -234,6 +235,8 @@ export function TasksKanban() {
         )}
       </div>
 
+      <PlansPanel tasks={shown} nameFor={nameFor} />
+
       {/* Columns */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 8 }}>
         {visibleColumns.map((col) => {
@@ -367,6 +370,17 @@ function TaskCard({ task, done, assigneeName, withGod, nothingAsked, godName, on
             {resultHeadline(task.result)}
           </span>
         )}
+        {task.audit && !done && (
+          <span data-audit={task.audit.state} title={task.audit.reason || undefined} style={{ fontSize: 10.5, fontWeight: 600, color: task.audit.state === 'sent-back' ? 'var(--cth-amber-text)' : 'var(--cth-ink-3)' }}>
+            {t(`kanban.audit.${task.audit.state}`)}{task.audit.reason ? `: ${task.audit.reason}` : ''}
+          </span>
+        )}
+        {done && task.audit?.state === 'passed' && (
+          <span data-audit="passed" title={task.audit.reason || undefined} style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--cth-green-text)' }}>
+            {t('kanban.audit.passed')}{task.audit.reason ? `: ${task.audit.reason}` : ''}
+          </span>
+        )}
+        {task.project && <span data-project style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--cth-ink-3)' }}>{t('kanban.project', { name: task.project })}</span>}
         {task.status === 'waiting' && (
           <span data-waiting-on title={t('kanban.waitingOnTitle', { godName })} style={{
             alignSelf: 'flex-start', maxWidth: '100%', display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 8px', borderRadius: 999,
@@ -517,6 +531,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                   <option key={c.key} value={c.key} disabled={c.key === 'blocked' || c.key === 'waiting'}>{t(c.labelKey)}</option>
                 ))}
               </select>
+              {task.project && <div data-project style={{ marginTop: 4, fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('kanban.project', { name: task.project })}</div>}
               {task.status === 'waiting' && (
                 <div data-waiting-on style={{ marginTop: 4, fontSize: 11, color: 'var(--cth-amber-text)' }}>
                   {task.waitingOn ? t('kanban.waitingOn', { who: task.waitingOn }) : t('kanban.waitingOnUnknown')}
@@ -555,6 +570,14 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                 fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)'
               }}>
                 <FileText source={task.result} who={{ assignee: qaAssignee }} />
+              </div>
+            </div>
+          )}
+
+          {task.audit && (
+            <div data-audit={task.audit.state}>{label(t('kanban.audit.title'))}
+              <div style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)' }}>
+                {t(`kanban.audit.${task.audit.state}`)}{task.audit.reason ? `: ${task.audit.reason}` : ''}
               </div>
             </div>
           )}

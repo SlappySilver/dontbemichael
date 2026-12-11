@@ -31,7 +31,7 @@ test('the onboarding team starts once, each member in its folder, and Michael ke
   const fn = hive.slice(at, hive.indexOf('\nexport function useHive', at));
 
   // The whole team starts once; later launches try only the members that failed.
-  assert.match(fn, /const retry = config\.businessTeamStarted \? new Set\(config\.businessTeamRetry \?\? \[\]\) : undefined;(?:\s*\/\/[^\n]*)*\s*if \(team\.length === 0 \|\| retry\?\.size === 0\) \{\s*if \(!retry\) await startPickedResearch\(config\);\s*return;\s*\}/, 'runs once, then only for the members that failed (a picked Research starts with the first run)');
+  assert.match(fn, /const retry = config\.businessTeamStarted \? new Set\(config\.businessTeamRetry \?\? \[\]\) : undefined;(?:\s*\/\/[^\n]*)*\s*if \(team\.length === 0 \|\| retry\?\.size === 0\) \{\s*if \(!retry\) \{\s*await startPickedResearch\(config\);\s*(?:\/\/[^\n]*\s*)?await window\.cth\.updateConfig\(\{ businessTeamStarted: true \}\)[^\n]*\s*\}\s*return;\s*\}/, 'runs once, then only for the members that failed (a picked Research starts with the first run)');
   assert.match(fn, /for \(const \[index, member\] of team\.entries\(\)\) \{\s*if \(retry && !retry\.has\(member\.agentId\)\) continue;/, 'a retry skips everyone who started, even one the owner has since removed');
   // A member the floor already holds is not started twice; one the registry
   // knows but the floor lost comes back (office-record.test.cjs).
@@ -49,12 +49,12 @@ test('the onboarding team starts once, each member in its folder, and Michael ke
 
   // Michael: asked for in the business folder when there is one, the harness
   // folder otherwise; the floor records wherever main actually started him.
-  assert.match(hive, /const requestedCwd = config\.businessFolder \|\| config\.harnessHome!;/);
+  assert.match(hive, /const requestedCwd = config\.businessFolder \|\| config\.harnessHome;/);
   assert.match(hive, /hive: \{ id: GOD_ID, name: godName, provider: godProvider, cwd: requestedCwd, isGod: true/);
-  assert.match(hive, /const godCwd = res\.cwd \|\| requestedCwd;/);
+  assert.match(hive, /const god = card\(res\.cwd \|\| requestedCwd, godName\);/);
   // The team starts only after Michael is up, and the opening holds for it
   // from before he reads as ready (first-launch-setup.md, T1).
-  const start = hive.indexOf('void runTeamStart(config, hold);');
+  const start = hive.indexOf('void runTeamStart(fresh, hold);');
   const ready = hive.lastIndexOf("useStore.getState().setGodStatus('ready');", start);
   assert.ok(ready > 0 && start > ready && start - ready < 400, 'started right after Michael is ready');
   const held = hive.lastIndexOf('if (hold) useStore.getState().setTeamStarting(true);', ready);

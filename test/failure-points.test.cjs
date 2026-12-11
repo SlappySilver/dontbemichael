@@ -249,10 +249,12 @@ test('#794: while the hive .gitignore lacks a rule, nothing is committed, so pri
   fs.writeFileSync(path.join(root, 'agents', 'human', 'note.md'), 'the owner\'s own words');
   fs.writeFileSync(path.join(root, 'shared-note.md'), 'office notes');
   hive.commit('while the rule is missing');
+  await hive.flushCommits();
   assert.doesNotMatch(tracked(), /agents\/human\/note\.md/, 'the owner\'s file stayed out of history');
   assert.doesNotMatch(tracked(), /shared-note\.md/, 'nothing was committed while a rule was missing');
   hive.ensureHive();
   hive.commit('rules back');
+  await hive.flushCommits();
   assert.match(tracked(), /shared-note\.md/, 'once the rules are back, commits go on');
   assert.doesNotMatch(tracked(), /agents\/human\/note\.md/, 'and the owner\'s file is still ignored');
 });

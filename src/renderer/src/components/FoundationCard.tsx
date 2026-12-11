@@ -157,6 +157,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
 
   // The card leaves the board once saved.
   const saved = (how: 'saved' | 'michael' | 'failed'): void => {
+    if (how === 'michael') useStore.getState().wakeMichael();
     onSaved?.(how, list ? (whole ? 'whole' : 'soFar') : undefined);
   };
 

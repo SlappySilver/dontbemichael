@@ -113,6 +113,8 @@ export interface HarnessConfig {
    *  Mirrors src/main/config.ts. */
   recentHives?: string[];
   registeredRepos: string[];
+  officePurpose?: 'projects' | 'business' | 'both';
+  projects?: Array<{ id: string; name: string; folder: string; goal: string; members?: string[] }>;
   autoMode: boolean;
   defaultCommand: string;
   /** Default model for newly spawned agents (e.g. 'claude-sonnet-4-6[1m]'); unset = CLI default. */

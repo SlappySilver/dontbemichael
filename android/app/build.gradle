@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' }
+
+// The app carries the desktop app's version: 0.6.0 is code 600, 1.2.3 is 10203.
+def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+def nums = appVersion.tokenize('-')[0].tokenize('.')*.toInteger()
+
+android {
+    namespace 'com.dontbemichael.phone'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.dontbemichael.phone'
+        minSdk 26
+        targetSdk 36
+        versionCode nums[0] * 10000 + nums[1] * 100 + nums[2]
+        versionName appVersion
+    }
+    signingConfigs {
+        // The PC's existing debug key, so updates install over each other. These are the Android
+        // tools' public default passwords for it; nothing is stored here that is private.
+        dbm {
+            storeFile file(System.getProperty('user.home') + '/.android/debug.keystore')
+            storePassword System.getenv('DBM_KS_PASS') ?: 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword System.getenv('DBM_KS_PASS') ?: 'android'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            debuggable false
+            signingConfig signingConfigs.dbm
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'androidx.core:core:1.15.0' // the scanner library calls it but does not bring it
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0' // the relay socket only
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.google.zxing:core:3.5.3'
+}

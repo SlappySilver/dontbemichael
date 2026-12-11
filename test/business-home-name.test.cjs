@@ -41,7 +41,7 @@ test('the wizard names an added business\'s folder once it has a name, and only 
   assert.match(wiz, /return \(await firstFreeOf\(businessHomeCandidates\(businessName, NEW_OFFICE_SUGGESTIONS\)\)\) \|\| firstFreeHome\(\);/);
   assert.match(wiz, /if \(!add \|\| !name \|\| step === 'business'\) return;\s*if \(home && home !== autoHome\.current\) return;/, 'a picked folder stays');
   assert.match(wiz, /if \(h && h !== autoHome\.current\) return h;\s*autoHome\.current = named;/);
-  assert.match(wiz, /const where = home\.trim\(\) \|\| await freeHomeFor\(businessName\.trim\(\)\);/, 'Back to office too');
+  assert.match(wiz, /const where = home\.trim\(\) \|\| await freeHomeFor\(officeName\.trim\(\)\);/, 'Back to office too');
   assert.match(wiz, /return firstFreeOf\(numberedHomes\(NEW_OFFICE_SUGGESTIONS\)\);/, 'the numbered ones carry no space either');
   assert.doesNotMatch(wiz, /\$\{DEFAULT_HOME\} \$\{/);
 });

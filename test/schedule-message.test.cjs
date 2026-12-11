@@ -46,7 +46,7 @@ test('a job\'s focus area comes with its run, for that run only, and never silen
 
 test('the scheduler sends that message, and the Schedules card has no prompt for new schedules', () => {
   const main = read('src/main/index.ts');
-  assert.equal((main.match(/body: scheduledRunBody\(m\.label, m\.body, m\.focus\)/g) ?? []).length, 1, 'the launch standup');
+  assert.equal((main.match(/body: scheduledRunBody\(m\.label, m\.body, m\.focus\)/g) ?? []).length, 0, 'no launch standup: opening sends nobody a job (owner, 2026-12-10)');
   assert.match(main, /const payload = firePayload\(m\);/, 'the timer sends what firePayload builds');
   assert.match(read('src/shared/missions.ts'), /body: m\.relay \? relayRunBody\(m\.label, m\.body, m\.focus\) : scheduledRunBody\(m\.label, m\.body, m\.focus\)/);
   const ui = read('src/renderer/src/components/triggers/ScheduleList.tsx');

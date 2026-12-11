@@ -20,8 +20,8 @@ const dir = path.resolve(__dirname, '../resources/packs');
 test('no pack card names an agent in its role, Work style, summary, duties or first task', () => {
   // Value: protects=a rename never leaves a stale name in what an agent or Michael reads; fails_when=a card says "Pam runs..." or "route to Kelly"; why_new=owner rule 2026-10-03; seam=none
   const packs = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
-  const names = new Set();
-  for (const p of packs) for (const a of p.agents) { names.add(a.id[0].toUpperCase() + a.id.slice(1)); if (a.character) names.add(a.character); }
+  const names = new Set(); // a makers id is a job ("tester"), not a person
+  for (const p of packs) for (const a of p.agents) { if (p.businessType !== 'makers') names.add(a.id[0].toUpperCase() + a.id.slice(1)); if (a.character) names.add(a.character); }
   const found = [];
   for (const p of packs) {
     for (const a of p.agents) {

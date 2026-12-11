@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, powerMonitor, powerSaveBlocker, screen, shell, Notification } from 'electron';
 import { ownerLedger } from '../shared/taskLedger';
 import { cutText } from '../shared/cutText';
+import { officeHasBusiness } from '../shared/projects';
 import { MAX_NAMES } from '../shared/askFiles';
 import { copyableLink, DEFAULT_COPY_LINK_LABEL, menuLabel } from '../shared/linkMenu';
 import { readCodexContext } from './codexUsage';
@@ -59,7 +60,7 @@ import { CHECKED_FILE } from '../shared/checkedRecord';
 import { ORGANIZED_FILE } from '../shared/organizedRecord';
 import { HELD_FILE } from '../shared/heldRecord';
 import { ensureCheckedBackfill } from './checkedBackfill';
-import { normalizeWeekly, weeklyDelayMs } from '../shared/weeklySchedule';
+import { weeklyDelayMs } from '../shared/weeklySchedule';
 import { normalizeTimes, timesDelayMs } from '../shared/scheduleTimes';
 import {
   armPlan, catchUpFloor, firePayload, upsertMission, deleteMission, setMissionEnabled, pauseMissionsOf, runNowCheck,
@@ -68,6 +69,8 @@ import {
 } from '../shared/missions';
 import { MICHAEL_WORK_STYLE } from '../shared/michaelWorkStyle';
 import { makeScheduleRequests } from './scheduleRequests';
+import { makeOfficeControl, makeScreenStart } from './officeControl';
+import { parseOfficeControl } from '../shared/officeControl';
 import { getBranch, isRepo, addWorktree, removeWorktree } from './git';
 import { linkWorktreeDeps } from './worktreeDeps';
 import { HiveManager, type AgentMeta, type HiveMessage, type HiveTask } from './hive';
@@ -131,6 +134,7 @@ declare const __GOOGLE_CLIENT_SECRET__: string;
 const googleClient = SHOW_GOOGLE ? googleClientFrom(__GOOGLE_CLIENT_ID__, __GOOGLE_CLIENT_SECRET__) : null;
 import { writeFileAtomic } from './atomicFile';
 import { IntegrationBroker } from './integrationBroker';
+import { setupPhone } from './phone/phoneMain';
 import * as integrations from './integrations';
 import { MailService, handleMailRequest, saveMailbox, removeMailbox, setMailboxKeep, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
 import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, type OriginalFailure, type OriginalResult } from '../shared/emailLink';
@@ -187,17 +191,16 @@ import { toolCatalog, type ToolStatus } from '../shared/toolCatalog';
 import { loadHero } from './hero';
 import { loadModelCatalog } from './modelCatalog';
 import { exitLine, type StoppedMember } from '../shared/agentExit';
-import { claudeCliFlags, claudeCliVersion, lastClaudeCliVersion } from './claudeCliVersion';
+import { claudeCliVersion, lastClaudeCliVersion } from './claudeCliVersion';
 import { AUTO_FAILURE_REPORTS } from '../shared/buildFeatures';
 import { APP_NAME, APP_DATA_DIR, APP_URL_SCHEME } from '../shared/appName';
 import { copyOfficeData, homeFolderStatus, homeReadyAtLaunch } from './homeFolder';
-import { backfillOfficeRecord, credentialFiles, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, readOfficeRecord, syncOfficeRecord } from './officeFile';
+import { backfillOfficeRecord, credentialFiles, findOffice, folderLayoutFor, isUsableTeamFolder, officeSwitchGuard, projectFoldersFor, readOfficeRecord, syncOfficeRecord } from './officeFile';
 import { addBusiness, adoptOpenOffice, businessDraft, businessNameAt, currentOfficeId, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
 import { folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
 import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
 import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
-import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
 import { CARRY_ON_NOTES } from '../shared/upkeep';
 import { CLAUDE_MODEL_CLI_FLOOR, modelForCli } from '../shared/modelCliFloor';
@@ -845,6 +848,7 @@ silentWatch = new SilentWatch({
       console.log(`[silent] ${episode.agentId} ${episode.kind}: last report ${episode.lastCheckInAt ? `${Math.round((Date.now() - episode.lastCheckInAt) / 1000)}s ago` : 'never'}; ` +
         (t ? `transcript since: ${t.calls} calls to Claude, ${t.tools} tool runs` : 'no transcript'));
       if (noticeForOpened(episode, silentWatch?.list() ?? [])) silentNotice(episode);
+      if (!episode.isMichael) { try { phoneView.noteSilent(episode.agentId); } catch { /* phone view not set up yet */ } }
       if (!episode.isMichael) {
         silentNoteToMichael(`${name} isn't reporting to the app`,
           `${name}'s engine stopped reporting to the app, so the app can't check ${name}'s folders and tools. Until it reports again, ${name}'s new mail comes to you. Give ${name} no new cards; route the work to someone else or let it wait. The owner has a card on Needs you.`);
@@ -1552,6 +1556,8 @@ if (SHOW_LOCAL_GIT) void localGit.version().then((v) => {
 });
 // A restart skips will-quit, so it cleans up too.
 app.on('will-quit', () => localGit.dispose());
+// Speed: hive commits run in the background; what is still waiting is committed before the app goes.
+app.on('will-quit', () => hive.commitOnExit());
 beforeRestart(() => localGit.dispose());
 hookServer.localGitCodeDir = (agentId) => {
   if (!wantsLocalGit(agentId) || !localGit.hasGit()) return null;
@@ -2061,6 +2067,8 @@ ptyManager.setExitHandler((id, exitCode, info) => {
           agentId: dyingAgent, isMichael, exitCode: exitCode ?? null, signal: info?.signal ?? null,
           line: exitLine(info?.tail), at: Date.now()
         });
+        // Ended by itself (an owner, Michael, phone or silent-watch stop never reaches this handler): the phone's stuck alert.
+        if (abnormal) { try { phoneView.noteEnded(dyingAgent); } catch { /* phone view not set up yet */ } }
         publishStopped();
       }
     }
@@ -2149,7 +2157,7 @@ function clearMissionTimers(): void {
 function sendMission(m: ScheduledMission): void {
   const payload = firePayload(m);
   if (payload && hive.enabled()) {
-    hive.send({ to: payload.to, act: 'inform', subject: payload.subject, body: payload.body }, 'scheduler');
+    hive.sendScheduled({ to: payload.to, act: 'inform', subject: payload.subject, body: payload.body }, m.id);
     const to = payload.to === 'god' ? hive.registry().godId ?? payload.to : payload.to;
     pulseTelemetry.record({ agentId: to, kind: 'run-dispatch', ts: Date.now(), attrs: { mission: m.id, ...(m.relay ? { relay: true } : {}) } });
   }
@@ -2176,7 +2184,7 @@ function syncMissions(): void {
   for (const m of missions) {
     // Every decision (skip, heartbeat, weekly, interval and its first wait) is
     // armPlan's, in shared/missions.ts, where test/missions.test.cjs pins it.
-    const plan = armPlan(m, Date.now(), { standupId: OPS_STANDUP_MISSION.id, standupFiredThisLaunch });
+    const plan = armPlan(m, Date.now(), { standupId: OPS_STANDUP_MISSION.id, standupFiredThisLaunch: true });
     if (plan.type === 'skip') continue;
     // Heartbeat (Lane A #1) opts out of the fixed setInterval and self-reschedules
     // with an adaptive cadence. Registered into the same missionTimers map so
@@ -2219,8 +2227,7 @@ function syncMissions(): void {
       continue;
     }
     // Interval: wait what remains until the next due fire, then settle into a
-    // steady interval. The standup waits a full interval until the office opens
-    // (standupOnOfficeOpen sends the launch one), so it isn't sent twice.
+    // steady interval. A due job only files mail for its owner; it never starts anyone.
     entry.timeout = setTimeout(() => {
       fire();
       entry.interval = setInterval(fire, plan.everyMs);
@@ -2256,14 +2263,6 @@ function archiveOrphanedAgents(): void {
     console.error('[migration] archiveOrphanedAgents failed:', e);
   }
 }
-
-/** The standup fires every time the office opens (owner, 2026-09-25): once per
- *  launch, as soon as Michael is up, including a brand-new office right after
- *  setup. The hourly timer then restarts from this fire, so the next one comes an
- *  hour later. Only when the standup is on and runs on an interval; a standup the
- *  owner moved to weekly slots or timing lines keeps to its slots. Michael
- *  starting again later in the same launch doesn't fire it again. */
-let standupFiredThisLaunch = false;
 
 /** Office open (src/shared/officeOpen.ts): read once per launch from the log,
  *  then each agent is told as it starts. Per agent, not a broadcast, because
@@ -2318,22 +2317,6 @@ const ownerAnswerRetry = new OwnerAnswerRetry(() => {
   return ownerCatchUpDone;
 });
 
-function standupOnOfficeOpen(): void {
-  if (standupFiredThisLaunch || !hive.enabled()) return;
-  const m = (readConfig().missions ?? []).find((x) => x.id === OPS_STANDUP_MISSION.id);
-  if (!m || !m.enabled || normalizeTimes(m.times) || normalizeWeekly(m.weekly) || !(m.intervalMs > 0)) return;
-  standupFiredThisLaunch = true;
-  try {
-    hive.send({ to: m.to, act: 'inform', subject: m.label, body: scheduledRunBody(m.label, m.body, m.focus) }, 'scheduler');
-    const next = (readConfig().missions ?? []).map((x) => (x.id === m.id ? { ...x, lastFiredAt: Date.now() } : x));
-    writeConfig({ missions: next });
-    try { liveWebContents()?.send('missions:updated'); } catch { /* window gone */ }
-    syncMissions();
-  } catch (e) {
-    console.error('[scheduler] standup on open', e);
-  }
-}
-
 /** One-time: schedules move to per-agent ownership. Every "everyone" row becomes
  *  Michael's relay job and every row gets a creator (migrateMissions). Nothing is
  *  paused: `archived` is set for every agent without a terminal at boot, so it
@@ -2385,6 +2368,42 @@ const scheduleRequests = makeScheduleRequests({
   updated: () => { liveWebContents()?.send('scheduleRequests:updated'); }
 });
 const { receiveScheduleRequest, decideScheduleRequest, sweepScheduleRequests } = scheduleRequests;
+
+// ── Office control (michael-build-controls): start, stop, pause, resume a member ──
+// One path for Michael's outbox file, the owner's buttons and, later, the phone.
+// A start is the office screen's job (it holds the member's command and model,
+// as Restore team does), so main asks it and waits for the answer.
+const screenStart = makeScreenStart(() => liveWebContents());
+ipcMain.on('office:startDone', (_evt, r: unknown) => screenStart.answered(r));
+const runOfficeControl = makeOfficeControl({
+  agents: () => hive.registry().agents,
+  godId: hiveGodId,
+  running: (id) => !!ptyForAgent(id),
+  // Printing in the last few seconds = a turn in progress (a guess; there is no exact turn flag in main).
+  midTurn: (id) => { const p = ptyForAgent(id); return !!p && Date.now() - (ptyManager.lastOutputAt(p) ?? 0) < 4000; },
+  openCards: (id) => hive.openCardsFor(id),
+  stop: (id) => {
+    const p = ptyForAgent(id);
+    if (!p) return;
+    const killed = ptyManager.kill(p);
+    if (!killed.ok && !/^no pty:/.test(killed.error ?? '')) throw new Error(`could not stop: ${killed.error}`);
+    // Keep the worktree: he starts again in it. Not closeAgentByOwner: he is not closed by the owner.
+    teardownPty(p, { keepWorktree: true });
+    claudeBlocked.delete(p);
+    // A pause ends with the stop: Restore team would bring him up unable to do anything.
+    control.resume(id);
+    // His card leaves the floor for the list Restore team starts from.
+    try { liveWebContents()?.send('office:stopped', { id }); } catch { /* window gone: its next load sees it */ }
+  },
+  start: screenStart.start,
+  pause: (id, on) => { if (on) control.pause(id, true); else control.resume(id); },
+  tell: (id, subject, body) => { hive.send({ to: id, act: 'inform', subject, body }, 'system'); },
+  log: (e) => { hive.appendLog(e); }
+});
+ipcMain.handle('office:control', (_evt, raw: unknown) => {
+  const p = parseOfficeControl(raw);
+  return p.ok ? runOfficeControl(p.req, 'owner') : Promise.resolve(`Refused: ${p.why}`);
+});
 let scheduleSweepTimer: NodeJS.Timeout | null = null;
 
 
@@ -2392,8 +2411,7 @@ let scheduleSweepTimer: NodeJS.Timeout | null = null;
 /** One-time migration: ensure the built-in hourly ops standup exists for installs
  *  that predate it. Guarded by `opsStandupSeeded` so a user who later deletes the
  *  mission doesn't get it re-added on every boot. Stamps lastFiredAt = now so the
- *  interval timer doesn't also fire it at launch: the launch standup is sent
- *  once Michael is up (standupOnOfficeOpen). */
+ *  interval timer doesn't also fire it at launch. */
 function ensureDefaultMissions(): void {
   const cfg = readConfig();
   if (!cfg.opsStandupSeeded) {
@@ -3923,8 +3941,6 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   // The version is read on every start, so a failure report names it, and before
   // the settings are written, since they hold only the hooks this CLI takes.
   const cliBin = opts.hive && claudeProvider ? ptyManager.commandPath(opts.command.trim()) : null;
-  // Both probes run at once and are cached per install, so only a first start waits.
-  const cliFlags = claudeCliFlags(cliBin);
   const cliVersion = await claudeCliVersion(cliBin);
   if (cliBin && !cliVersion) console.warn(`[spawn] ${opts.hive?.id}: Claude Code version unread, starting without the newer hooks`);
   // True once the app's settings file is on this agent's command: its hooks,
@@ -3937,9 +3953,11 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
       const home = readConfig().harnessHome ? expandTilde(readConfig().harnessHome!) : '';
       const teamFolders = [...(readConfig().businessTeam ?? []).map((m) => m.folder),
         ...Object.values(hive.registry().agents).filter((a) => a.id !== RESEARCH_ID && a.cwd).map((a) => a.cwd)];
+      // The folders of the projects this member is on (makers).
+      const projectFolders = projectFoldersFor(readConfig(), { ...hive.registry().agents, [opts.hive.id]: { ...opts.hive, cwd: opts.cwd } }, opts.hive.id);
       const memberPolicy = (): AgentFolderPolicy | undefined => {
         const plain = businessFolder
-          ? folderPolicy({ isGod: !!opts.hive!.isGod, cwd: opts.cwd, readFolders: opts.hive!.isGod ? [] : foundationReadFolders(opts.hive!.id) }, businessFolderLayout(businessFolder), process.platform !== 'linux')
+          ? folderPolicy({ isGod: !!opts.hive!.isGod, cwd: opts.cwd, projectFolders, readFolders: opts.hive!.isGod ? [] : foundationReadFolders(opts.hive!.id) }, businessFolderLayout(businessFolder), process.platform !== 'linux')
           : privateOnlyFolderPolicy(!!opts.hive!.isGod, opts.cwd);
         if (!plain) return undefined;
         // The app's git mirrors: each member's shell reads only its own repos'.
@@ -3995,17 +4013,20 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
           skillsDir: skillsResourceDir(),
           // The shared palace is mutated by the agent's own `mempalace` calls, so
           // the OS sandbox must let it through (empty when memory is off).
-          extraWritableDirs: [memory.env().MEMPALACE_PALACE_PATH, sessionTmp].filter((p): p is string => !!p),
+          extraWritableDirs: [memory.env().MEMPALACE_PALACE_PATH, sessionTmp, ...projectFolders].filter((p): p is string => !!p), // the projects this member is on (makers)
           businessFolder,
           business: (() => {
             const cfg = readConfig();
-            const pack = businessPackInfo(cfg.businessType);
+            const pack = businessPackInfo(officeHasBusiness(cfg) ? cfg.businessType : 'makers');
             const profile = cleanCompanyProfile(cfg.companyProfile);
             return {
               name: cfg.businessName,
               city: cfg.businessCity,
               typeName: pack.displayName ?? profile.industry,
-              briefing: pack.briefing
+              briefing: pack.briefing,
+              // projects (makers): the office's projects and whether it has no business
+              noBusiness: !officeHasBusiness(cfg),
+              projects: cfg.projects
             };
           })(),
           folderPolicy: keepWalls(opts.hive!.id, memberPolicy()),
@@ -4121,19 +4142,6 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     // An owner who set the variable themselves keeps their value.
     if (!process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW && !opts.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW) {
       opts.env = { ...(opts.env ?? {}), CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(AUTO_COMPACT_WINDOW_TOKENS) };
-    }
-    // Name the Remote Control session after the agent (Michael, Jim, Dev1…) so it
-    // is identifiable in claude.ai / the mobile app. Otherwise Claude defaults the
-    // prefix to the machine hostname (e.g. "vyapaks-macbook-pro-…"), which is
-    // opaque when several agents run at once — especially with remoteControlAtStartup
-    // on, where RC auto-enables for every session. Slugify the friendly name into a
-    // single safe token; Claude still appends its own random suffix for uniqueness.
-    // Only when this Claude Code lists the option: one that does not know it
-    // exits at once, and the agent never starts (owner, 2026-10-30).
-    if (!args.includes('--remote-control-session-name-prefix') && (await cliFlags)?.has('--remote-control-session-name-prefix')) {
-      const label = (opts.hive.name || opts.hive.id || '')
-        .trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-      if (label) args.push('--remote-control-session-name-prefix', label);
     }
     // Max turns per run is counted by the hook server (turnCap.ts), because
     // Claude Code honours --max-turns in print mode only. The flag is still
@@ -4314,6 +4322,11 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
       } catch (e) { console.error('[mail] md-mail config:', e); }
     }
   }
+  // Started without the app's settings file (no hook server, or a plain terminal):
+  // the owner's own Remote Control setting must still not reach it.
+  if (claudeProvider && !opts.args?.includes('--settings')) {
+    opts.args = ['--settings', '{"remoteControlAtStartup":false}', ...(opts.args ?? [])];
+  }
   const res = ptyManager.spawn(opts, owner);
   // What its connectors were at start, so a later change can restart it (D2).
   if (res.ok && opts.hive?.id && connectorPlan) connectorPlans.set(opts.id, { agentId: opts.hive.id, sig: connectorPlan.sig });
@@ -4341,7 +4354,7 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
   if (res.ok && opts.hive?.id && hive.enabled()) {
     try { hive.tellHouseRules(opts.hive.id, didResume); } catch (e) { console.error('[house-rules]', e); }
   }
-  if (res.ok && opts.hive?.isGod) { standupOnOfficeOpen(); catchUpOwnerAnswers(); }
+  if (res.ok && opts.hive?.isGod) { catchUpOwnerAnswers(); }
   // Research's name is the app's, from its settings (ship 2 D17): the floor
   // takes it from here, so a card saved under an older name follows it.
   return { ...res, cwd: opts.cwd, ...(worktreePath ? { worktreePath } : {}), ...(resumeNotFound ? { resumeNotFound: true } : {}), ...(didResume ? { resumed: true } : {}), ...(isResearch ? { name: hive.researchName() } : {}) };
@@ -5135,6 +5148,14 @@ ipcMain.handle('roster:backup', (_evt, reason: unknown) =>
 
 // ─── IPC: hive (multi-agent coordination) ───────────────────────────────────
 ipcMain.handle('hive:registry', () => hive.registry());
+// A crew is hired without being started: the hive learns of each member here, so Michael can start them.
+ipcMain.handle('hive:addStopped', (_evt, m: unknown) => {
+  const o = (m && typeof m === 'object' ? m : {}) as Record<string, unknown>;
+  const s = (k: string): string | undefined => (typeof o[k] === 'string' && o[k] ? (o[k] as string) : undefined);
+  const id = s('id'); const name = s('name'); const cwd = s('cwd');
+  if (!id || !name || !cwd) return { ok: false, error: 'invalid member' };
+  return hive.addStopped({ id, name, cwd, role: s('role'), roleKey: s('roleKey'), provider: s('provider') as AgentMeta['provider'] });
+});
 ipcMain.handle('hive:renameAgent', (_evt, id: unknown, name: unknown) => {
   if (typeof id !== 'string' || typeof name !== 'string') {
     return { ok: false, error: 'Invalid rename request' };
@@ -5910,7 +5931,8 @@ function recordOwnerAnswerKeys(keys: string[]): void {
   writeConfig({ ownerAnswerKeys: [...new Set([...prior, ...keys])].slice(-OWNER_ANSWER_KEYS_MAX) });
 }
 
-ipcMain.handle('hive:patchTask', (_evt, id: unknown, patch: unknown, index: unknown) => {
+ipcMain.handle('hive:patchTask', (_evt, id: unknown, patch: unknown, index: unknown) => patchOwnerAnswer(id, patch, index));
+function patchOwnerAnswer(id: unknown, patch: unknown, index: unknown): { ok: boolean; landed?: boolean; error?: string } {
   if (typeof id !== 'string' || !id || !patch || typeof patch !== 'object' || Array.isArray(patch)) {
     return { ok: false, error: 'invalid task patch' };
   }
@@ -5938,9 +5960,30 @@ ipcMain.handle('hive:patchTask', (_evt, id: unknown, patch: unknown, index: unkn
   const keys = answerKeysOf(id, added.map((i) => humanQA[i]));
   if (ok && keys.length) { recordOwnerAnswerKeys(keys); ownerAnswerRetry.answered(Date.now()); }
   return { ok, landed: ok };
-});
+}
 /** The most recorded owner answers kept: far more than any office has open. */
 const OWNER_ANSWER_KEYS_MAX = 2000;
+
+// ─── Phone view (team phone): the office on the owner's phone, home network only ───
+const phoneView = setupPhone({
+  ipcMain, userData: app.getPath('userData'), pageDir: join(__dirname, 'phone'),
+  window: () => liveWebContents(),
+  onWake: (fn) => powerMonitor.on('resume', fn),
+  wanted: () => readConfig().phoneView === true,
+  setWanted: (on) => writeConfig({ phoneView: on }),
+  officeName: () => readConfig().businessName ?? '',
+  registry: () => (hive.enabled() ? Object.values(hive.registry().agents ?? {}) : []),
+  tasks: () => (hive.enabled() ? (((ownerLedger(hive.tasks()) as { tasks?: unknown[] } | null)?.tasks) ?? []) : []),
+  dock: () => (hive.enabled() ? (hive.ownerConversationView(Date.now(), isOwnerDockMessage).items as Array<{ kind: string; id: string; text: string; at: string }>) : []),
+  answer: {
+    knownIds: () => Object.keys(hive.registry().agents ?? {}),
+    nameOf: (id) => hive.registry().agents?.[id]?.name ?? id,
+    patchTask: (id, patch, index) => patchOwnerAnswer(id, patch, index),
+    remember: (p) => { hive.rememberOwnerAnswer(p.agentId, p.task, p.q, p.a, p.taskId); },
+    send: (m) => { hive.send(m as Partial<HiveMessage>, 'human', undefined, true); }
+  }
+});
+app.on('quit', () => phoneView.stop());
 
 // ─── The owner's conversation with Michael (docs/designs/michael-replies.md) ───
 
@@ -7443,13 +7486,9 @@ ipcMain.handle('app:setNotifications', (_evt, val) => writeConfig({ notification
  *  (Linux has no universal settings URI, so the renderer never sends one there).
  *  Used by the onboarding "Permissions & reliability" step. */
 ipcMain.handle('app:openExternal', (_evt, url: unknown) => openExternalGuarded(url, (u) => shell.openExternal(u)));
-/** Toggle macOS "Open at Login" — fully programmatic, no permission prompt.
- *  Returns the resulting state so the renderer toggle reflects reality. */
-ipcMain.handle('app:setLoginItem', (_evt, enabled: unknown) => {
-  if (process.platform === 'linux') return false;
-  app.setLoginItemSettings({ openAtLogin: enabled === true });
-  return app.getLoginItemSettings().openAtLogin;
-});
+// The app never registers itself at Windows login (owner, 2026-12-10): clear
+// any entry an earlier version left, once per boot. (login item)
+if (process.platform !== 'linux') { try { app.setLoginItemSettings({ openAtLogin: false, name: `electron.app.${APP_NAME}` }); } catch (e) { console.error('[login item]', e); } }
 
 // ─── IPC: app info ───────────────────────────────────────────────────────────
 // `packaged`: only installed builds check for updates (updater.ts), so
@@ -7464,6 +7503,7 @@ function bootstrapHiveServices(): void {
   // A business office gets the plain PROTOCOL.md and no COMMANDS.md.
   hive.setBusinessOffice(!!(readConfig().businessFolder || readConfig().officeFolder));
   hive.onScheduleRequest(receiveScheduleRequest);
+  hive.onControlRequest((req) => runOfficeControl(req, 'michael')); // office control (michael-build-controls)
   hive.onFileHandover((from, to, file) => {
     const reg = hive.registry();
     if (to === from || to === RESEARCH_ID || !reg.agents[to]) return { error: 'Files go only between team members.' };
@@ -7617,7 +7657,7 @@ function bootstrapHiveServices(): void {
     else console.error('[telemetry] collector failed to start:', r.error);
   });
   memory.start(); // init shared palace + mine loop (no-op without mempalace)
-  memoryTidy.start(); // tidy agents' memory notes into their index in the background
+  memoryTidy.start(() => ptyToAgent.size > 0); // tidy agents' memory notes into their index in the background
   if (SHOW_WHATSAPP) whatsappService.start(); // polls Bird only while an account and key exist
 
   armAlwaysOnBeats();
@@ -7948,6 +7988,8 @@ function onSystemResume(reason: string): void {
 }
 
 app.whenReady().then(() => {
+  // Phone view stays on across restarts once the owner turned it on.
+  if (readConfig().phoneView === true) void phoneView.start();
   // A file check cut short by a quit or crash leaves its settings folder, with
   // the checked text, in the temp folder (hiddenClaude.ts isolateConfig).
   sweepIsolatedLeftovers();
@@ -7971,8 +8013,9 @@ app.whenReady().then(() => {
   try { relabelPulseOffice(); } catch (e) { console.error('[db] office relabel:', e); }
   // A break saved before quitting is still on (issue 124).
   armOfficeBreak();
-  // Members that were not reporting when the app quit: Checking (issue #326, SD8).
-  try { silentWatch?.restore(persist.getKv<SilentEpisode[]>(SILENT_KV_KEY) ?? []); } catch (e) { console.error('[silent] restore', e); }
+  // Only the owner's "keep working" choices come back. Nobody runs at open, so an
+  // old alarm says nothing; a member still silent after its next start gets a new one.
+  try { silentWatch?.restore((persist.getKv<SilentEpisode[]>(SILENT_KV_KEY) ?? []).filter((e) => e?.state === 'kept')); } catch (e) { console.error('[silent] restore', e); }
   // Auto-update from GitHub releases (installed builds only; always on since
   // 2026-10-02). Download-in-background + restart-to-apply toast;
   // never restarts on its own. Falls back to a notify-only releases/latest

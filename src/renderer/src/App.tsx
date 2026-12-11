@@ -10,6 +10,7 @@ import { CaseStudyScreen } from '@/components/pulse/CaseStudyScreen';
 import { NeedsYouRail, RAIL_W } from '@/shell/NeedsYouRail';
 import { MemoryGraphPanel } from '@/components/MemoryGraphPanel';
 import { useHive } from '@/hooks/useHive';
+import { usePhoneBridge } from '@/hooks/usePhoneBridge';
 import { useGodNameSync } from '@/i18n/useGodNameSync';
 import { useCopyLinkLabelSync } from '@/i18n/useCopyLinkLabelSync';
 import { AgentDetailPanel } from '@/components/AgentDetailPanel';
@@ -103,7 +104,8 @@ export function App() {
     if (config?.onboardingComplete && useStore.getState().firstDay === undefined) useStore.getState().setFirstDay(config.firstDay ?? null);
   }, [config?.onboardingComplete, config?.firstDay]);
   const firstDay = firstDayStored === undefined ? config?.firstDay : firstDayStored;
-  const setupOn = !!config?.onboardingComplete && setupCardOn(firstDay);
+  // While Michael is asleep nothing is being set up: his own card says so.
+  const setupOn = !!config?.onboardingComplete && setupCardOn(firstDay) && godStatus !== 'asleep' && godStatus !== 'checking';
   const tourIsOn = !!config?.onboardingComplete && tourOn(firstDay);
   useEffect(() => {
     const onAdd = (e: Event): void => {
@@ -260,6 +262,7 @@ export function App() {
     return () => { alive = false; };
   }, [config?.onboardingComplete, homeState]);
   useHive(hiveOpened ? config : null);
+  usePhoneBridge(); // Phone view
 
   // Pre-warm a persistent terminal for every live agent so its output is
   // buffered from spawn. Switching agents then re-attaches an already-rendered
@@ -508,7 +511,7 @@ export function App() {
           <MichaelStopped show={floorView === 'office'} />
           {/* Michael's engine that never started has his own card, with Start
               again, not "Your office is empty" (design review, DT5). */}
-          {agentCount === 0 && godStatus !== 'booting' && godStatus !== 'failed' && (
+          {agentCount === 0 && godStatus === 'ready' && (
             <div style={{
               position: 'absolute', inset: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',

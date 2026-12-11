@@ -24,7 +24,7 @@ export const RESEARCH_ROLE = 'Research';
 
 /** Words the hive routes by, and the app's own senders: never a name for
  *  Research, or messages meant for them would go its way (ship review). */
-export const ROUTING_WORDS: readonly string[] = ['human', 'owner', 'god', 'michael', 'broadcast', 'all', 'everyone', 'team', 'scheduler', 'heartbeat', 'mail', 'whatsapp', 'integrations', 'system', 'privacy-check', 'app', 'foundations', 'ontology'];
+export const ROUTING_WORDS: readonly string[] = ['human', 'owner', 'god', 'michael', 'broadcast', 'all', 'everyone', 'team', 'scheduler', 'control', 'heartbeat', 'mail', 'whatsapp', 'integrations', 'system', 'privacy-check', 'app', 'foundations', 'ontology'];
 
 /** A name the owner may give Research, or undefined: one short line of
  *  letters (any language), digits, spaces and . ' -, never a routing word.

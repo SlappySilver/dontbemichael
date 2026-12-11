@@ -44,7 +44,7 @@ test('updates come from this repo, with installers named for this app', () => {
     'https://github.com/agentvivekkumar/dontbemichael/releases/download/v1.0.0/Dont-Be-Michael-1.0.0-mac-universal.dmg', 'Mac releases ship one universal dmg');
   assert.match(read('src/main/updater.ts'), /import \{[^}]*\bREPO\b[^}]*\} from '\.\.\/shared\/updateState';/, 'one REPO, shared');
   const builder = read('electron-builder.yml');
-  assert.match(builder, /publish:\n\s+provider: github\n\s+owner: agentvivekkumar\n\s+repo: dontbemichael/);
+  assert.match(builder, /^publish: null\r?$/m, 'the package carries no update address');
   // The file names the build produces are the ones installerUrl() links to.
   for (const name of ['Dont-Be-Michael-${version}-mac-${arch}.${ext}', 'Dont-Be-Michael-${version}-win-x64-setup.exe', 'Dont-Be-Michael-${version}-linux-x86_64.AppImage']) {
     assert.ok(builder.includes(`artifactName: ${name}`), name);

@@ -370,6 +370,7 @@ test('members\' notes and the tidy up\'s copies leave the hive\'s history; the f
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
   hive.commit('next');
+  await hive.flushCommits();
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' });
   assert.doesNotMatch(tracked, /agents\/pam\/memory/);
   assert.doesNotMatch(tracked, /^backups\//m);
@@ -557,6 +558,7 @@ test('every reader of handled messages has its after reset behavior stated here'
   const AFTER_RESET = {
     'src/main/hive.ts': {
       ensureAgent: 'makes the folders again, empty, when a member starts',
+      addStopped: 'makes the folders, empty, for a member hired but not started',
       drainForStop: 'prompt text naming the folder; unchanged',
       injectedPrompt: 'prompt text naming the folders; unchanged',
       makeResearchFolderSafe: 'makes Research\'s inbox/.done again, empty',

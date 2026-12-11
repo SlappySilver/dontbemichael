@@ -28,7 +28,7 @@
  */
 
 import { RESEARCH_ID, RESEARCH_NAME } from './research';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 
 export interface FolderLayout {
   /** Michael's folder: the business folder. Undefined on an office without one. */
@@ -85,6 +85,9 @@ export interface FolderAgent {
    *  given, a write anywhere else on the computer is refused (owner,
    *  2026-11-09), as the shell's sandbox already refuses it. */
   writeFolders?: string[];
+  /** Folders of the projects this member is on (officeFile.ts
+   *  projectFoldersFor): shared with the others on them, to read and change. */
+  projectFolders?: string[];
 }
 
 /** A write outside every folder the agent may write. Reads are not this rule's
@@ -159,7 +162,9 @@ export function folderPolicy(agent: FolderAgent, layout: FolderLayout, caseInsen
   }
 
   const own = agent.cwd;
-  const others = teamFoldersOf(layout, same).filter((f) => !same(f, own) && !inside(f, own));
+  const projects = agent.projectFolders ?? [];
+  const others = teamFoldersOf(layout, same).filter((f) => !same(f, own) && !inside(f, own) && !projects.some((p) => inside(p, f)));
+  policy.sandbox.allowRead.push(...projects);
   // Michael's folder, except this agent's own. allowRead wins over denyRead in
   // Claude's sandbox, so the agent keeps its own folder when it sits inside
   // Michael's.
@@ -222,7 +227,7 @@ export function folderDecision(
   }
 
   const own = agent.cwd;
-  if (inside(own, target)) return { deny: false };
+  if (inside(own, target) || agent.projectFolders?.some((f) => inside(f, target))) return { deny: false };
   if (teamFolder) {
     return {
       deny: true,
@@ -579,7 +584,7 @@ export const WINDOWS_SHELL_WALL = 'On Windows the app cannot keep your shell com
  *  sibling ("..\\Sales"), is refused. Text can be walked around (a variable
  *  holding the path), so this narrows the gap, it does not close it. Other
  *  platforms answer "allow": their sandbox holds the shell. */
-export function windowsShellWallDecision(platform: string, command: unknown, peers: string[], ownFolders: string[]): { deny: boolean; reason?: string } {
+export function windowsShellWallDecision(platform: string, command: unknown, peers: string[], ownFolders: string[], sharedProjects: string[] = []): { deny: boolean; reason?: string } {
   if (platform !== 'win32' || typeof command !== 'string' || !command.trim()) return { deny: false };
   const norm = (s: string): string => s.replace(/["'`]/g, '').replace(/\\+/g, '/').replace(/\/+/g, '/').toLowerCase();
   const text = norm(command);
@@ -588,6 +593,8 @@ export function windowsShellWallDecision(platform: string, command: unknown, pee
     if (!peer) continue;
     const p = norm(peer).replace(/\/$/, '');
     if (!p || own.some((o) => o === p || o.startsWith(`${p}/`))) continue;
+    // A folder inside a project folder I work in is the same project's (owner: coders share one folder); private folders are never inside one.
+    if (sharedProjects.some((s) => { const f = norm(s).replace(/\/$/, ''); return p === f || p.startsWith(`${f}/`); })) continue;
     const base = p.slice(p.lastIndexOf('/') + 1);
     const at = (needle: string): boolean => {
       for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1)) {
@@ -597,6 +604,66 @@ export function windowsShellWallDecision(platform: string, command: unknown, pee
       return false;
     };
     if (at(p) || (base && at(`../${base}`))) return { deny: true, reason: WINDOWS_SHELL_WALL };
+  }
+  return { deny: false };
+}
+
+export const WINDOWS_BOSS_WALL = 'Only Michael writes his folder, the task board (tasks.json, board.md), the team list (registry.json) and the programs in bin, so a shell command that names them is not run. Read the board with your Read tool; to ask for anything, write a message in your own outbox or a filing in the triage folder.';
+
+/** Windows, the same gap for the boss: a member's shell could drop a file in
+ *  Michael's outbox or edit the board, and so borrow his power to start and
+ *  stop members or pass a check. A command naming his hive folder, tasks.json,
+ *  board.md, registry.json or bin (the hook holding these rules) is refused, however the path is spelled: either
+ *  slash, any case, relative (following cd), Git Bash's /c/, wildcards, or a
+ *  variable in 'env'.
+ *  shortcut: judged by text, so a script file that is then run, or a path built
+ *  at run time, gets through; only a Windows sandbox closes that. */
+export function windowsBossWallDecision(platform: string, command: unknown, cwd: string | undefined, hiveRoot: string | null, godId: string, env: Record<string, string | undefined> = {}): { deny: boolean; reason?: string } {
+  if (platform !== 'win32' || typeof command !== 'string' || !command.trim() || !hiveRoot) return { deny: false };
+  const no = { deny: true, reason: WINDOWS_BOSS_WALL };
+  // A space inside a value or an escaped one is part of the path, not the end of it.
+  const keep = (v: string): string => v.replace(/ /g, '\u0001');
+  const free = (v: string): string => v.replace(/\u0001/g, ' ');
+  const vars = new Map(Object.entries(env).map(([k, v]) => [k.toLowerCase(), v === undefined ? v : keep(v)]));
+  // Members are told to run the app's launcher in bin: running it is fine, naming it any other way is not.
+  const launcher = win32.resolve(hiveRoot, 'bin', 'hive-node').split('\\').map((s) => s.replace(/[^\w ]/g, '\\$&').replace(/ /g, '[ \\u0001]')).join('[\\\\/]+');
+  const known = command.replace(/\$\{(?:env:)?(\w+)\}|\$(?:env:)?(\w+)|%(\w+)%/gi, (m, a, b, c) => vars.get(String(a ?? b ?? c).toLowerCase()) ?? m)
+    .replace(/(^|[\s"'=(:;|&])~(?=[\\/])/g, (m, p) => (vars.get('userprofile') ? p + vars.get('userprofile') : m))
+    .replace(new RegExp(`(^|[;|&\\n])(\\s*)(["']?)${launcher}(?:\\.cmd)?\\3(?=\\s|$)`, 'gi'), '$1$2node');
+  // As Windows opens it: no trailing dots, no :stream; '*' for anything a wildcard or a short name (TASKS~1) may stand for.
+  const parts = (p: string): string[] => p.toLowerCase().split(/[\\/]+/).filter(Boolean)
+    .map((s, i) => (i ? s.replace(/:.*$/, '') : s).replace(/[. ]+$/, '').replace(/~\d+(\.\w+)?$/, '*$1*'));
+  const root = parts(win32.resolve(hiveRoot));
+  const god = godId.toLowerCase();
+  const guarded = [['agents', god], ['tasks.json'], ['board.md'], ['registry.json'], ['bin']];
+  const fits = (pattern: string, name: string): boolean => pattern === name
+    || (/[*?]/.test(pattern) && new RegExp('^' + pattern.replace(/[.+^$()|[\]{}\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$').test(name));
+  const reaches = (path: string[], target: string[]): boolean => path.length >= target.length && target.every((s, i) => fits(path[i], s));
+  const names = new RegExp('tasks\\.json|board\\.md|registry\\.json|(^|[^\\w-])' + god.replace(/\W/g, '\\$&') + '([^\\w-]|$)', 'i').test(known);
+  // A backslash is a separator to Windows and an escape to bash: read both ways.
+  for (const text of [known.replace(/\\ /g, '\u0001').replace(/\\/g, '/'), known.replace(/\\ /g, '\u0001').replace(/\\/g, '')]) {
+    const t = text.replace(/`/g, '').replace(/\{[^{}]*,[^{}]*\}|\[[^\]/]+\]/g, '*').replace(/(^|[\s"'=(:;|&<>])(?:file:)?\/+(?:[.?]\/+)?(?:(?:cygdrive|mnt)\/)?([a-z])(?::|(?=\/))/gi, '$1$2:');
+    const flat = free(t).replace(/["']/g, '').replace(/\/+/g, '/').toLowerCase();
+    const at = win32.resolve(hiveRoot).replace(/\\/g, '/').toLowerCase();
+    if (guarded.some((g) => new RegExp((at + '/' + g.join('/')).replace(/[^\w/]/g, '\\$&') + '(?![\\w-])').test(flat))) return no;
+    if (names && new RegExp(at.replace(/[^\w/]/g, '\\$&') + '/?(?![\\w/.-])').test(flat)) return no;
+    // A variable nobody can look up: the tail still says where it goes.
+    if (new RegExp('[$%][^\\s]*/(hive/(tasks\\.json|board\\.md|registry\\.json)|agents/' + god.replace(/\W/g, '\\$&') + ')(?![\\w-])').test(flat)) return no;
+    let here = cwd ?? '';
+    for (const part of t.split(/&&|\|\||[;|&\n]/)) {
+      const tokens = [...[...part.matchAll(/"([^"]*)"|'([^']*)'/g)].map((m) => m[1] ?? m[2]), ...part.replace(/["']/g, ' ').split(/[\s<>(),=]+/), ...part.replace(/["']/g, '').split(/[\s<>(),=]+/)].map(free);
+      const cd = /^\s*[({]?\s*(?:cd|chdir|pushd|sl|set-location|push-location)\s+(?:\/d\s+|--\s+|-(?:literal)?path\s+)?(.+?)[\s)}]*$/i.exec(part);
+      for (const token of tokens) {
+        if (!token || (!here && !/^[a-z]:/i.test(token))) continue;
+        const full = parts(win32.resolve(here || 'C:/', token));
+        if (!reaches(full, root)) continue;
+        const inHive = full.slice(root.length);
+        if (guarded.some((g) => reaches(inHive, g))) return no;
+        // The hive itself or its agents folder, in a command that also names what is guarded (copy tasks.json there).
+        if (names && !cd && (!inHive.length || (inHive.length === 1 && inHive[0] === 'agents'))) return no;
+      }
+      if (cd) here = win32.resolve(here || 'C:/', free(cd[1]).replace(/["']/g, '').trim());
+    }
   }
   return { deny: false };
 }

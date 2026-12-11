@@ -53,7 +53,7 @@ test('Michael\'s panel and Settings have no Skills page', () => {
 
 test('bundled skills go to every agent at spawn', () => {
   const hive = fs.readFileSync(path.resolve(__dirname, '../src/main/hive.ts'), 'utf8');
-  assert.match(hive, /if \(opts\.skillsDir\) this\.copyBundledSkills\(opts\.skillsDir, join\(dir, '\.claude', 'skills'\), meta\.id === RESEARCH_ID\);/, 'bundled skills go to every agent; the web skill to Research alone (ship 2 D13)');
+  assert.match(hive, /if \(opts\.skillsDir\) this\.copyBundledSkills\(opts\.skillsDir, join\(dir, '\.claude', 'skills'\), meta\.id === RESEARCH_ID, meta\.roleKey, meta\.role\);/, 'bundled skills go to every agent; the web skill to Research alone (ship 2 D13)');
 });
 
 /**

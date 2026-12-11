@@ -25,6 +25,7 @@ const loadTs = require('./load-ts.cjs');
 const { windowsOnly } = require('./platform.cjs');
 
 const { HiveManager } = loadTs('src/main/hive.ts');
+const { fastNode } = loadTs('src/main/fastNode.ts');
 
 const POSIX = process.platform !== 'win32';
 const STRIPPED_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
@@ -85,7 +86,14 @@ function hookCommandsUnder(home) {
   return found.filter((c) => shim.test(c));
 }
 
-const usesLauncher = (cmd, launcher) => cmd.startsWith(launcher) || cmd.startsWith(`"${launcher}"`) || cmd.startsWith(`'${launcher}'`);
+// The claude hooks may name the PC's own node by its absolute path instead (fastNode.ts): that
+// needs no PATH either, and the command must fall back to the launcher when that node is gone.
+const realNode = fastNode();
+const usesLauncher = (cmd, launcher) => [launcher, `"${launcher}"`, `'${launcher}'`,
+  ...(realNode ? [
+    `n='${realNode}'; [ -x "$n" ] || n='${launcher}'; `,
+    `$n='${realNode}'; if (!(Test-Path -LiteralPath $n)) { $n='${launcher}' }; `
+  ] : [])].some((start) => cmd.startsWith(start));
 
 async function run(cmd, env) {
   return new Promise((resolve) => {

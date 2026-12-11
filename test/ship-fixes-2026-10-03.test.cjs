@@ -93,7 +93,7 @@ test('the launch catch-up relays only answers the app recorded, as one request p
 test('the app records an Ask me answer only when the patch adds it', () => {
   // Value: protects=the catch-up ledger holds only answers the owner gave through the app; fails_when=every answered entry in the patch is recorded, including ones already on disk, or the list grows without bound; why_new=security review, ship 2026-10-03; seam=source pin
   const main = read('src/main/index.ts');
-  const h = main.slice(main.indexOf("ipcMain.handle('hive:patchTask'"), main.indexOf("ipcMain.handle('hive:patchTask'") + 2000);
+  const h = main.slice(main.indexOf("ipcMain.handle('hive:patchTask'"), main.indexOf("ipcMain.handle('hive:patchTask'") + 2200);
   assert.match(h, /const keys = answerKeysOf\(id, added\.map\(\(i\) => humanQA\[i\]\)\);/);
   assert.match(main, /writeConfig\(\{ ownerAnswerKeys: \[\.\.\.new Set\(\[\.\.\.prior, \.\.\.keys\]\)\]\.slice\(-OWNER_ANSWER_KEYS_MAX\) \}\)/);
   assert.match(main, /createHash\('sha256'\)\.update\(`\$\{q\}\\u0000\$\{a\}`\)/, 'keyed by the question and answer text');

@@ -118,7 +118,7 @@ export function hiddenSettings(settingsJson?: string): string | null {
       base = parsed as Record<string, unknown>;
     } catch { return null; }
   }
-  return JSON.stringify({ ...base, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
+  return JSON.stringify({ ...base, remoteControlAtStartup: false, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
 }
 
 /** How long each pasted picture is given to attach before the next paste. */

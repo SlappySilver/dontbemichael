@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { describeUpdate, manualDownloadUrl, pendingVersion, reduceStatus, type UpdateStatus } from '@shared/updateState';
 import { PixelButton } from './PixelButton';
+import { APP_UPDATES } from '@shared/buildFeatures';
 import { badgeWords, installSteps } from './updateWords';
 
 declare const __APP_VERSION__: string;
@@ -85,7 +86,7 @@ export function UpdateBadge() {
     setBusy(false);
   }, [view.action, busy, status]);
 
-  const interactive = view.action !== 'none' && !view.busy;
+  const interactive = APP_UPDATES && view.action !== 'none' && !view.busy;
   // The chip only earns colour when it wants something: ready = mint (act on
   // me), warn = amber (something went wrong), busy/idle stay in the titlebar's
   // own greys so a quiet app looks exactly like it did before.
@@ -108,8 +109,8 @@ export function UpdateBadge() {
       className="cth-titlebar-nodrag"
       onClick={() => { void onClick(); }}
       disabled={!interactive}
-      title={words.title}
-      aria-label={words.label ? words.title : t('updateBadge.idleAria', { v: __APP_VERSION__ })}
+      title={APP_UPDATES ? words.title : t('updatesSection.ownVersionDetail')}
+      aria-label={!APP_UPDATES ? t('updatesSection.onVersion', { v: __APP_VERSION__ }) : words.label ? words.title : t('updateBadge.idleAria', { v: __APP_VERSION__ })}
       aria-busy={view.busy || busy}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6,

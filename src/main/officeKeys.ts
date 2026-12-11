@@ -13,7 +13,7 @@ import { isOfficeId } from '../shared/officeRecord';
  *  and budget (plan, T3). */
 export const BUSINESS_KEYS = [
   // who the business is
-  'businessType', 'businessName', 'businessCity', 'companyProfile', 'businessFolder', 'officeFolder', 'registeredRepos',
+  'businessType', 'businessName', 'businessCity', 'companyProfile', 'businessFolder', 'officeFolder', 'registeredRepos', 'officePurpose', 'projects',
   // setup and team
   'onboardingComplete', 'businessTeam', 'businessTeamStarted', 'businessTeamRetry', 'instructionsRewritten',
   'firstTasksRemoved', 'firstDay', 'workStyleUpdatesDecided', 'agentCapabilities', 'agentTokenCaps', 'autoDeliveryPausedAgents',
@@ -40,7 +40,7 @@ export const BUSINESS_KEYS = [
  *  model choices stay here until a login per office lands (plan, T4). */
 export const INSTALL_KEYS = [
   'harnessHome', 'recentHives', 'offices', 'officesMigrated', 'audience', 'autoMode', 'maxTurns', 'circuitBreaker', 'notifications',
-  'strongKeepalive', 'autoUpdate', 'terminalTheme', 'tvShowOffices',
+  'strongKeepalive', 'autoUpdate', 'terminalTheme', 'tvShowOffices', 'phoneView',
   'godProvider', 'godModel', 'defaultModel', 'defaultCommand', 'providerDefaultModels'
 ] as const satisfies readonly (keyof HarnessConfig)[];
 

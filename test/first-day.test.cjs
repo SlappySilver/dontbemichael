@@ -46,10 +46,11 @@ test('the hold is only for a launch that adds someone; an office with no team ke
   assert.equal(w({ businessTeam: [{ agentId: 'pam' }], businessTeamStarted: true }), false, 'a later launch');
   assert.equal(w({ businessTeam: [{ agentId: 'pam' }], businessTeamStarted: true, businessTeamRetry: ['pam'] }), true, 'a member to retry');
   const hive = read('src/renderer/src/hooks/useHive.ts');
-  assert.match(hive, /const hold = teamWillStart\(config\);\s*if \(hold\) useStore\.getState\(\)\.setTeamStarting\(true\);/);
-  // A reload while Michael runs still starts a team that never started (O3, X4).
+  assert.match(hive, /const hold = !fresh\.businessTeamStarted && teamWillStart\(fresh\);\s*if \(hold\) useStore\.getState\(\)\.setTeamStarting\(true\);/);
+  // A reload while Michael runs starts nobody (owner, 2026-12-10).
   const live = hive.slice(hive.indexOf("if (live.some((p) => p.id === GOD_PTY))"), hive.indexOf('// His terminal is gone'));
-  assert.match(live, /const hold = teamWillStart\(fresh\);[\s\S]*if \(hold\) void runTeamStart\(fresh, true\);/);
+  assert.ok(live.length > 0);
+  assert.doesNotMatch(live, /runTeamStart|spawnPty/);
   const card = read('src/renderer/src/components/TeamClockingIn.tsx');
   assert.match(card, /restoring: restoreInFlight\(\), teamStarting, marker: ACTION_CLOCKING_IN/);
 });
@@ -242,9 +243,9 @@ test('one card on the floor: setup mode replaces Michael\'s start card, and a Mi
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{agentCount === 0 && godStatus === 'booting' && !setupOn && <MichaelBooting \/>\}/);
   assert.match(app, /\{setupOn && <FirstDayCard show=\{floorView === 'office'\} config=\{config\} \/>\}/);
-  assert.match(app, /\{agentCount === 0 && godStatus !== 'booting' && godStatus !== 'failed' && \(/);
+  assert.match(app, /\{agentCount === 0 && godStatus === 'ready' && \(/);
   const stopped = read('src/renderer/src/components/MichaelStopped.tsx');
-  assert.match(stopped, /if \(!show \|\| \(!stopped && !failed\) \|\| starting\) return null;/);
+  assert.match(stopped, /if \(!show \|\| \(!stopped && !failed && !asleep\) \|\| starting\) return null;/);
   const hive = read('src/renderer/src/hooks/useHive.ts');
   assert.match(hive, /useStore\.getState\(\)\.setGodStartError\(res\.error \?\? null\);\s*useStore\.getState\(\)\.setGodStatus\('failed'\);/);
   const card = read('src/renderer/src/components/FirstDayCard.tsx');

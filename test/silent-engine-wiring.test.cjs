@@ -23,7 +23,7 @@ test('the main process feeds the watch every hook event, the fleet beat and the 
   assert.match(main, /writeFleetSnapshot\(\);\n\s*try \{ silentBeat\(\); \}/);
   assert.match(main, /ptyInputAt\.set\(id, Date\.now\(\)\);\n\s*return ptyManager\.write\(id, data\);/);
   const open = main.indexOf('try { persist.open(); }');
-  const restore = main.indexOf('silentWatch?.restore(persist.getKv<SilentEpisode[]>(SILENT_KV_KEY)');
+  const restore = main.indexOf("silentWatch?.restore((persist.getKv<SilentEpisode[]>(SILENT_KV_KEY) ?? []).filter((e) => e?.state === 'kept'))"); // nobody runs at open: old alarms stay behind
   assert.ok(open > 0 && restore > open, 'restored after the store opens (SD8)');
   assert.match(main, /hive\.memberMail = \(agentId\) => mailFor\(silentWatch\?\.episode\(agentId\)\);/);
 });

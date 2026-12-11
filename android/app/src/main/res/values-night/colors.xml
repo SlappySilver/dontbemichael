@@ -1,0 +1,9 @@
+<resources>
+    <color name="bg">#14131C</color>
+    <color name="ink">#ECEAF4</color>
+    <color name="ink2">#CFCCDD</color>
+    <color name="accent">#A99FFF</color>
+    <color name="bad">#FF8C90</color>
+    <color name="on_accent">#14131C</color>
+    <color name="field">#1F1E2B</color>
+</resources>

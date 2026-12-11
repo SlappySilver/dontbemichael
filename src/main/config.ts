@@ -4,6 +4,7 @@ import type { MailboxRecord, AgentCapabilities } from '../shared/mailboxes';
 import type { WhatsAppAccount } from '../shared/whatsapp';
 import type { GoogleAccount } from '../shared/google';
 import type { CompanyProfile } from '../shared/companyProfile';
+import { cleanProjects, type OfficePurpose, type Project } from '../shared/projects';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
 import { app } from 'electron';
@@ -274,6 +275,8 @@ export interface HarnessConfig {
   businessTeamStarted?: boolean;
   /** Research, the one team member on the internet (shared/research.ts). */
   research?: ResearchConfig;
+  /** Phone view (src/main/phone): the owner turned it on; it starts with the app. */
+  phoneView?: boolean;
   /** The owner's data classes that differ from the seeded defaults
    *  (shared/dataClasses.ts): what the team may send to Research. */
   dataClasses?: Partial<Record<DataClassId, DataClassSetting>>;
@@ -303,6 +306,10 @@ export interface HarnessConfig {
   recentHives?: string[];
   /** Folders the user registered during onboarding (used as quick-picks). */
   registeredRepos: string[];
+  /** What the office is for, chosen in setup. Unset (an office from before) means a business. */
+  officePurpose?: OfficePurpose;
+  /** Projects the office works on: a name, a folder and a goal each. Removing one never deletes its folder. */
+  projects?: Project[];
   /** When true, new agents are spawned with --permission-mode bypassPermissions. */
   autoMode: boolean;
   /** The command we run when spawning a new agent. */
@@ -795,6 +802,7 @@ export function writeConfig(patch: Partial<HarnessConfig>): HarnessConfig {
       .map((r) => expandTilde(r))
       .filter((r) => r && !seen.has(r) && (seen.add(r), true));
   }
+  if ('projects' in patch) next.projects = cleanProjects(patch.projects);
   // The HIVE HOME needs the exact same treatment as registeredRepos above, and for
   // years it did not get it (#140). Onboarding SUGGESTS `~/HarnessAgents` and the
   // field is free text, so the common path — accept the default, press Finish —

@@ -1,4 +1,47 @@
 {
+  "crews": {
+    "title": "Crews",
+    "hint": "Hire a whole group in one go. They join the team but don't start yet.",
+    "name": {
+      "app": "Build an app",
+      "website": "Make a website",
+      "design": "Design something",
+      "automate": "Automate something",
+      "game": "Make a game or mod"
+    },
+    "project": "Works on",
+    "noProject": "No project",
+    "covered": "{{name}}, already on your team",
+    "hire": "Hire this crew",
+    "join": "Put this crew on {{project}}",
+    "hired_one": "{{count}} added. Nobody has started yet.",
+    "hired_other": "{{count}} added. Nobody has started yet.",
+    "joined": "{{names}} can now work in {{project}}'s folder from their next start.",
+    "noCard": "The maker jobs are missing from this build.",
+    "noFolder": "Add a project first, so the crew has a folder to work in.",
+    "notSaved": "Couldn't put the crew on the project. Try again."
+  },
+  "projects": {
+    "intro": "Projects are work with a folder and a goal. Put a crew on a project from the hire screen, and they work in its folder.",
+    "none": "No projects yet.",
+    "name": "Project name",
+    "namePlaceholder": "My website",
+    "folder": "Project folder",
+    "folderHint": "Pick a folder, or make a new one in the picker.",
+    "pick": "Pick…",
+    "goal": "Goal, in one line",
+    "goalPlaceholder": "Launch a landing page for my app",
+    "add": "Add a project",
+    "edit": "Edit",
+    "remove": "Remove",
+    "removeNote": "Removing a project never deletes its folder.",
+    "save": "Save project",
+    "err": {
+      "name": "Name the project.",
+      "folder": "Pick the project's folder.",
+      "goal": "Add a one line goal."
+    }
+  },
   "common": {
     "orchestrator": "the orchestrator",
     "on": "On",
@@ -214,6 +257,32 @@
     "killConfirmSchedules": "Close {{name}}? {{name}} has {{count}} schedule on. It'll pause.",
     "killConfirmSchedulesPlural": "Close {{name}}? {{name}} has {{count}} schedules on. They'll pause."
   },
+  "phone": {
+    "title": "Phone view",
+    "about": "See your office on your phone: who works on what, the task board and {{godName}}'s questions. You can message {{godName}} and answer from your phone. Only phones you pair here can connect.",
+    "aboutAway": "At home it stays on your home network. Use your own network for that: on a shared one, others could read along. Away from home it goes through your own relay, locked so the relay cannot read it.",
+    "aboutHome": "It works while your phone is on your home network. Use it on your own home network only: on a shared one, others could read along.",
+    "turnOn": "Turn on Phone view",
+    "turnOff": "Turn off Phone view",
+    "firewall": "The first time, Windows may ask whether this app may use private networks. Say yes for private networks only, or the phone cannot reach this PC.",
+    "pair": "Pair a phone",
+    "newCode": "Make a new code",
+    "qrLabel": "Code to scan with your phone",
+    "getApp": "Get the Android app",
+    "appScan": "Scan this with your Android phone's camera to download the app. It opens {{url}}. Once it is installed, press Pair a phone here and scan that code from inside the app.",
+    "scan": "Scan this from inside the Android app, or with the phone's camera to use its browser. It works once and runs out in {{seconds}} seconds.",
+    "typeIt": "To type it in the app instead: address {{address}}, code {{code}}",
+    "typedHomeOnly": "Typing it in works at home only. Scan the code to use it away from home too.",
+    "awayYes": "Works away from home",
+    "homeOnly": "Works at home",
+    "awayNo": "Home only: pair again to use it away from home",
+    "awayDown": "The connection for use away from home cannot be reached right now. It keeps trying.",
+    "paired": "Paired phones",
+    "none": "No phone is paired yet.",
+    "lastSeen": "last seen: {{when}}",
+    "never": "not yet",
+    "disconnect": "Disconnect"
+  },
   "settingsHero": {
     "sponsoredBy": "Sponsored by",
     "visit": "visit",
@@ -239,7 +308,9 @@
       "connections": "Connections",
       "memoryKnowledge": "Memory & Knowledge",
       "companyProfile": "Company profile",
-      "research": "Research & privacy"
+      "projects": "Projects",
+      "research": "Research & privacy",
+      "phone": "Phone view"
     },
     "changeHome": {
       "newHome": "New office folder",
@@ -649,6 +720,7 @@
     },
     "orchestrator": {
       "desc": "{{godName}} is your office manager. He reads your requests, breaks them into tasks, and hands them to the right team member. He runs the floor; you own the business. He runs on Claude Code. Pick which Claude model he uses.",
+      "descProjects": "{{godName}} is your office manager. He reads your requests, breaks them into tasks, and hands them to the right team member. He runs on Claude Code. Pick which Claude model he uses.",
       "cliAgent": "<strong>Claude Code</strong>, made by Anthropic, is the AI that powers your office. It runs right here on this computer. <strong>Your manager</strong> is always on and runs your whole office. We recommend Opus 5.5, the newest model.",
       "recommended": "Recommended",
       "workersOnly": "Workers only",
@@ -677,8 +749,6 @@
       "keepAwakeDesc": "Stops your computer from sleeping while an agent is live, so schedules and terminals fire on time even when you step away. Uses more battery, so it's best on power. Off by default.",
       "notifications": "Desktop notifications",
       "notificationsDesc": "{{godName}} pings you when something needs you, even while you're away. Your system may ask permission the first time.",
-      "openAtLogin": "Open at login",
-      "openAtLoginDesc": "Relaunch the harness after a reboot so scheduled missions resume on their own. No prompt; applies immediately.",
       "stayAwake": "Stay awake on power (manual)",
       "stayAwakeDescMac": "macOS only lets you set this one yourself. In Battery → Options, turn on \"Prevent automatic sleeping when the display is off\" (on power adapter) so timers keep firing with the display asleep. Without a setting that prevents sleep, the Mac still truly sleeps; work survives and catches up on wake.",
       "stayAwakeDescWindows": "Windows only lets you set this one yourself. In Settings → System → Power & battery → Screen, blank & sleep, set \"On battery power, put my device to sleep\" and \"When plugged in\" to Never (or increase them) so timers keep firing. Without a setting that prevents sleep, Windows still truly sleeps; work survives and catches up on wake.",
@@ -702,10 +772,21 @@
       "errLocation": "Add your city and state.",
       "errType": "Pick the kind of business you run."
     },
+    "purpose": {
+      "ask": "What is this office for?",
+      "title": "Your office",
+      "body": "I run your office. Tell me about your first project and I'll suggest a team of makers. You pick who joins.",
+      "projects": "Projects: coding, websites and other work with no business",
+      "business": "A business",
+      "both": "Both a business and projects"
+    },
     "team": {
+      "introProjects": "Start with {{godName}} and the makers crew, who build things in your project's folder. You can hire more later.",
       "intro": "Suggested for {{pack}}. Pick whoever you want, and you can hire more later.",
       "introTip": "{{godName}} hands each job to the right person on your team. Your team remembers what you tell them, asks before posting online or spending money, and you see all their work on one screen.",
       "introOther": "Start with {{godName}} and Oscar. Once your office is running, {{godName}} will ask you a few questions and suggest who else to hire.",
+      "folderLineProjects": "The crew works in {{folder}}. {{godName}} keeps the plans in {{root}}.",
+      "crewAsk": "Pick a crew",
       "folderLine": "Each person works in their own folder inside {{root}}.",
       "folderNote": "Everyone works in their own folder, inside {{root}}, which is {{godName}}'s. Put the documents each person needs in their folder. They'll read them and save their work there, and only they and {{godName}} can open it. Company wide information, policies and rules go in Settings, Memory & Knowledge, where every team member can search them.",
       "managerName": "{{godName}} · Office Manager",
@@ -751,6 +832,7 @@
     },
     "steps": {
       "business": "Business",
+      "project": "Project",
       "details": "Details",
       "welcome": "Meet",
       "team": "Team",
@@ -791,6 +873,9 @@
       "title": "{{name}} stopped",
       "noLine": "{{name}}'s terminal closed without saying why.",
       "startAgain": "Start again",
+      "start": "Start {{name}}",
+      "asleepTitle": "{{name}} is not in yet",
+      "asleep": "{{name}} starts when you message him. Send him a note, or start him here.",
       "seeWork": "Open Work tab",
       "notStarted": "{{name}}'s engine did not start."
     },
@@ -927,6 +1012,7 @@
     "latestDetail": "You're already up to date. Nothing to install.",
     "checkAgainBtn": "Check again",
     "idleDetail": "Updates are checked automatically every 6 hours. Check now if you want to be sure.",
+    "ownVersionDetail": "This is your own version. It never updates itself, so the original can't replace it.",
     "devDetail": "Development build: updates are not checked here.",
     "checkBtn": "Check for updates",
     "downloadManually": "Download manually",
@@ -1244,6 +1330,7 @@
     "colWaiting": "Waiting",
     "waitingOn": "Waiting on {{who}}",
     "waitingOnUnknown": "Waiting on someone",
+    "project": "Project: {{name}}",
     "nextAt": "Next: {{when}}",
     "reopenWhy": "Why reopen it?",
     "reopen": "Reopen",
@@ -1287,6 +1374,12 @@
     "ageHours": "{{count}} h",
     "ageDays": "{{count}} d",
     "closedByOwner": "Closed by owner",
+    "plan": {
+      "goal": "Plan: {{goal}}",
+      "nobody": "no one yet",
+      "state": { "waiting": "waits for an earlier step", "todo": "to do", "working": "working", "checking": "being checked", "sent-back": "sent back", "done": "done" }
+    },
+    "audit": { "title": "Check", "checking": "Being checked", "passed": "Checked, passed", "sent-back": "Sent back" },
     "nothingAsked": "Nothing asked",
     "nothingAskedTitle": "Blocked, but nothing on it waits on you. {{godName}} is told to ask you or move it.",
     "showingFiltered": "Showing {{count}} of {{total}} tasks",

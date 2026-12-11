@@ -168,7 +168,7 @@ test('every bundled pack gives Oscar, and only roles with books.read, the QuickB
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json'))) {
     const pack = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
     const readers = (pack.agents ?? []).filter((r) => levelFor(r, 'books.read') !== 'off').map((r) => r.id);
-    assert.deepEqual(readers, ['oscar'], f);
+    assert.deepEqual(readers, pack.businessType === 'makers' ? [] : ['oscar'], f); // makers has no Finance
   }
 });
 

@@ -211,7 +211,10 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
   };
   const retry = async (q: DockQuestion) => {
     const res = await window.cth.ownerRetry(q.id).catch(() => ({ ok: false }));
-    if (res.ok) useStore.getState().enqueueMessage(godId, q.text, { instruction: ownerWorkOrder(q.id, q.text), ownerRequestId: q.id });
+    if (res.ok) {
+      useStore.getState().enqueueMessage(godId, q.text, { instruction: ownerWorkOrder(q.id, q.text), ownerRequestId: q.id });
+      useStore.getState().wakeMichael();
+    }
     refresh();
   };
 
@@ -279,7 +282,7 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
             // Waiting for you opens Michael's question back, with Reply started on it.
             const asked = waitingQuestion(dock.items, it.id);
             return [divider, <OwnerBubble key={key} dataKey={key} q={it} wide={wide} ahead={ahead(it.id)} onCancel={() => void cancel(it)} onRetry={() => void retry(it)}
-              onNudge={() => void window.cth.ownerNudge(it.id).then(refresh)} onAskAgain={() => onFillComposer(it.text)}
+              onNudge={() => void window.cth.ownerNudge(it.id).then(() => { useStore.getState().wakeMichael(); refresh(); })} onAskAgain={() => onFillComposer(it.text)}
               onAnswer={asked ? () => { scroll.showReply(asked.id); onReply({ inReplyTo: asked.id, conversation: it.conversation, text: firstSentence(asked.text) }); } : undefined} />];
           }
           const quote = prevQuestion !== it.replyTo ? dock.items.find((q): q is DockQuestion => q.kind === 'owner' && q.id === it.replyTo) : undefined;

@@ -133,7 +133,7 @@ test('the floor stops waiting for a stopped member, says Michael stopped, and Ne
   const clock = read('src/renderer/src/components/TeamClockingIn.tsx');
   assert.match(clock, /const coming = \[\.\.\.arriving\]\.filter\(\(id\) => !stopped\[id\]\)\.length;/);
   assert.match(clock, /arriving: coming,/);
-  assert.match(clock, /if \(!show \|\| michaelStopped\) return null;/);
+  assert.match(clock, /if \(!show \|\| michaelStopped \|\| godStatus === 'checking'\) return null;/);
   const card = read('src/renderer/src/components/MichaelStopped.tsx');
   assert.match(card, /requestMichaelStart\(\)/);
   assert.match(card, /openAgentWork\(stopped\.agentId\)/);

@@ -412,7 +412,8 @@ function FloorTab({ seed, embedded = false }: { seed: { text: string; seq: numbe
         provider,
         isGod: a.isGod,
         isAssistant: a.isAssistant,
-        role: roleForHiveSpawn(a)
+        role: roleForHiveSpawn(a),
+        roleKey: a.sourceCard
       };
       const res = await window.cth.spawnPty({
         id: a.ptyId,
@@ -482,6 +483,7 @@ function FloorTab({ seed, embedded = false }: { seed: { text: string; seq: numbe
       { to: 'god', act: 'request', subject: t('commandCenter.taskFromHuman'), body: full },
       'human'
     );
+    if (res.ok) useStore.getState().wakeMichael();
     setDispatchText('');
     setDispatchMsg(res.ok
       ? suggested
@@ -1230,6 +1232,7 @@ function ActivityTab({ embedded = false }: { embedded?: boolean }) {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
     const refresh = async () => {
+      if (document.hidden) return; // display only; nothing to draw while the window is hidden
       try {
         const next = (await window.cth.hiveLog(60)) as LogEntry[];
         // Same log as last poll: keep the prev reference so React skips the

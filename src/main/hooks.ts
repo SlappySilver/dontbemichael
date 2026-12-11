@@ -94,9 +94,9 @@ export const ASK_TOOL_REFUSAL =
 
 import { GUARDED_TOOLS, harnessWriteDecision } from './harnessGuard';
 import { TurnCap } from './turnCap';
-import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsShellWallDecision, agentTmpDecision, agentTmpName, folderDecision, folderToolTarget, AGENT_TMP_DIR, isSharedTempSave, researchFolderDecision, sharedTempWriteDecision, tempFolders, researchWallDecision, memberWallDecision } from '../shared/folderAccess';
+import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsBossWallDecision, windowsShellWallDecision, agentTmpDecision, agentTmpName, folderDecision, folderToolTarget, AGENT_TMP_DIR, isSharedTempSave, researchFolderDecision, sharedTempWriteDecision, tempFolders, researchWallDecision, memberWallDecision } from '../shared/folderAccess';
 import { REFUSAL_WEB_TOOL, REFUSAL_WEB_TOOL_OFF, RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_SANDBOX_ONLY, RESEARCH_UNCHECKED_TOOL, researchText } from '../shared/research';
-import { folderLayoutFor } from './officeFile';
+import { folderLayoutFor, projectFoldersFor } from './officeFile';
 import { expandTilde } from './fs';
 import { CONNECTOR_UNDECIDED, connectorAccess, connectorGranted, isGitHubKey, mcpTarget, MCP_RESOURCE_TOOLS, ungrantedConnectorsLine } from '../shared/claudeConnectors';
 import { mcpIntegrationId } from '../shared/integrations';
@@ -991,9 +991,10 @@ export class HookServer {
 
     // Windows has no shell sandbox (#187): a member's shell command that names
     // another member's folder is refused by its text (owner, eng review D2).
-    if (event === 'PreToolUse' && agentId && toolName === 'Bash' && process.platform === 'win32') {
+    // PowerShell too: Claude Code offers it on a PC without Git Bash.
+    if (event === 'PreToolUse' && agentId && (toolName === 'Bash' || toolName === 'PowerShell') && process.platform === 'win32') {
       let d: { deny: boolean; reason?: string };
-      try { d = this.windowsShellWall(agentId, p.tool_input); } catch { d = { deny: false }; }
+      try { d = this.windowsShellWall(agentId, p.tool_input, p.cwd); } catch { d = { deny: false }; }
       if (d.deny) {
         this.emitRefused(agentId, event, p, 'folder');
         return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: d.reason } };
@@ -1483,7 +1484,7 @@ export class HookServer {
    *  without a business folder (older installs) have no rules to apply. */
   /** The Windows shell wall: every other member's work folder and hive folder
    *  (Michael is not held: he may read members' work folders). */
-  private windowsShellWall(agentId: string, input: unknown): { deny: boolean; reason?: string } {
+  private windowsShellWall(agentId: string, input: unknown, cwd?: string): { deny: boolean; reason?: string } {
     const reg = this.hive.registry();
     const me = reg.agents[agentId];
     if (!me || me.isGod) return { deny: false };
@@ -1498,7 +1499,11 @@ export class HookServer {
     for (const m of cfg.businessTeam ?? []) if (m.folder) peers.push(m.folder);
     const own = [me.cwd ?? '', hiveRoot ? join(hiveRoot, 'agents', agentId) : ''];
     const command = input && typeof input === 'object' ? (input as Record<string, unknown>).command : undefined;
-    return windowsShellWallDecision(process.platform, command, peers, own);
+    // Michael's own folder and the board first: whoever writes there has his power.
+    const boss = windowsBossWallDecision(process.platform, command, cwd ?? me.cwd, hiveRoot, reg.godId ?? 'god', { ...process.env, HIVE_ROOT: hiveRoot ?? undefined, HIVE_NODE: hiveRoot ? join(hiveRoot, 'bin', 'hive-node.cmd') : undefined, AGENT_DIR: hiveRoot ? join(hiveRoot, 'agents', agentId) : undefined, AGENT_ID: agentId, HOME: homedir(), PWD: cwd ?? me.cwd });
+    if (boss.deny) return boss;
+    // Members in the same project may use its folder together (the owner's coding crews).
+    return windowsShellWallDecision(process.platform, command, peers, own, projectFoldersFor(cfg, reg.agents, agentId));
   }
 
   /** A read of `path` judged as this member's own file tools would be, before
@@ -1609,7 +1614,8 @@ export class HookServer {
       hiveRoot ? join(hiveRoot, 'agents', agentId) : '', home ? join(home, AGENT_TMP_DIR, agentTmpName(agentId)) : ''];
     const agent = {
       isGod: !!me.isGod, cwd: me.cwd, readFolders: me.isGod ? [] : (this.readFoldersOf?.(agentId) ?? []),
-      writeFolders: withReal(writable.filter((d) => !!d))
+      writeFolders: withReal(writable.filter((d) => !!d)),
+      projectFolders: projectFoldersFor(cfg, reg.agents, agentId)
     };
     // Judge the path as asked and the file it really is: a link inside the
     // agent's own folder can point anywhere (review, 2026-09-25).

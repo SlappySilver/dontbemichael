@@ -28,10 +28,14 @@ import {
   type FolderSuggestions
 } from '@shared/teamPlan';
 import { missingBusinessFields, type BusinessField } from '@shared/businessProfile';
+import { missingProjectFields, newProjectId, type OfficePurpose } from '@shared/projects';
+import { CREWS } from '@shared/makerCrews';
+import { ProjectFields, EMPTY_PROJECT, type ProjectDraft } from './ProjectsEditor';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { teamPlanFromRecord, type OfficeRecord } from '@shared/officeRecord';
 import { fieldLabel, groupName, requiredMark } from './fieldText';
 import { BackupRestore } from './BackupRestore';
+import { useStore } from '@/store/store';
 
 /** Add a business (docs/designs/separate-businesses.md, DT3, D19): the wizard
  *  runs over the open business, which keeps working, and its answers go to the
@@ -90,7 +94,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   const godName = useResolvedGodName();
   // A draft left by Back to office goes on where it stopped (D19).
   const draft = add?.draft ?? null;
-  const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile };
+  const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile; officePurpose?: OfficePurpose; projects?: ProjectDraft[] };
   const [step, setStep] = useState<Step>(preview?.step ?? (draft && DRAFT_STEPS.includes(draft.step as Step) ? draft.step as Step : 'business'));
   // Add a business: this business's own Claude login, or the open one's (D4, E6).
   const [claudeLogin, setClaudeLogin] = useState<'shared' | 'own'>('shared');
@@ -104,6 +108,13 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // and it is the plain one.
   const [businessType, setBusinessType] = useState<string | undefined>(preview?.businessType ?? draftSettings.businessType);
   const [businessName, setBusinessName] = useState(preview?.businessName ?? draftSettings.businessName ?? '');
+  // What the office is for (projects): "projects" skips every business question.
+  const [purpose, setPurpose] = useState<OfficePurpose>(draftSettings.officePurpose ?? 'business');
+  const [project, setProject] = useState<ProjectDraft>(draftSettings.projects?.[0] ?? EMPTY_PROJECT);
+  const noBusiness = purpose === 'projects';
+  // What the office is called on screen and in its folder names.
+  const officeName = noBusiness ? project.name : businessName;
+  const projectGaps = purpose === 'business' ? [] : missingProjectFields(project);
   // The company profile (src/shared/companyProfile.ts): the essentials on step
   // 1, everything else optional on step 2. Time zone and currency start from
   // the Mac's own settings.
@@ -138,7 +149,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // shrinking as each field is filled in.
   const [triedBusiness, setTriedBusiness] = useState(false);
   const profileGaps = missingProfileFields(cleanCompanyProfile(profile), businessType === OTHER_BUSINESS);
-  const businessGaps = [
+  const businessGaps = noBusiness ? [] : [
     ...missingBusinessFields({ name: businessName, location: businessCity || '-', type: businessType }),
     ...profileGaps
   ];
@@ -180,8 +191,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // in. "Something else" starts from the core pack alone. The rules live in
   // shared/teamPlan.ts; this is just the state they read.
   const [corePack, setCorePack] = useState<OfficePack | undefined>();
-  const teamPack: OfficePack | undefined =
-    businessType === OTHER_BUSINESS ? corePack : packs?.find((p) => p.businessType === businessType);
+  const teamPack: OfficePack | undefined = noBusiness
+    ? (packs?.find((p) => p.businessType === 'makers') ?? corePack) // projects only: the makers crew
+    : businessType === OTHER_BUSINESS ? corePack : packs?.find((p) => p.businessType === businessType);
   const teamAgents = teamPack?.agents ?? [];
   const coreIds = new Set((corePack?.agents ?? []).map((a) => a.id));
   const [teamPicked, setTeamPicked] = useState<Record<string, boolean>>({});
@@ -208,7 +220,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   useEffect(() => {
     if (step !== 'team' || !teamPack) return;
     let cancelled = false;
-    window.cth.foldersSuggest(businessName, folderNames(teamAgents), pickedMichaelFolder)
+    window.cth.foldersSuggest(officeName, folderNames(teamAgents), pickedMichaelFolder)
       .then((sug) => {
         if (cancelled) return;
         if (sug.rootRefused) {
@@ -222,9 +234,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
       .catch(() => { if (!cancelled) setFolderSuggestions(undefined); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, businessName, teamFolderKey, pickedMichaelFolder]);
+  }, [step, officeName, teamFolderKey, pickedMichaelFolder]);
 
-  const plan = teamPlan(teamAgents, teamPicked, folderSuggestions, folderOverrides);
+  // Projects only: the whole crew works in the project's own folder.
+  const projectFolder = project.folder.trim();
+  const crewFolders = noBusiness && projectFolder ? Object.fromEntries(teamAgents.map((a) => [a.id, projectFolder])) : {};
+  const plan = teamPlan(teamAgents, teamPicked, folderSuggestions, { ...crewFolders, ...folderOverrides });
   const needed = connectionsNeeded(teamAgents, teamPicked);
   const pickedCount = teamAgents.filter((a) => teamPicked[a.id]).length + (researchPicked ? 1 : 0);
   /** `/Users/me/Documents/Pho` → `~/Documents/Pho`: shorter, and what an owner recognises. */
@@ -305,7 +320,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // each reconciles to the real state the IPC returns.
   const [strongKeepalive, setStrongKeepalive] = useState(false);
   const [notifications, setNotifications] = useState(true);
-  const [openAtLogin, setOpenAtLogin] = useState(false);
 
   const toggleStrongKeepalive = async (v: boolean) => {
     setStrongKeepalive(v); // optimistic
@@ -316,11 +330,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     setNotifications(v); // optimistic
     try { await window.cth.setNotifications(v); }
     catch { setNotifications(!v); } // revert on failure
-  };
-  const toggleOpenAtLogin = async (v: boolean) => {
-    setOpenAtLogin(v); // optimistic
-    try { setOpenAtLogin(await window.cth.setLoginItem(v)); } // reconcile to OS truth
-    catch { setOpenAtLogin(!v); }
   };
   const openSettings = (url: string) => { void window.cth.openExternal(url); };
 
@@ -366,7 +375,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // said nothing with several businesses). Only while the folder is still the
   // app's suggestion: one the owner picked is never renamed.
   useEffect(() => {
-    const name = businessName.trim();
+    const name = officeName.trim();
     if (!add || !name || step === 'business') return;
     if (home && home !== autoHome.current) return;
     let alive = true;
@@ -432,12 +441,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
 
   const backToOffice = async (): Promise<void> => {
     if (!add) return;
-    if (businessName.trim() || businessType) {
-      const where = home.trim() || await freeHomeFor(businessName.trim());
+    if (officeName.trim() || businessType) {
+      const where = home.trim() || await freeHomeFor(officeName.trim());
       if (where) {
         const id = await window.cth.saveBusinessDraft({
           id: draftId, home: where, step,
-          settings: { businessType: businessType === OTHER_BUSINESS ? undefined : businessType, businessName: businessName.trim() || undefined, businessCity: businessCity.trim() || undefined, companyProfile: cleanCompanyProfile(profile) }
+          settings: { businessType: businessType === OTHER_BUSINESS ? undefined : businessType, businessName: businessName.trim() || undefined, businessCity: businessCity.trim() || undefined, companyProfile: cleanCompanyProfile(profile), ...(purpose === 'business' ? {} : { officePurpose: purpose, projects: [{ id: 'draft', ...project }] }) }
         }).catch(() => null);
         if (id) setDraftId(id);
       }
@@ -485,7 +494,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
       }
       // Make Michael's folder and each agent's. Only missing folders are
       // created; one the owner picked (or already had) is left exactly as it is.
-      const made = await window.cth.foldersEnsure(finishPlan.folders);
+      const made = await window.cth.foldersEnsure([...new Set([...finishPlan.folders, ...(purpose === 'business' || !projectFolder ? [] : [projectFolder])])]);
       const failed = made.find((r): r is { ok: false; path: string; reason: string } => !r.ok);
       if (failed) {
         setError(t('onboarding.team.errFolder', { path: tildePath(failed.path), reason: failed.reason }));
@@ -502,10 +511,13 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         firstDay: { started: true },
         // The pack drives the starter cast. '__other__' is recorded as unset: no
         // pack applies, so Michael asks rather than silently picking one.
-        businessType: businessType === OTHER_BUSINESS ? undefined : businessType,
-        businessName: businessName.trim() || undefined,
-        businessCity: businessCity.trim() || undefined,
-        companyProfile: cleanCompanyProfile(profile),
+        businessType: noBusiness || businessType === OTHER_BUSINESS ? undefined : businessType,
+        businessName: noBusiness ? undefined : businessName.trim() || undefined,
+        businessCity: noBusiness ? undefined : businessCity.trim() || undefined,
+        companyProfile: noBusiness ? undefined : cleanCompanyProfile(profile),
+        // An office being continued keeps the purpose and projects it has.
+        officePurpose: resuming ? config.officePurpose : purpose,
+        projects: resuming ? config.projects : purpose === 'business' ? undefined : [{ id: newProjectId(project.name, []), name: project.name.trim(), folder: project.folder.trim(), goal: project.goal.trim() }],
         harnessHome, // the same trimmed value we just mkdir'd, not the raw field
         // Where the office works (Decision 44). The running office starts each
         // agent inside its folder; the folders also become the hire dialog's
@@ -546,6 +558,8 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
       }
       const next = await window.cth.updateConfig(patch);
       setBusy(false);
+      // The owner's own finish click starts Michael: nothing else does at open.
+      useStore.getState().requestMichaelStart();
       onComplete(next);
     } catch (e) {
       // Plain words for the owner; the raw IPC error is for the log.
@@ -558,11 +572,11 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // Design v2 onboarding (branding/DESIGN.md 7.25): a full window with the
   // lockup and the step indicator on top, the step's card on the left, and the
   // studio on the right filling with the team as it is picked.
-  const steps: readonly Step[] = withReady ? ORDERED_STEPS : ORDERED_STEPS.filter((s) => s !== 'ready');
+  const steps: readonly Step[] = ORDERED_STEPS.filter((s) => (withReady || s !== 'ready') && !(noBusiness && s === 'details'));
   // The folder step shows only when the suggested folder can't be used: it
   // belongs to the team step, so the header stays where the owner was.
   const stepIndex = steps.indexOf(step === 'home' ? 'team' : step);
-  const stepTitle = t(`onboarding.stepTitle.${step}`, { godName });
+  const stepTitle = noBusiness && step === 'business' ? t('onboarding.purpose.title') : t(`onboarding.stepTitle.${step}`, { godName });
   const studioPicked = step === 'team' ? teamAgents.filter((a) => teamPicked[a.id]) : teamAgents.filter((a) => teamPicked[a.id] ?? true);
   const studioUnpicked = step === 'team' ? teamAgents.filter((a) => !teamPicked[a.id]) : [];
   const toSeat = (a: AgentDefinitionV2) => ({ id: a.id, character: a.character, description: a.role });
@@ -591,7 +605,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
       }}>
         <img className="cth-lockup-light" src={lockupLight} alt="Don't Be Michael" style={{ height: 24, width: 'auto' }} />
         <img className="cth-lockup-dark" src={lockupDark} alt="Don't Be Michael" style={{ height: 24, width: 'auto' }} />
-        {stepIndex >= 0 && <StepIndicator steps={steps} current={stepIndex} />}
+        {stepIndex >= 0 && <StepIndicator steps={steps} current={stepIndex} noBusiness={noBusiness} />}
         {stepIndex >= 0 && (
           <span style={{ marginInlineStart: 'auto', fontSize: 14, color: 'var(--cth-ink-3)' }}>
             {t('onboarding.stepOf', { n: stepIndex + 1, total: steps.length })}
@@ -704,11 +718,23 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                       {t('onboarding.business.headline', { godName })}
                     </div>
                     <div style={{ fontSize: 14, color: 'var(--cth-ink-700)', lineHeight: '20px' }}>
-                      {t('onboarding.business.body')}
+                      {noBusiness ? t('onboarding.purpose.body') : t('onboarding.business.body')}
                     </div>
                   </div>
                 </div>
 
+                {/* The first question: what the office is for. "Projects" skips every business question. */}
+                <div role="radiogroup" aria-label={t('onboarding.purpose.ask')} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={fieldLabel}>{t('onboarding.purpose.ask')}</div>
+                  {(['projects', 'business', 'both'] as const).map((k) => (
+                    <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, color: 'var(--cth-ink-700)' }}>
+                      <input type="radio" name="office-purpose" checked={purpose === k} onChange={() => { setPurpose(k); setError(undefined); }} />
+                      {t(`onboarding.purpose.${k}`)}
+                    </label>
+                  ))}
+                </div>
+
+                {noBusiness ? null : (<>
                 {/* Name and location are required: agents write as this business, so
                     they need to know what it's called and where it is. Neither is
                     ever used as an id or a path. */}
@@ -778,6 +804,12 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   needsIndustry={businessType === OTHER_BUSINESS}
                   missing={triedBusiness ? profileGaps : []}
                 />
+
+                </>)}
+
+                {purpose !== 'business' && (
+                  <ProjectFields value={project} onChange={setProject} missing={triedBusiness ? projectGaps : []} />
+                )}
 
                 {triedBusiness && businessGaps.length > 0 && (
                   <div role="alert" style={{
@@ -863,7 +895,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
             {step === 'orchestrator' && (
               <>
                 <p style={{ margin: 0, fontSize: 14, lineHeight: '22px' }}>
-                  {t('onboarding.orchestrator.desc')}
+                  {t(noBusiness ? 'onboarding.orchestrator.descProjects' : 'onboarding.orchestrator.desc')}
                 </p>
 
                 <div style={{
@@ -1063,7 +1095,9 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 {/* What the office is, behind the (i): the Meet step that said it
                     was removed (owner, 2026-10-30: owners did not know what it asked). */}
                 <p style={{ margin: 0, lineHeight: '20px', fontSize: 14, color: 'var(--cth-ink-700)' }}>
-                  {businessType === OTHER_BUSINESS
+                  {noBusiness
+                    ? t('onboarding.team.introProjects', { godName })
+                    : businessType === OTHER_BUSINESS
                     ? t('onboarding.team.introOther')
                     : t('onboarding.team.intro', { pack: teamPack?.displayName ?? '' })}
                   {' '}<InfoTip text={t('onboarding.team.introTip', { godName })} />
@@ -1079,12 +1113,27 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                 {folderSuggestions && (
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 14, lineHeight: '20px', color: 'var(--cth-ink-700)' }}>
                     <span style={{ flexShrink: 0, display: 'flex' }}><Icon name="folder" /></span>
-                    <span>{t('onboarding.team.folderLine', { root: tildePath(folderSuggestions.root) })}</span>
-                    <InfoTip text={t('onboarding.team.folderNote', { root: tildePath(folderSuggestions.root) })} />
+                    {noBusiness ? <span>{t('onboarding.team.folderLineProjects', { folder: tildePath(projectFolder), root: tildePath(folderSuggestions.root), godName })}</span> : (<>
+                      <span>{t('onboarding.team.folderLine', { root: tildePath(folderSuggestions.root) })}</span>
+                      <InfoTip text={t('onboarding.team.folderNote', { root: tildePath(folderSuggestions.root) })} />
+                    </>)}
                     <button type="button" onClick={() => { void chooseOfficeFolder(); }} style={linkBtn}>{t('onboarding.team.change')}</button>
                     {folderOverrides[OFFICE_KEY] !== undefined && (
                       <button type="button" onClick={() => setFolderOverrides({})} style={linkBtn}>{t('onboarding.team.useSuggested')}</button>
                     )}
+                  </div>
+                )}
+
+                {/* Projects only: a crew ticks its roles; the cards below can still be changed one by one. */}
+                {noBusiness && (
+                  <div role="group" aria-label={t('onboarding.team.crewAsk')} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                    <span style={fieldLabel}>{t('onboarding.team.crewAsk')}</span>
+                    {CREWS.map((c) => (
+                      <PixelButton key={c.id} size="sm" variant={teamAgents.every((a) => !!teamPicked[a.id] === c.roles.includes(a.id)) ? 'primary' : 'secondary'}
+                        onClick={() => { setError(undefined); setTeamPicked(Object.fromEntries(teamAgents.map((a) => [a.id, c.roles.includes(a.id)]))); }}>
+                        {t(`crews.name.${c.id}`)}
+                      </PixelButton>
+                    ))}
                   </div>
                 )}
 
@@ -1125,7 +1174,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
 
             {step === 'ready' && add && (
               <ClaudeAccountChoice
-                newName={businessName.trim() || t('addBusiness.thisBusiness')}
+                newName={officeName.trim() || t('addBusiness.thisBusiness')}
                 openName={add.openBusinessName || t('addBusiness.openBusiness')}
                 value={claudeLogin}
                 onChange={setClaudeLogin}
@@ -1199,17 +1248,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   onChange={toggleNotifications}
                 />
 
-                {platform !== 'linux' && (
-                  <ToggleRow
-                    icon="play"
-                    label={t('onboarding.permissions.openAtLogin')}
-                    desc={t('onboarding.permissions.openAtLoginDesc')}
-                    on={openAtLogin}
-                    tint="var(--cth-sky-light)"
-                    edge="var(--cth-sky)"
-                    onChange={toggleOpenAtLogin}
-                  />
-                )}
 
                 {/* Instruction-only: the OS won't let the app flip its sleep setting
                     itself, so we deep-link the pane where one exists (macOS/Windows)
@@ -1276,7 +1314,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                   <PixelButton
                     variant="ghost"
                     size="md"
-                    onClick={() => setStep(resuming && step === 'orchestrator' ? 'resume' : prevStep(step))}
+                    onClick={() => setStep(resuming && step === 'orchestrator' ? 'resume' : prevStep(step, noBusiness))}
                     disabled={busy}
                   >
                     {t('common.back')}
@@ -1290,7 +1328,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                       // Step 1 needs a name, a location and a business type before
                       // anything else. The button stays clickable so the owner is
                       // TOLD what's missing, rather than facing a grey button.
-                      if (step === 'business' && businessGaps.length > 0) {
+                      if (step === 'business' && (businessGaps.length > 0 || projectGaps.length > 0)) {
                         setTriedBusiness(true);
                         return;
                       }
@@ -1340,7 +1378,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                         return;
                       }
                       setError(undefined);
-                      setStep(nextStep(step));
+                      setStep(nextStep(step, noBusiness));
                     }}
                     disabled={busy || (step === 'orchestrator' && engineBlocked)}
                   >
@@ -1369,7 +1407,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         </div>
         {hasStudio && (
           <div className="cth-onboarding-studio cth-onb-studio-in" style={{ gridColumn: 3, gridRow: 1, minWidth: 0, marginInlineStart: 32, minHeight: 480, height: 'calc(100vh - 110px)', position: 'sticky', top: 0, alignSelf: 'start' }}>
-            <OnboardingStudio picked={studioPicked.map(toSeat)} unpicked={studioUnpicked.map(toSeat)} businessName={businessName} />
+            <OnboardingStudio picked={studioPicked.map(toSeat)} unpicked={studioUnpicked.map(toSeat)} businessName={officeName} />
           </div>
         )}
       </div>
@@ -1382,7 +1420,7 @@ const ORDERED_STEPS = ['business', 'details', 'team', 'orchestrator', 'permissio
 
 /** The labelled steps (six with Claude, whose Ready step sets it up; five
  *  otherwise): done ones checked, the current one in ink. */
-function StepIndicator({ steps, current }: { steps: readonly Step[]; current: number }) {
+function StepIndicator({ steps, current, noBusiness }: { steps: readonly Step[]; current: number; noBusiness: boolean }) {
   const { t } = useTranslation();
   return (
     <ol aria-label={t('onboarding.stepsLabel')} style={{
@@ -1407,7 +1445,7 @@ function StepIndicator({ steps, current }: { steps: readonly Step[]; current: nu
               ) : i + 1}
             </span>
             <span style={{ fontSize: 12.5, fontWeight: now ? 600 : 500, color: now ? 'var(--cth-ink)' : done ? 'var(--cth-ink-2)' : 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>
-              {t(`onboarding.steps.${key}`)}
+              {noBusiness && key === 'business' ? t('onboarding.steps.project') : t(`onboarding.steps.${key}`)}
             </span>
           </li>
         );
@@ -1681,8 +1719,8 @@ function ClaudeAccountChoice({ newName, openName, value, onChange }: {
 /** How many "~/HarnessAgents_N" names a new office tries before asking the owner to pick. */
 const NEW_OFFICE_SUGGESTIONS = 20;
 
-function nextStep(s: Step): Step {
-  return s === 'business' ? 'details'
+function nextStep(s: Step, noBusiness = false): Step {
+  return s === 'business' ? (noBusiness ? 'team' : 'details')
     : s === 'details' ? 'team'
     : s === 'team' ? 'orchestrator'
     : s === 'home' ? 'orchestrator'
@@ -1690,12 +1728,12 @@ function nextStep(s: Step): Step {
     : s === 'permissions' ? 'ready'
     : 'done';
 }
-function prevStep(s: Step): Step {
+function prevStep(s: Step, noBusiness = false): Step {
   return s === 'ready' ? 'permissions'
     : s === 'permissions' ? 'orchestrator'
     : s === 'orchestrator' ? 'team'
     : s === 'home' ? 'team'
-    : s === 'team' ? 'details'
+    : s === 'team' ? (noBusiness ? 'business' : 'details')
     : 'business';
 }
 

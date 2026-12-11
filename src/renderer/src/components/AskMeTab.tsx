@@ -409,6 +409,7 @@ export function AskMeTab() {
           ...(m.requires_reply !== undefined ? { requires_reply: m.requires_reply } : {})
         }, 'human');
       }
+      useStore.getState().wakeMichael(); // the answer is his mail: he starts to route it
       setAnswerDraft(row.key, '');
       setAnswerPick(row.key, {});
       setAnswerFiles(row.key, []);

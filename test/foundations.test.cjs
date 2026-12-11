@@ -457,6 +457,7 @@ test('every shipped pack role reads as a job with a foundations section', () => 
   const misses = [];
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
     const pack = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (F.PACKS_WITHOUT_FOUNDATIONS.includes(pack.businessType)) continue; // makers need no business facts
     for (const a of pack.agents ?? []) {
       if (a.id === 'research') continue;
       const job = F.jobOf({ id: a.id, sourceCard: `${pack.businessType}/${a.id}`, description: a.role ?? a.description });

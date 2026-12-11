@@ -18,6 +18,8 @@ import { isOntologyDoc } from './ontology';
 /** The jobs a section is written for: the office's departments, less the
  *  general team pod. */
 export const FOUNDATION_JOBS = ['sales', 'marketing', 'finance', 'support', 'front-desk', 'people', 'it', 'operations'] as const;
+/** Packs whose roles do work that needs no business facts (coding, building): no section for them. */
+export const PACKS_WITHOUT_FOUNDATIONS: readonly string[] = ['makers'];
 export type FoundationJob = typeof FOUNDATION_JOBS[number];
 
 /** Each section's heading in the document agents read. */

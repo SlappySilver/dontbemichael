@@ -401,7 +401,7 @@ export function PtyTerminalView({ ptyId, onStreamData, onUserPrompt, embedded, i
           </svg>
         ) : null}
         <span>{inputLocked ? t('ownerVia.watching') : t('workTab.live')}</span>
-        <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-green)', boxShadow: '0 0 0 3px var(--cth-green-soft)', animation: 'cth-pulse 1.6s ease-in-out infinite' }} />
+        <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--cth-green)', boxShadow: '0 0 0 3px var(--cth-green-soft)', animation: 'cth-pulse 1.6s steps(3) infinite' }} />
         <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 'var(--cth-r-md)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', overflow: 'hidden' }}>
             <button onClick={() => zoom(-1)} disabled={fontSize <= MIN_FONT_SIZE} title={t('workTab.zoomOut', { mod })} aria-label={t('workTab.zoomOutLabel')} style={zoomBtnStyle}>−</button>

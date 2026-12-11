@@ -235,10 +235,10 @@ test('lights come up as people clock in, the way closing time turns them off (ow
   assert.match(rule, /export const CLOCK_IN_CAP_MS = 60_000;/);
   assert.match(read('src/renderer/src/hooks/useClockingIn.ts'), /clockingIn\(agents, since \?\? firstSeen, Date\.now\(\), ACTION_CLOCKING_IN\)/);
   assert.match(stage, /\|\| pod\.members\.every\(\(a\) => away\.has\(a\.id\)\)\}/);
-  assert.match(stage, /const hubAway = godStatus === 'booting' \|\| \(!!god && away\.has\(god\.id\)\);/);
+  assert.match(stage, /const hubAway = godStatus !== 'ready' \|\| \(!!god && away\.has\(god\.id\)\);/);
   const art = read('src/renderer/src/scene/studio/StudioArt.tsx');
   assert.match(art, /if \(was\.current && !off\) \{/, 'a light flickers only as it comes on');
-  assert.match(read('src/renderer/src/store/store.ts'), /status: 'idle',\n\s+action: ACTION_CLOCKING_IN,/, 'a saved team loads clocking in');
+  assert.match(read('src/renderer/src/store/store.ts'), /action: a\.ptyId \? ACTION_CLOCKING_IN : '',/, 'a saved member with a terminal loads clocking in; one who never started is not waited for');
 });
 
 test('the idle quote belongs to the speaker\'s chip and never covers a card (owner, 2026-09-30)', () => {

@@ -149,7 +149,9 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 .cth-settings-btn:active { background: var(--cth-neutral-soft) !important; }
 
-/* Keyframes (DESIGN.md 11.1): smooth, eased. */
+/* Keyframes (DESIGN.md 11.1): smooth, eased. The ones that never stop move in a few steps
+   instead: a single smooth endless animation makes the PC draw 60 frames a second for as long
+   as the window is open (tools/measure-idle-draw.mjs). */
 @keyframes cth-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: .35; }
@@ -175,10 +177,10 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 }
 
 /* ── The studio (branding/DESIGN.md 8, 11) ──────────────────────────────── */
-.cth-st-breathe { animation: cth-breathe 2.4s ease-in-out infinite; }
-.cth-st-blink { animation: cth-blink 1.6s ease-in-out infinite; }
-.cth-st-ring { transform-box: fill-box; transform-origin: center; animation: cth-ring 1.8s ease-out infinite; }
-.cth-st-spin { transform-box: fill-box; transform-origin: center; animation: cth-spin 2.4s linear infinite; }
+.cth-st-breathe { animation: cth-breathe 2.4s steps(3) infinite; }
+.cth-st-blink { animation: cth-blink 1.6s steps(3) infinite; }
+.cth-st-ring { transform-box: fill-box; transform-origin: center; animation: cth-ring 1.8s steps(6) infinite; }
+.cth-st-spin { transform-box: fill-box; transform-origin: center; animation: cth-spin 2.4s steps(12) infinite; }
 .cth-st-burst { transform-box: fill-box; transform-origin: center; animation: cth-burst 900ms var(--cth-ease) both; }
 .cth-st-idle { filter: saturate(.25); opacity: .82; }
 :root[data-cth-theme='dark'] .cth-st-idle { filter: saturate(.45) brightness(1.15); opacity: .95; }
@@ -455,18 +457,19 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-toast-btn:disabled { opacity: .6; cursor: default; }
 
 /* Studio life (DESIGN.md 8.12): motion that follows real work. */
-.cth-st-scroll { animation: cth-scroll 2.6s linear infinite; }
+.cth-st-scroll { animation: cth-scroll 2.6s steps(5) infinite; }
 @keyframes cth-scroll { from { transform: translateY(0); } to { transform: translateY(-15px); } }
-.cth-st-steam { opacity: 0; animation: cth-steam 2.4s ease-out infinite; }
+.cth-st-steam { opacity: 0; animation: cth-steam 2.4s steps(3) infinite; }
 @keyframes cth-steam { 0% { opacity: 0; transform: translateY(2px); } 30% { opacity: .55; } 100% { opacity: 0; transform: translateY(-8px); } }
-.cth-st-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: cth-sway 5.5s ease-in-out infinite; }
+.cth-st-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: cth-sway 5.5s steps(4) infinite; }
 @keyframes cth-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
-.cth-st-dot { animation: cth-dot 1.1s ease-in-out infinite; }
+.cth-st-dot { animation: cth-dot 1.1s steps(2) infinite; }
 @keyframes cth-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-3px); opacity: 1; } }
 .cth-st-pop { transform-box: fill-box; transform-origin: center; animation: cth-burst 700ms var(--cth-ease) both; }
-.cth-st-doing { animation: cth-burst 700ms var(--cth-ease) both, cth-breathe 2.4s ease-in-out 700ms infinite; }
-.cth-st-write { animation: cth-write 4.5s ease-in-out infinite; }
-@keyframes cth-write { 0% { stroke-dashoffset: 1; opacity: .9; } 55% { stroke-dashoffset: 0; opacity: .9; } 85% { stroke-dashoffset: 0; opacity: 0; } 100% { stroke-dashoffset: 1; opacity: 0; } }
+.cth-st-doing { animation: cth-breathe 2.4s steps(3) infinite; }
+svg[data-calm] .cth-st-doing { animation: none; }
+.cth-st-write { animation: cth-write 4.5s steps(6) infinite; }
+@keyframes cth-write { 0% { transform: scale(0); opacity: .9; } 55% { transform: scale(1); opacity: .9; } 85% { transform: scale(1); opacity: 0; } 100% { transform: scale(0); opacity: 0; } }
 .cth-st-shake { transform-box: fill-box; transform-origin: center; animation: cth-shake 1.6s ease-in-out both; }
 @keyframes cth-shake { 0%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-12deg); } 20%, 40%, 60% { transform: rotate(12deg); } 70% { transform: rotate(0); } }
 .cth-st-ringout { transform-box: fill-box; transform-origin: center; animation: cth-ringout 1.1s ease-out both; }
@@ -662,7 +665,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 /* Get Michael ready (docs/designs/get-michael-ready.md): the install's moving
    bar and the rows' spinner; reduced motion shows them still. */
-.cth-engine-spin { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--cth-indigo-soft); border-top-color: var(--cth-indigo); animation: cth-engine-spin 800ms linear infinite; }
+.cth-engine-spin { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--cth-indigo-soft); border-top-color: var(--cth-indigo); animation: cth-engine-spin 800ms steps(12) infinite; }
 @keyframes cth-engine-spin { to { transform: rotate(360deg); } }
 .cth-engine-bar { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--cth-neutral-soft); overflow: hidden; }
 .cth-engine-bar > i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--cth-indigo); animation: cth-engine-bar 1.4s var(--cth-ease) infinite; }

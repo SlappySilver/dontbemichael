@@ -27,6 +27,7 @@ import { fileClosedPatch, fileShownPatch, type CenterClaim } from '../shell/wide
 import { closeTab, openTab, retitleTab, type FileTab, type FixedView } from './fileTabs';
 import { afterLeave, attemptLeave } from './leaveGuard';
 import type { StoppedMember } from '@shared/agentExit';
+import { michaelNeedsWaking } from '@shared/michaelWake';
 
 // Dev only: a hot swap of this module would leave its live state or loops
 // running beside a new copy, so a message could sit in a queue no loop
@@ -210,8 +211,10 @@ export type SidebarTab = 'profile' | 'capabilities' | 'terminal' | 'messages' | 
 /** Lifecycle of the god agent ("Michael") bootstrap on launch.
  *  'booting' until his PTY is confirmed live, then 'ready' (or 'failed' if the
  *  spawn errored). The empty-floor UI shows a loader while 'booting' so users
- *  don't see the "add agent" prompt before Michael has clocked in. */
-export type GodStatus = 'booting' | 'ready' | 'failed';
+ *  don't see the "add agent" prompt before Michael has clocked in. 'checking' is
+ *  the moment at open before the app knows whether he already runs: nothing is
+ *  said about him until then. */
+export type GodStatus = 'checking' | 'booting' | 'asleep' | 'ready' | 'failed';
 /** What the right column shows: nothing, the Needs you board, or a person. */
 export type RightColumn = 'closed' | 'board' | 'person';
 
@@ -301,6 +304,11 @@ interface State {
   /** Bumped by Start again on a stopped Michael: his start runs again. */
   michaelStartRequest: number;
   requestMichaelStart: () => void;
+  /** THE way to start Michael from anywhere (the owner's message, a Needs you
+   *  answer, the phone, the control code): starts him once, and only if he is
+   *  not up or already starting. A message queued for him first is delivered
+   *  once he is up. */
+  wakeMichael: () => void;
   setOpening: (opening: OfficeOpening) => void;
   endLaunchLock: () => void;
   /** The starter team is being started (useHive runTeamStart): the opening
@@ -371,7 +379,7 @@ interface State {
    *  (restoring the team, a new business team's first start) must leave the
    *  focus where it is, which at launch is Michael. */
   addAgent: (agent: Agent, opts?: { select?: boolean }) => void;
-  removeAgent: (id: string) => void;
+  removeAgent: (id: string, opts?: { keepQueue?: boolean }) => void;
   /** Archive an agent (its terminal was closed): move it from the active roster
    *  into `archivedAgents` with its PTY cleared. Retained + flagged, NOT deleted. */
   archiveAgent: (id: string) => void;
@@ -380,6 +388,8 @@ interface State {
   removeArchivedAgent: (id: string) => void;
   /** Drop one agent from the restorable list (it was respawned or dismissed). */
   removeRestorableAgent: (id: string) => void;
+  /** A member added but not started (a hired crew): it waits in the restore list. */
+  addRestorableAgent: (agent: Agent) => void;
   /** One-shot request to open a Command-Center tab (e.g. the boss-room calendar
    *  → 'triggers'; 'tasks' and 'graph' switch the floor view instead). `seq`
    *  makes repeated identical requests distinct. */
@@ -803,7 +813,9 @@ function loadPersistedAgents(): Agent[] {
       ...moveOffRetiredEngine(a),
       progress: 0,
       status: 'idle',
-      action: ACTION_CLOCKING_IN,
+      // No terminal saved: never started, so nobody to wait for (the opening keeps
+      // the owner's answers locked while somebody is clocking in).
+      action: a.ptyId ? ACTION_CLOCKING_IN : '',
       currentStation: 'desk',
       carrying: undefined,
       recentTextTs: Date.now(),
@@ -1079,7 +1091,7 @@ export const useStore = create<State>((set, get) => ({
   setDockSideForNow: (on) => set({ dockSideForNow: on }),
   centerClaim: null,
   sidebarTab: initialSidebarTab,
-  godStatus: 'booting',
+  godStatus: 'checking',
   messageQueues: initialQueues,
   toolCounts: {},
   bumpToolCount: (id) =>
@@ -1088,7 +1100,12 @@ export const useStore = create<State>((set, get) => ({
   stopped: {},
   setStopped: (list) => set({ stopped: Object.fromEntries(list.filter((m) => m && typeof m.agentId === 'string').map((m) => [m.agentId, m])) }),
   michaelStartRequest: 0,
-  requestMichaelStart: () => set((s) => ({ michaelStartRequest: s.michaelStartRequest + 1 })),
+  requestMichaelStart: () => set((s) => (s.godStatus === 'booting' ? s : { godStatus: 'booting', michaelStartRequest: s.michaelStartRequest + 1 })),
+  wakeMichael: () => {
+    const s = get();
+    if (!michaelNeedsWaking({ godStatus: s.godStatus, michaelStopped: Object.values(s.stopped).some((m) => m.isMichael) })) return;
+    s.requestMichaelStart();
+  },
   opening: { kind: 'opening', since: Date.now() },
   setOpening: (opening) => set({ opening }),
   launchLock: true,
@@ -1268,11 +1285,13 @@ export const useStore = create<State>((set, get) => ({
         feeds: { ...s.feeds, [agent.id]: s.feeds[agent.id] ?? [] }
       };
     }),
-  removeAgent: (id) =>
+  removeAgent: (id, opts) =>
     set((s) => {
       const agents = s.agents.filter(a => a.id !== id);
       const { [id]: _gone, ...feeds } = s.feeds;
-      const { [id]: _queueGone, ...messageQueues } = s.messageQueues;
+      const { [id]: queue, ...others } = s.messageQueues;
+      const _queueGone = opts?.keepQueue ? undefined : queue;
+      const messageQueues = opts?.keepQueue ? s.messageQueues : others;
       const selectedId = s.selectedId === id ? (agents[0]?.id ?? null) : s.selectedId;
       persistAgents(agents, selectedId);
       if (_queueGone) persistQueues(messageQueues);
@@ -1308,6 +1327,13 @@ export const useStore = create<State>((set, get) => ({
       const archivedAgents = s.archivedAgents.filter((a) => a.id !== id);
       persistArchived(archivedAgents);
       return { archivedAgents };
+    }),
+  addRestorableAgent: (agent) =>
+    set((s) => {
+      if (s.restorableAgents.some((a) => a.id === agent.id) || s.agents.some((a) => a.id === agent.id)) return s;
+      const restorableAgents = [...s.restorableAgents, agent];
+      persistRestorable(restorableAgents);
+      return { restorableAgents };
     }),
   removeRestorableAgent: (id) =>
     set((s) => {

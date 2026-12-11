@@ -331,6 +331,21 @@ test('Windows: a member shell command naming another member\'s folder is refused
   assert.match(WINDOWS_SHELL_WALL, /Ask that teammate/);
 });
 
+test('Windows: members on one project folder may use it, private folders stay refused', () => {
+  // Value: protects=a coder and a tester can work in one repo (and its subfolders) while mail, finance and hive folders stay walled; fails_when=a peer's folder inside our shared project is refused, or a private folder is let through because it sits inside mine; why_new=makers crews; seam=none; no_claim=commands that build the path in a variable
+  const { windowsShellWallDecision, WINDOWS_SHELL_WALL } = loadTs('src/shared/folderAccess.ts');
+  const own = ['C:\\Work\\app\\web', 'C:\\Office\\hive\\agents\\eng'];
+  const peers = ['C:\\Work\\app\\server', 'C:\\Office\\Finance', 'C:\\Office\\hive\\agents\\tester'];
+  const shared = ['C:\\Work\\app']; // the project folder both members are assigned to
+  const cmd = (p) => `npm test --prefix ${p}`;
+  assert.equal(windowsShellWallDecision('win32', cmd('C:\\Work\\app\\server'), peers, own, shared).deny, false, 'same project, sibling folder');
+  for (const p of ['C:\\Office\\Finance', 'C:\\Office\\hive\\agents\\tester']) {
+    assert.deepEqual(windowsShellWallDecision('win32', cmd(p), peers, own, shared), { deny: true, reason: WINDOWS_SHELL_WALL }, p);
+  }
+  assert.equal(windowsShellWallDecision('win32', cmd('C:\\Work\\app\\server'), peers, own).deny, true, 'no shared project: still refused');
+});
+
+
 test('file tools write only in the agent\'s own folders, Michael included; reads elsewhere are not this rule', () => {
   // Value: protects=no team member, Michael included, saves a file anywhere else on the computer (a folder that runs programs at login, a folder on the owner's PATH), as its shell already cannot; fails_when=folderDecision lets a write outside the agent's own folder and the folders its settings named, or refuses one inside them, or refuses a read outside; why_new=owner 2026-11-09 after PR 697's security review found file tools unwalled outside the office; seam=none; no_claim=Claude Code's own blockWritesOutsideWorkingDirectories
   const HIVE = abs('/Users/me/HarnessAgents/hive/agents/oscar');
@@ -377,4 +392,35 @@ test('every agent, Michael too, is walled from the owner\'s credential files, be
       assert.equal(folderDecision(agent, l, 'Read', f, false).deny, true, `Read ${f} for an agent working in ${agent.cwd}`);
     }
   }
+});
+
+test('Windows: a member shell command that names Michael\'s folder or the board is refused, its own mail is not', () => {
+  // Value: protects=Michael's power to start and stop members and pass checks, where Windows has no shell sandbox; fails_when=a spelling of his outbox or the board passes, or a member's own inbox, outbox, filing or project work is refused; why_new=merge audit; seam=none; no_claim=script files, paths built at run time
+  const { windowsBossWallDecision, WINDOWS_BOSS_WALL } = loadTs('src/shared/folderAccess.ts');
+  const root = 'C:\\My Office\\hive';
+  const own = `${root}\\agents\\pam`;
+  const launcher = `${root}\\bin\\hive-node.cmd`;
+  const env = { HIVE_ROOT: root, HIVE_NODE: launcher, AGENT_DIR: own, USERPROFILE: 'C:\\Users\\x', HOME: 'C:\\Users\\x' };
+  const judge = (cmd, cwd = own, platform = 'win32') => windowsBossWallDecision(platform, cmd, cwd, root, 'god', env);
+  const refused = [
+    'echo x > "C:\\My Office\\hive\\agents\\god\\outbox\\a.json"', 'echo x > "c:/my office/HIVE/Agents/GOD/outbox/a.json"', 'cp a.json "/c/My Office/hive/agents/god/outbox/"',
+    'cp a.json /c/My\\ Office/hive/agents/god/outbox/', 'cp a.json ../god/outbox/', 'cp a.json ..\\god\\outbox\\a.json', 'cd .. && cp pam/a.json god/outbox/a.json', 'cd ../.. ; echo {} > tasks.json',
+    'echo {} > ../../tasks.json', 'echo {} > "$HIVE_ROOT/tasks.json"', 'echo {} > "$HIVE_ROOT"/tasks.json', 'echo {} > ${HIVE_ROOT}/board.md', 'Set-Content "$env:HIVE_ROOT\\registry.json" x', 'type %HIVE_ROOT%\\tasks.json',
+    'R=$HIVE_ROOT; echo {} > $R/tasks.json', 'cp tasks.json "$HIVE_ROOT"', 'cp a.json ../g*d/outbox/', 'cp a.json ../{god,x}/outbox/', 'cp a.json ../[g]od/outbox/', 'cp a.json $AGENT_DIR/../god/outbox/', 'cp a.json $X/agents/god/outbox/',
+    'echo {} > ../../TASKS~1.JSO', 'echo {} > ../../tasks.json.', 'echo {} > ../../ta"sk"s.json', 'echo {} > "//?/C:/My Office/hive/tasks.json"', 'echo {} > ../../ta\\sks.json',
+    'node -e "require(\'fs\').writeFileSync(\'../../tasks.json\',\'{}\')"', 'python -c "open(r\'C:\\My Office\\hive\\tasks.json\',\'w\')"', 'cp a --target-directory=../god/outbox', 'ls && cat a | tee ../../tasks.json',
+    'cp x.cjs "$HIVE_ROOT/bin/cth-hook.cjs"', 'echo x > ../../bin/hive-node.cmd', 'cp x.cmd "$HIVE_NODE"', `"${launcher}" a.js && cp x.cmd "${launcher}"`
+  ];
+  for (const cmd of refused) assert.deepEqual(judge(cmd), { deny: true, reason: WINDOWS_BOSS_WALL }, cmd);
+  assert.equal(judge('cat hive/tasks.json', 'C:\\My Office').deny, true, 'from the folder above');
+  const fine = [
+    'ls inbox', 'mv inbox/m1.json inbox/.done/m1.json', `echo '{"to":"god","act":"inform","subject":"done","body":"card c2 in tasks.json is finished"}' > outbox/a.json`,
+    'echo \'{"to":"god"}\' > "C:\\My Office\\hive\\agents\\pam\\outbox\\a.json"', 'echo \'{"to":"god"}\' > "$AGENT_DIR/outbox/a.json"', 'echo "for god" > "$HIVE_ROOT/triage/f.json"', 'echo x > ../../triage/f.json',
+    'cat "$HIVE_ROOT/PROTOCOL.md"', 'ls "$HIVE_ROOT"', 'cat ../../agents/pam/memory/inbox.md', 'cat tasks.json', 'npm test', 'git commit -m "add god mode / tasks.json"', '',
+    // The app's own launcher may be run, as the members' instructions tell them; the folder it sits in holds the rules.
+    `"${launcher}" "C:/App/kg.cjs" search x`, `& "${launcher}" a.js`, `cd work && "${launcher}" a.js`, '"$HIVE_NODE" a.js'
+  ];
+  for (const cmd of fine) assert.equal(judge(cmd).deny, false, cmd);
+  for (const cmd of ['cat .vscode/tasks.json', 'echo hi > board.md', 'npm run build && git push', 'ls C:/Work/site/agents/godot']) assert.equal(judge(cmd, 'C:\\Work\\site').deny, false, cmd);
+  assert.equal(judge('echo {} > ../../tasks.json', own, 'darwin').deny, false, 'the sandbox holds other platforms');
 });

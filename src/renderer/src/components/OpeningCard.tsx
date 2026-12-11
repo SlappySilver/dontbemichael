@@ -77,7 +77,7 @@ export function OpeningCard({ tone, pulse, check, title, count, progress, line, 
           ) : (
             <span aria-hidden="true" style={{
               width: 12, height: 12, borderRadius: '50%', flexShrink: 0, background: c.ring,
-              boxShadow: `0 0 0 5px ${c.soft}`, animation: pulse ? 'cth-pulse 1.6s ease-in-out infinite' : undefined
+              boxShadow: `0 0 0 5px ${c.soft}`, animation: pulse ? 'cth-pulse 1.6s steps(3) infinite' : undefined
             }} />
           )}
           <div style={{ fontSize: 20, lineHeight: '26px', fontWeight: 600, letterSpacing: '-0.03em', color: 'var(--cth-ink)', minWidth: 0 }}>{title}</div>
@@ -128,7 +128,7 @@ function RowMark({ state }: { state: OpeningRow['state'] }) {
     <span aria-hidden="true" style={box}>
       <span style={{
         width: 10, height: 10, borderRadius: '50%', background: c, boxShadow: `0 0 0 4px color-mix(in srgb, ${c} 20%, transparent)`,
-        animation: state === 'active' ? 'cth-pulse 1.6s ease-in-out infinite' : undefined
+        animation: state === 'active' ? 'cth-pulse 1.6s steps(3) infinite' : undefined
       }} />
     </span>
   );

@@ -51,7 +51,7 @@ test('the real bundled packs load, merged with core, with nothing reported', () 
   assert.ok(!types.includes('core'), 'core is merged in, never offered as a business type');
   for (const { pack, origin } of res.packs) {
     assert.equal(origin, 'bundled');
-    assert.ok(pack.agents.some((a) => a.id === 'oscar'), `${pack.businessType} lost finance`);
+    if (pack.extends === 'core') assert.ok(pack.agents.some((a) => a.id === 'oscar'), `${pack.businessType} lost finance`); // makers does not extend core
   }
 });
 

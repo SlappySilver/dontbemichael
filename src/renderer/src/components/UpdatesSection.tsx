@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { summarizeReleaseNotes } from '@shared/releaseNotes';
 import { describeUpdateSettings, manualDownloadUrl, pendingVersion, reduceStatus, clampPercent, type UpdateStatus } from '@shared/updateState';
+import { APP_UPDATES } from '@shared/buildFeatures';
 import { installSteps } from './updateWords';
 import { PixelButton } from './PixelButton';
 
@@ -108,6 +109,7 @@ export function useUpdates() {
         };
       case 'idle':
       default:
+        if (!APP_UPDATES) return { headline: t('updatesSection.onVersion', { v }), detail: t('updatesSection.ownVersionDetail'), button: null };
         // A dev build never checks, and its Check button would only fail.
         if (packaged === false) return { headline: t('updatesSection.onVersion', { v }), detail: t('updatesSection.devDetail'), button: null };
         return {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (this folder is not in the release build): lets a test hand the app a PC address and token. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver android:name=".DebugPair" android:exported="true" />
+    </application>
+</manifest>

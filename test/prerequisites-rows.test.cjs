@@ -47,7 +47,7 @@ test('Agents & Models has no API keys panel: no kept engine reads one', () => {
 
 test('Agents & Models and Autonomy & Budgets are one Agents tab (owner, 2026-10-01)', () => {
   const modal = fs.readFileSync(path.resolve(__dirname, '..', 'src/renderer/src/components/SettingsModal.tsx'), 'utf8');
-  assert.match(modal, /const VISIBLE_SECTIONS: Section\[\] = \['General', 'Company profile', 'Prerequisites', 'Agents', 'Connections', 'Research & privacy', 'Memory & Knowledge'\];/);
+  assert.match(modal, /const VISIBLE_SECTIONS: Section\[\] = \['General', 'Projects', 'Company profile', 'Prerequisites', 'Agents', 'Connections', 'Research & privacy', 'Memory & Knowledge', 'Phone view'\];/);
   assert.doesNotMatch(modal, /'Autonomy & Budgets'|'Agents & Models'/);
   // One tab, in this order: the model, autonomy, the circuit breaker, then max turns.
   const tab = modal.slice(modal.indexOf("{activeSection === 'Agents' && ("), modal.indexOf("{/* MEMORY & KNOWLEDGE */}"));

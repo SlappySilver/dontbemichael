@@ -80,3 +80,8 @@ export const SHOW_LOCAL_GIT = true;
  *  (docs/designs/google-workspace.md): the Google block in Settings, Google on
  *  Capabilities and md-google. Sign in also needs the build's Google key. */
 export const SHOW_GOOGLE = true;
+
+/** Updating the app from the original's releases. Off (owner, 2026-12-10): this is
+ *  the owner's own version, and an update would install the original over it.
+ *  While off nothing checks, downloads or installs, by itself or by a click. */
+export const APP_UPDATES: boolean = false;

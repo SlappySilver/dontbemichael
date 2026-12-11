@@ -158,7 +158,7 @@ export function Station({ gx, gy, st, sc = 1, plant = false, prop, c, famKey, T,
       <Box gx={gx - 0.03} gy={gy + 0.3} w={0.06} d={0.06} h={12} z0={6} top={T.metal[0]} left={T.metal[1]} right={T.metal[2]} rim={false} T={T} />
       <Box gx={gx - cw} gy={gy + 0.2} w={2 * cw} d={0.32} h={4} z0={16} top={T.seat[0]} left={T.seat[1]} right={T.seat[2]} T={T} />
       <Box gx={gx - cw} gy={gy + 0.46} w={2 * cw} d={0.07} h={20} z0={20} top={T.back[0]} left={T.back[1]} right={T.back[2]} T={T} />
-      {plant && <Plant gx={gx - 0.47 * sc} gy={gy - 0.45} T={T} />}
+      {plant && <Plant gx={gx - 0.47 * sc} gy={gy - 0.45} sway={scrolling} T={T} />}
       {hasProp(prop) && <DeskProp at={P(gx - 0.34 * sc, gy - 0.1, 28)} size={15 * Math.min(sc, 1)}>{PROP_ART[prop]}</DeskProp>}
       {(st === 'thinking') && <ThinkBubble at={P(gx + 0.1, gy - 0.4, 70)} T={T} />}
       {st === 'compacting' && <CompactGlyph at={P(gx + 0.25 * sc, gy - 0.2, 36)} T={T} />}
@@ -196,7 +196,7 @@ export function Decor({ kind, at: [gx, gy], T }: { kind: 'plant' | 'cooler'; at:
       <g>
         <EllipseAt gx={gx} gy={gy} z={0} r={0.24} fill={T.papSh} opacity={T.papShOp} />
         <Box gx={gx - 0.13} gy={gy - 0.13} w={0.26} d={0.26} h={16} z0={0} top={T.pot[0]} left={T.pot[1]} right={T.pot[2]} T={T} />
-        <g className="cth-st-sway">
+        <g>
           <circle cx={x - 7} cy={y + 2} r={8} fill="#4DB97E" />
           <circle cx={x + 7} cy={y} r={8.5} fill="#3FA463" />
           <circle cx={x} cy={y - 7} r={8} fill="#6BCB94" />
@@ -217,12 +217,13 @@ export function Decor({ kind, at: [gx, gy], T }: { kind: 'plant' | 'cooler'; at:
   );
 }
 
-function Plant({ gx, gy, T }: { gx: number; gy: number; T: SceneTokens }) {
+/** A desk's plant: it sways only while its owner is at work. */
+function Plant({ gx, gy, sway, T }: { gx: number; gy: number; sway: boolean; T: SceneTokens }) {
   const [x, y] = P(gx + 0.06, gy + 0.06, 42);
   return (
     <g>
       <Box gx={gx} gy={gy} w={0.12} d={0.12} h={7} z0={28} top={T.pot[0]} left={T.pot[1]} right={T.pot[2]} rim={false} T={T} />
-      <g className="cth-st-sway">
+      <g className={sway ? 'cth-st-sway' : undefined}>
         <circle cx={x - 3} cy={y + 2} r={5.2} fill="#6BCB94" />
         <circle cx={x + 3} cy={y} r={5.5} fill="#4DB97E" />
         <circle cx={x} cy={y - 4} r={4.8} fill="#86D9A8" />
@@ -453,14 +454,14 @@ export function Hub({ T, dark, board, busy = false, ringing = false, lightsOut =
           stickies breathe, since that work is in progress right now. */}
       {cols.map(([g0, col, n], ci) => Array.from({ length: Math.min(n, 4) }, (_, j) => {
         const zz = bz1 - 19 - j * 6;
-        return <polygon key={`${g0}-${j}`} className={ci === 1 ? 'cth-st-pop cth-st-doing' : 'cth-st-pop'}
-          style={ci === 1 ? { animationDelay: `0s, ${j * 0.3}s` } : undefined}
-          points={pts([P(-a + 0.02, g0 + 0.03 * cw, zz - 4.2), P(-a + 0.02, g0 + 0.28 * cw, zz - 4.2), P(-a + 0.02, g0 + 0.28 * cw, zz), P(-a + 0.02, g0 + 0.03 * cw, zz)])} fill={col} opacity={0.9} />;
+        // The breathing is on a group of its own: on one element with the finished pop it redraws every frame.
+        return <g key={`${g0}-${j}`} className={ci === 1 ? 'cth-st-doing' : undefined} style={ci === 1 ? { animationDelay: `${0.7 + j * 0.3}s` } : undefined}><polygon className="cth-st-pop"
+          points={pts([P(-a + 0.02, g0 + 0.03 * cw, zz - 4.2), P(-a + 0.02, g0 + 0.28 * cw, zz - 4.2), P(-a + 0.02, g0 + 0.28 * cw, zz), P(-a + 0.02, g0 + 0.03 * cw, zz)])} fill={col} opacity={0.9} /></g>;
       }))}
       {/* Michael's marker writing a line under the columns while he works. */}
       {busy && (() => {
         const [p0, p1] = [P(-a + 0.02, 0.4, bz0 + 3), P(-a + 0.02, -0.88, bz0 + 3)];
-        return <line x1={p0[0]} y1={p0[1]} x2={p1[0]} y2={p1[1]} pathLength={1} className="cth-st-write" stroke={T.req} strokeWidth={1.4} strokeLinecap="round" strokeDasharray="1 1" />;
+        return <line x1={p0[0]} y1={p0[1]} x2={p1[0]} y2={p1[1]} className="cth-st-write" style={{ transformBox: 'view-box', transformOrigin: `${p0[0]}px ${p0[1]}px` }} stroke={T.req} strokeWidth={1.4} strokeLinecap="round" />;
       })()}
       <WallClock at={P(-a + 0.01, 0.8, z1 - 30)} plane="left" ringing={ringing} T={T} />
       {stats && <StatsSign at={P(-0.6, -a + 0.01, z1 - 3)} stats={stats} T={T} dark={dark} />}
@@ -472,7 +473,7 @@ export function Hub({ T, dark, board, busy = false, ringing = false, lightsOut =
       {[-0.36, 0.12].map((ox) => {
         const scr = [P(ox - 0.04, -0.4, ph + 29.5), P(ox + 0.36, -0.4, ph + 29.5), P(ox + 0.36, -0.4, ph + 46.5), P(ox - 0.04, -0.4, ph + 46.5)];
         return (
-          <g key={ox} className="cth-st-breathe">
+          <g key={ox} className={busy ? 'cth-st-breathe' : undefined}>
             <Box gx={ox + 0.1} gy={-0.42} w={0.06} d={0.05} h={5} z0={ph + 22} top={T.metal[0]} left={T.metal[1]} right={T.metal[2]} rim={false} T={T} />
             <Box gx={ox - 0.07} gy={-0.43} w={0.46} d={0.02} h={22} z0={ph + 27} top={GLASS_TOP} left={GLASS_LEFT} right={GLASS_RIGHT} rim={false} T={T} />
             {dark && <polygon points={pts(scr)} fill="#8C80F0" opacity={0.25} filter="url(#st-halo)" />}

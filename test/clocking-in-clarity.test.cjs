@@ -122,5 +122,5 @@ test('the time line waits a moment, so it never reads 0 seconds or names a slowe
 test('Start again keeps what the owner queued for Michael', () => {
   // Value: protects=the board's promise that answers wait for him; fails_when=removing his stale entry drops his queue; why_new=ship review; seam=source pin; no_claim=delivery after he starts
   const hive = read('src/renderer/src/hooks/useHive.ts');
-  assert.match(hive, /const kept = michaelStartRequest > 0 \? useStore\.getState\(\)\.messageQueues\[GOD_ID\] : undefined;\s*useStore\.getState\(\)\.removeAgent\(GOD_ID\);[^\n]*\n\s*if \(kept\?\.length\) useStore\.setState/);
+  assert.match(hive, /useStore\.getState\(\)\.removeAgent\(GOD_ID, \{ keepQueue: true \}\);/);
 });

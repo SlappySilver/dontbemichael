@@ -524,7 +524,7 @@ test('the hive route hands a candidate to the writer as the sender, replies, nev
   assert.equal(hive.inbox('god').length, 0);
   const src = read('src/main/hive.ts');
   assert.match(src, /msg\.to === 'ontology' && ontology !== undefined && this\.ontologyHandler && !research/);
-  assert.match(src, /PRIVACY_CHECK_SENDER\]\.includes\(to\) \|\| to === 'ontology'/, 'Research\'s message to it is dropped');
+  assert.match(src, /PRIVACY_CHECK_SENDER\]\.includes\(to\) \|\| (to === 'control' \|\| )?to === 'ontology'/, 'Research\'s message to it is dropped');
 });
 
 test('instructions: members propose with a quote and ref and follow the approved copy; Michael raises the card the app describes', () => {

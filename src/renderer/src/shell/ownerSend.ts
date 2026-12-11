@@ -40,11 +40,13 @@ export async function sendToMichael(godId: string, text: string, attachments: Ar
   const { enqueueMessage, setDock } = useStore.getState();
   if (!reply && ownerComposeTarget(text, COMMANDS) === 'terminal' && !attachments.length) {
     enqueueMessage(godId, body);
+    useStore.getState().wakeMichael(); // he starts when messaged; the queue delivers once he is up
     return true;
   }
   const res = await window.cth.ownerAsk({ text: body, ...(reply ?? {}) }).catch(() => null);
   if (!res?.ok || !res.id) return false;
   enqueueMessage(godId, body, { instruction: res.workOrder, ownerRequestId: res.id });
   setDock(true, res.id);
+  useStore.getState().wakeMichael();
   return true;
 }

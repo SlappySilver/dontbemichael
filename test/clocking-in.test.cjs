@@ -17,7 +17,7 @@ const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 test('startup captions are office words, and shown translated', () => {
   const store = read('src/renderer/src/store/store.ts');
   assert.match(store, /export const ACTION_CLOCKING_IN = 'clocking in…';/);
-  assert.match(store, /action: ACTION_CLOCKING_IN,/);
+  assert.match(store, /action: a\.ptyId \? ACTION_CLOCKING_IN : '',/);
   for (const f of ['src/renderer/src/store/store.ts', 'src/renderer/src/hooks/useHive.ts', 'src/renderer/src/hooks/useRestoreTeam.ts', 'src/renderer/src/components/AddAgentModal.tsx']) {
     assert.doesNotMatch(read(f), /action: '(?:reconnecting…|starting up)'/, f);
   }

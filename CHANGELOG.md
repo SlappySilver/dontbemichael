@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.7.0] (2026-12-10)
+
+### Added
+- **Your phone works away from home.** With a relay set up, a phone paired by scanning the code reaches the office from anywhere. The relay passes locked messages and cannot read them. Without a relay Phone view works at home, as before.
+- **Alerts on your phone.** The Android app tells you when someone has a question for you, a job is finished, something is stuck or Michael replied. Each kind has its own switch on the phone.
+
+### Changed
+- **A scheduled note no longer piles up.** An inbox keeps the newest unread note of each schedule, so a member who slept through several wakes to one.
+
+## [0.6.0] (2026-12-10)
+
+### Changed
+- **Opening the app starts nobody, not even Michael.** He starts when you message him, and he starts the members a job needs and stops them when it is done. Scheduled jobs and waiting mail never start a member by themselves.
+- **Michael plans bigger jobs and has the work checked.** A job of several steps becomes a plan of cards that wait for each other, and finished work is checked by someone other than the worker before it is Done. You see this on the board.
+- **The app is lighter.** Less work in the background and less drawing while nobody is working, and the office saves its history in the background.
+- **Projects and crews.** A project is a folder with a goal. Crews of makers (software, websites, design, scripts, games) can be hired onto a project and work in its folder.
+
+### Added
+- **Phone view.** Read the office and answer Michael from your phone on your home network, or anywhere over Tailscale.
+
 ## [0.5.8] (2026-12-10)
 
 ### Fixed

@@ -119,9 +119,11 @@ export class MemoryTidy {
     private checkDir: () => string | null = () => null
   ) {}
 
-  start(): void {
+  /** Each pass is an AI run, so the timer makes none while nobody works here:
+   *  an app left open with everyone asleep starts nothing (owner, 2026-12-10). */
+  start(anyoneUp: () => boolean): void {
     if (this.timer || !this.getHome()) return;
-    this.timer = setInterval(() => { void this.tidyNow(); }, CHECK_EVERY_MS);
+    this.timer = setInterval(() => { if (anyoneUp()) void this.tidyNow(); }, CHECK_EVERY_MS);
     this.timer.unref?.();
   }
 

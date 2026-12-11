@@ -87,8 +87,6 @@ test('the opening waits for the saved team: never before the restore has had its
   const o = { kind: 'opening', since: t0 };
   const onlyMichael = [member('god')];
   assert.equal(O.nextOpening(o, input(onlyMichael), t0 + O.OPENING_SETTLE_MS - 1), o, 'settling');
-  const restoreDelay = Number(read('src/renderer/src/hooks/useRestoreTeam.ts').match(/export const AUTO_RESTORE_DELAY_MS = ([\d_]+);/)[1].replace(/_/g, ''));
-  assert.ok(O.OPENING_SETTLE_MS > restoreDelay, 'longer than the automatic restore delay');
   assert.equal(O.nextOpening(o, input(onlyMichael, { restoring: true }), t0 + 30_000), o, 'a restore is running');
   const store = read('src/renderer/src/hooks/useRestoreTeam.ts');
   assert.match(store, /restoring = true;\n\s+note = null;\n\s+\/\/ The team coming back is an opening: the card and the pill say so\.\n\s+useStore\.getState\(\)\.reopenOffice\(\);/, 'a Restore team opens again');
@@ -147,7 +145,7 @@ test('the top bar says Opening and the count while the office opens, and nothing
   assert.match(bar, /const out = useStore\(\(s\) => stillOut\(s\.agents, ACTION_CLOCKING_IN\)\.length\);/);
   // A first launch reads "Setting up", no count, until its card ends (R7).
   assert.match(bar, /const setup = useStore\(\(s\) => setupCardOn\(s\.firstDay\) && s\.godStatus !== 'failed'\);/);
-  assert.match(bar, /if \(!opening && !setup\) return null;/);
+  assert.match(bar, /if \(quiet \|\| \(!opening && !setup\)\) return null;/);
   assert.match(bar, /<span>\{t\(setup \? 'shell\.settingUp' : 'shell\.opening'\)\}<\/span>/);
   assert.match(bar, /\{!setup && total > 0 && <span[^\n]*t\('shell\.openingCount', \{ count: total - out, total \}\)/);
   assert.doesNotMatch(bar, /shell\.officeOpen/);

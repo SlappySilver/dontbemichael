@@ -1,4 +1,5 @@
 import { ResearchPrivacySettings } from './ResearchPrivacySettings';
+import { PhoneViewSettings } from './PhoneViewSettings';
 import { cleanDataClassOverrides } from '../../../shared/dataClasses';
 import type { PlaceGroup } from '@shared/settingsPlaces';
 import { ClaudeConnectorsSettings } from './ClaudeConnectorsSettings';
@@ -23,6 +24,8 @@ import { OntologyList } from './OntologyList';
 import { PixelButton } from './PixelButton';
 import { SettingsHeroCard } from './SettingsHeroCard';
 import { CompanyProfileSettings, type CompanyProfileDraft } from './CompanyProfileSettings';
+import { ProjectsSettings } from './ProjectsEditor';
+import { officeHasBusiness } from '@shared/projects';
 import { cityLine, cleanCompanyProfile, mergeEditedProfile } from '@shared/companyProfile';
 import { SetupPanel } from './SetupPanel';
 import { ClaudeSignInSettings } from './ClaudeSignInSettings';
@@ -70,18 +73,20 @@ const group: CSSProperties = { ...panelStyle, gap: 10 };
 
 // Agents & Models and Autonomy & Budgets are one Agents tab (owner, 2026-10-01):
 // the model agents run on, how much they do alone and the limits that stop them.
-export type Section = 'General' | 'Company profile' | 'Prerequisites' | 'Agents' | 'Connections' | 'Research & privacy' | 'Memory & Knowledge';
-const VISIBLE_SECTIONS: Section[] = ['General', 'Company profile', 'Prerequisites', 'Agents', 'Connections', 'Research & privacy', 'Memory & Knowledge'];
+export type Section = 'General' | 'Projects' | 'Company profile' | 'Prerequisites' | 'Agents' | 'Connections' | 'Research & privacy' | 'Memory & Knowledge' | 'Phone view';
+const VISIBLE_SECTIONS: Section[] = ['General', 'Projects', 'Company profile', 'Prerequisites', 'Agents', 'Connections', 'Research & privacy', 'Memory & Knowledge', 'Phone view'];
 /** i18n key for each nav section's label — the Section values themselves stay
  *  as stable identifiers (tab state, deep links). */
 const NAV_SECTION_KEYS: Record<Section, string> = {
   'General': 'settings.nav.general',
+  'Projects': 'settings.nav.projects',
   'Company profile': 'settings.nav.companyProfile',
   'Prerequisites': 'settings.nav.prerequisites',
   'Agents': 'settings.nav.agents',
   'Connections': 'settings.nav.connections',
   'Research & privacy': 'settings.nav.research',
-  'Memory & Knowledge': 'settings.nav.memoryKnowledge'
+  'Memory & Knowledge': 'settings.nav.memoryKnowledge',
+  'Phone view': 'settings.nav.phone'
 };
 
 export function SettingsModal({ config, onClose, initialSection, place }: SettingsModalProps) {
@@ -695,6 +700,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                 }}>
                   {/* Research & privacy is in every office (owner, ship 2 D16). */}
                   {VISIBLE_SECTIONS.map((section) => {
+                    if (section === 'Company profile' && !officeHasBusiness(config)) return null;
                     const active = activeSection === section;
                     return (
                       <button
@@ -1031,6 +1037,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
 
                   {/* MEMORY & KNOWLEDGE */}
                   {/* COMPANY PROFILE: key facts every agent works from. */}
+                  {activeSection === 'Projects' && <ProjectsSettings initial={config.projects} />}
                   {activeSection === 'Company profile' && (
                     <CompanyProfileSettings
                       value={companyDraft}
@@ -1175,6 +1182,9 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                       onPublicTermsChange={(next) => stage({ researchPublic: next } as Partial<HarnessConfig>)}
                     />
                   )}
+
+                  {/* Phone view: the office on the owner's phone (docs: phone team). */}
+                  {activeSection === 'Phone view' && <PhoneViewSettings />}
 
                   {activeSection === 'Connections' && (
                     <>

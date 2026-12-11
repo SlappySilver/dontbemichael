@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The office speaks plain http on the home network (no certificate for 192.168.x.x). The app itself only
+     opens private home addresses (Address.java) and never leaves the paired one. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

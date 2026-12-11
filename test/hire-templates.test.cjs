@@ -172,7 +172,7 @@ test('Creed\'s own job fits the business he is hired into', () => {
 test('every character\'s own job comes from the business they are hired into', () => {
   // Value: protects=no hire starts on another trade's duties (van parts in SaaS, food handler training in a shop); fails_when=a business pack lacks a card for a job family, so ownJob borrows another pack's; why_new=owner 2026-10-03: write fitting cards for the borrowed jobs; seam=none
   const borrowed = [];
-  for (const p of packs) {
+  for (const p of packs.filter((x) => x.businessType !== 'makers')) {
     const cards = H.cardJobs(packs, core, p.businessType, business);
     for (const c of Object.keys(H.CHARACTER_CARD)) {
       const job = H.ownJob(c, [], cards);
@@ -197,7 +197,7 @@ test('"Write a new job" keeps the picked character\'s role and folder, for the o
   assert.deepEqual(H.newJobStart('darryl'), { title: 'Inventory & Shipping', folder: 'Inventory' });
   assert.deepEqual(H.newJobStart('michael'), { title: '' }, 'no job family, nothing to carry');
   // The same title every pack card for that character uses.
-  for (const p of all) for (const a of p.agents) assert.equal(H.newJobStart(a.character).title, a.role, `${p.businessType}/${a.id}`);
+  for (const p of all.filter((x) => x.businessType !== 'makers')) for (const a of p.agents) assert.equal(H.newJobStart(a.character).title, a.role, `${p.businessType}/${a.id}`);
   const wizard = fs.readFileSync(path.resolve(__dirname, '../src/renderer/src/components/AddAgentModal.tsx'), 'utf8');
   assert.match(wizard, /if \(!chosenJob\) \{ setTitle\(newJobStart\(character\)\.title\); setRouting\(''\); setInstructions\(''\); setSourceCard\(undefined\); return; \}/);
   assert.match(wizard, /const sig = `\$\{chosenKey\}\|\$\{name\.trim\(\)\}\|\$\{character\}`;/, 'a different character applies again');
