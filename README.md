@@ -11,6 +11,10 @@
 Watch your team work, answer their questions and message Michael from anywhere in the house, or from anywhere at all.
 
 <a href="https://ko-fi.com/slappysilver"><img alt="Support this fork on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support%20this%20fork-FF5E5B.svg?style=for-the-badge&logo=kofi&logoColor=white"></a>
+<br><br>
+
+**[Download for Windows](https://github.com/SlappySilver/dontbemichael/releases/latest)** · **[Download for Android](https://github.com/SlappySilver/dontbemichael/releases/latest)**
+
 <a href="#the-android-app"><img alt="Android 8 or newer" src="https://img.shields.io/badge/Android-8%20or%20newer-3DDC84.svg?style=for-the-badge&logo=android&logoColor=white"></a>
 
 <p>
@@ -45,8 +49,11 @@ Your office still runs on your computer, so that has to be on with the app open.
 
 **Get it on your phone**
 
-1. [Build this fork](#build-from-source) with the Android app in it, and open it on your computer. There is no ready-made download yet.
-2. Go to **Settings, Phone view** and press **Turn on Phone view**, then **Get the Android app**. Point your phone's camera at the code to download and install it.
+1. Install this fork on your Windows PC: download the file ending in `-win-x64-setup.exe` from the
+   [latest release](https://github.com/SlappySilver/dontbemichael/releases/latest) and open it. Windows says it protected your PC, because the installer is not
+   signed: click **More info**, then **Run anyway**.
+2. Go to **Settings, Phone view** and press **Turn on Phone view**, then **Get the Android app**. Point your phone's camera at the code to download and install it. (Or download the `.apk` from the
+   [latest release](https://github.com/SlappySilver/dontbemichael/releases/latest) on your phone.)
 3. Press **Pair a phone** and point the app at that code.
 
 ### Also different in this fork
@@ -355,8 +362,8 @@ and signs you in where you can see it, or takes an Anthropic API key instead.
 
 ### Install
 
-These downloads are the **original** version, without the Android app. For this fork, [build it from
-source](#build-from-source).
+These downloads are the **original** version, without the Android app. For this fork on Windows, use the
+[latest release of this fork](https://github.com/SlappySilver/dontbemichael/releases/latest); on a Mac, [build it from source](#build-from-source).
 
 **On a Mac**
 
