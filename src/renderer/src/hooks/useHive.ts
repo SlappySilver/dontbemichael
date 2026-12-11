@@ -1,4 +1,5 @@
 import { RESEARCH_ID } from '../../../shared/research';
+import { cutText } from '../../../shared/cutText';
 import type { StoppedMember } from '@shared/agentExit';
 import { startResearch } from '@/shell/research';
 import { useEffect, useRef } from 'react';
@@ -21,7 +22,7 @@ import { resolveGodName } from '../../../shared/godIdentity';
 import { acquireTerminal, disposeTerminal, resetTerminal, isTerminalAutomationSafe, hasTerminalDraft } from '@/components/terminalPool';
 import { canDeliverToAgent, deliverWithAcknowledgement, checkPrecondition, startWaveHold, START_RELEASE_GRACE_MS, START_WINDOW_MS } from './queueDelivery';
 import { RunningToolCalls } from './runningToolCalls';
-import { DEFAULT_CHARACTER, HIREABLE_CAST, type OfficeCharacterName } from '@/scene/office/cast';
+import { CAST_GROUPS, DEFAULT_CHARACTER, HIREABLE_CAST, type OfficeCharacterName } from '@/scene/office/cast';
 import { teamMemberName, teamMemberRole, teamMemberGoal, teamAccent, teamMemberStart, rewrittenInstructions, didNotStartNote } from '../../../shared/teamPlan';
 import type { AgentDefinitionV2 } from '../../../shared/agentDefinition';
 import { FIRST_TASK_EDITED_MAX, withoutLegacyFirstTask } from '../../../shared/firstTask';
@@ -34,6 +35,8 @@ import { teamWillStart } from '@/shell/firstDay';
 import { ENGINE_READY_EVENT } from '@/shell/useNeedsYou';
 import { restoreInFlight } from './useRestoreTeam';
 import { seedStarterJobs } from '@/shell/seedStarterJobs';
+import { isReservedName, nameKey, ROUTING_WORDS } from '../../../shared/research';
+import { cardJobs, firstFreeCharacter, hireAgentId, hireFolderCandidates, hireFolderName, hireRole, jobFor, safeFolder, type HireJob } from '../../../shared/hireTemplates';
 import { PromptSubmits, confirmSubmit } from '../../../shared/submitConfirm';
 import { isTerminalPrompt } from '../../../shared/hookEvents';
 
@@ -564,7 +567,25 @@ export function memberStopped(id: string): void {
 /** Office control: start one member the way Restore team does (his own id,
  *  folder, command and model, his last session resumed). He is put on the floor
  *  first, so a window that reloads during the start still shows him. */
-export async function startMember(id: string): Promise<{ ok: boolean; error?: string }> {
+export function startMember(id: string): Promise<{ ok: boolean; error?: string }> {
+  // Asked again while he is still starting: the same start answers, never a second one that kills the first.
+  const now = startsInFlight.get(id);
+  if (now) return now;
+  const mine = startOnce(id).finally(() => startsInFlight.delete(id));
+  startsInFlight.set(id, mine);
+  return mine;
+}
+const startsInFlight = new Map<string, Promise<{ ok: boolean; error?: string }>>();
+
+async function startOnce(id: string): Promise<{ ok: boolean; error?: string }> {
+  // On the hive's team list but in none of this screen's (dismissed from Restore team, or an older roster file): made again from that list.
+  if (id !== 'god' && !everyMember().some((x) => x.id === id)) {
+    const [reg, cfg] = await Promise.all([window.cth.hiveRegistry(), window.cth.getConfig()]);
+    const r = reg.agents[id];
+    if (r && r.cwd && !r.isGod && !r.isAssistant && !r.closedByOwner && id !== RESEARCH_ID) {
+      useStore.getState().addRestorableAgent(newMember(cfg, { id, name: r.name, cwd: r.cwd, description: r.role ?? '', sourceCard: r.roleKey, provider: r.provider }));
+    }
+  }
   const st = useStore.getState();
   const has = (x: Agent): boolean => x.id === id;
   const closed = !st.agents.some(has) && st.archivedAgents.some(has);
@@ -581,9 +602,101 @@ export async function startMember(id: string): Promise<{ ok: boolean; error?: st
   else st.addAgent({ ...a, ...live }, { select: false });
   let res: { ok: boolean; error?: string };
   try { res = await respawnResumed({ ...a, ptyId }, ptyId); } catch (e) { res = { ok: false, error: e instanceof Error ? e.message : String(e) }; }
-  if (res.ok) return { ok: true };
+  // Up already (a start from before a reload): he is on the floor, so that is what was asked.
+  if (res.ok || (res.error ?? '').includes('already exists')) return { ok: true };
   if (closed) useStore.getState().archiveAgent(id); else memberStopped(id);
   return { ok: false, error: res.error ?? 'it would not start' };
+}
+
+/** A window that reloaded before the member's terminal was up counted them as stopped.
+ *  Their first sign of work puts the card back on the floor, if that terminal is really up. */
+export async function adoptRunning(id: string): Promise<void> {
+  const known = (): Agent | undefined => (restoreInFlight() || id === RESEARCH_ID ? undefined : useStore.getState().restorableAgents.find((x) => x.id === id));
+  const ptyId = known()?.ptyId ?? `pty-${id}`;
+  if (!known() || !(await window.cth.listPtys().catch(() => [])).some((p) => p.id === ptyId)) return;
+  const a = known(); // a stop or Restore team may have come first
+  if (a) useStore.getState().addAgent({ ...a, ptyId, archived: false, status: 'idle', action: '', currentStation: 'desk', carrying: undefined, recentTextTs: Date.now() }, { select: false });
+}
+
+const everyMember = (): Agent[] => { const s = useStore.getState(); return [...s.agents, ...s.archivedAgents, ...s.restorableAgents]; };
+
+/** A face nobody on the team wears: the card's own when it is free. */
+function freeCharacter(fromName?: string): OfficeCharacterName {
+  const taken = new Set(everyMember().filter((a) => !a.archived && a.character).map((a) => a.character as string));
+  const own = fromName?.toLowerCase();
+  return firstFreeCharacter(HIREABLE_CAST.some((c) => c.name === own) ? own! : DEFAULT_CHARACTER, taken, CAST_GROUPS.map((g) => g.members as string[])) as OfficeCharacterName;
+}
+
+/** A stopped member's record with the app's normal choices (command, model, colour, face). */
+function newMember(cfg: HarnessConfig, m: { id: string; name: string; cwd: string; description: string; character?: OfficeCharacterName; goal?: string; sourceCard?: string; provider?: Agent['provider'] }): Agent {
+  const provider = m.provider ?? inferAgentProvider(cfg.defaultCommand);
+  const model = isClaudeProvider(provider) ? cfg.defaultModel : cfg.providerDefaultModels?.[provider];
+  return {
+    ...m, provider, model, command: buildSpawnCommand(cfg, model, provider),
+    character: m.character ?? freeCharacter(m.name),
+    accent: teamAccent(everyMember().filter((a) => !a.isGod && !a.archived).length),
+    project: m.cwd.split(/[\\/]/).filter(Boolean).pop() ?? m.cwd,
+    tmuxTarget: '', status: 'idle', action: ACTION_CLOCKING_IN, progress: 0, currentStation: 'desk', recentTextTs: Date.now()
+  };
+}
+
+/** Office control: hire a member as the Add agent dialog would with its normal
+ *  choices (job card, folder rule, model, command, character), put him on the
+ *  hive's team list, then start him through startMember. `id` is in the answer
+ *  as soon as he exists, so a start that fails still says who was hired. */
+export async function hireMember(spec: { member: string; role: string; job: string; card?: string }): Promise<{ ok: boolean; id?: string; name?: string; error?: string }> {
+  const st = useStore.getState();
+  const cfg = await window.cth.getConfig();
+  const everyone = everyMember();
+  const wanted = spec.member.trim();
+  const clash = wanted ? everyone.find((a) => a.name.trim().toLowerCase() === wanted.toLowerCase() || a.id.toLowerCase() === wanted.toLowerCase()) : undefined;
+  if (clash) return { ok: false, error: `${clash.name} is already on the team; use start ${clash.id} instead` };
+  if (wanted && (isReservedName(wanted, undefined, undefined, cfg.research?.name) || ROUTING_WORDS.some((w) => nameKey(w) === nameKey(wanted)))) return { ok: false, error: `"${wanted}" is a name the app keeps for itself` };
+  let job: HireJob | undefined;
+  if (spec.card) {
+    const res = await window.cth.packsList();
+    job = cardJobs(res.packs.map((p) => p.pack), res.core, cfg.businessType, { name: cfg.businessName, city: cfg.businessCity }).find((j) => j.sourceCard === spec.card);
+    if (!job) return { ok: false, error: `there is no role card "${spec.card}"; leave "card" out` };
+  }
+  const character = freeCharacter(job?.fromName);
+  let name = wanted;
+  if (!name) {
+    const base = HIREABLE_CAST.find((c) => c.name === character)?.displayName ?? spec.role;
+    // The hive's list too: it keeps members the owner deleted, and two of one name could not be told apart.
+    const onHive = await window.cth.hiveRegistry().then((r) => Object.values(r.agents), () => []);
+    const names = new Set([...everyone, ...onHive].map((a) => (a.name ?? '').toLowerCase()));
+    name = base;
+    for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+  }
+  // The folder: the business folder's own sub-folder for this job, suffixed with the name on a clash.
+  let cwd = cfg.registeredRepos[0] ?? '';
+  const root = cfg.businessFolder;
+  if (root) {
+    const base = safeFolder(job?.folder ?? spec.role) || safeFolder(name);
+    const onDisk = await window.cth.foldersExist(root, hireFolderCandidates(base, name, 10)).catch(() => ({} as Record<string, boolean>));
+    const used = new Set(everyone.map((a) => (a.cwd ?? '').split(/[\\/]/).filter(Boolean).pop()?.toLowerCase()));
+    cwd = `${root.replace(/[\\/]+$/, '')}/${hireFolderName(base, name, (f) => !!onDisk[f] || used.has(f.toLowerCase()))}`;
+    const [made] = await window.cth.foldersEnsure([cwd]).catch(() => [undefined]);
+    if (!made || !made.ok) return { ok: false, error: made && !made.ok ? made.reason : 'the folder could not be made' };
+  }
+  if (!cwd) return { ok: false, error: 'there is no folder for a new member; the owner must set the business folder first' };
+  const id = hireAgentId(name);
+  // The card's text names the person it was written for; Michael's words about the job come after it.
+  const own = job && jobFor(job, name);
+  // What Michael and the team send him: the card's line, else the first line of the job.
+  const routing = own?.routing ?? cutText(spec.job.split('\n')[0].trim(), 200);
+  const agent = newMember(cfg, {
+    id, name, character, cwd, sourceCard: job?.sourceCard,
+    description: hireRole(spec.role, routing),
+    goal: [own?.workStyle, spec.job].filter(Boolean).join('\n\n') || undefined
+  });
+  st.addRestorableAgent(agent);
+  // The hive's team list too: without it Michael neither sees nor can start a member who never ran.
+  const listed = await window.cth.hiveAddStopped({ id, name, cwd, provider: agent.provider, role: roleForHiveSpawn(agent), roleKey: job?.sourceCard }).catch(() => ({ ok: false, error: 'the team list did not answer' } as { ok: boolean; error?: string }));
+  if (!listed.ok) { useStore.getState().removeRestorableAgent(id); return { ok: false, error: listed.error ?? 'the team list did not take the new member' }; }
+  if (job?.sourceCard) void seedStarterJobs(job.sourceCard, id);
+  const started = await startMember(id);
+  return { ...started, id, name };
 }
 
 export function useHive(config: HarnessConfig | null): void {
@@ -822,7 +935,7 @@ export function useHive(config: HarnessConfig | null): void {
       if (e.event === 'Notification' || e.event === 'PermissionRequest') promptSubmits.noteAttention(e.agentId);
       const { updateAgent, agents } = useStore.getState();
       const self = agents.find((a) => a.id === e.agentId);
-      if (!self) return;
+      if (!self) { void adoptRunning(e.agentId); return; }
       // A member is in once their engine has started, not after their first
       // work: one with nothing to do would read as still coming (owner, 2026-10-30).
       if (engineStarted(e.event, e.source) && self.action === ACTION_CLOCKING_IN) updateAgent(e.agentId, { action: '' });
@@ -1426,7 +1539,10 @@ export function useHive(config: HarnessConfig | null): void {
     const offStart = window.cth.onOfficeStart(({ requestId, id }) => {
       void startMember(id).then((r) => window.cth.officeStartDone({ requestId, ...r }));
     });
+    const offHire = window.cth.onOfficeHire(({ requestId, spec }) => {
+      void hireMember(spec).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : String(e) })).then((r) => window.cth.officeStartDone({ requestId, ...r }));
+    });
     const offStopped = window.cth.onOfficeStopped(({ id }) => memberStopped(id));
-    return () => { offStart(); offStopped(); };
+    return () => { offStart(); offHire(); offStopped(); };
   }, []);
 }

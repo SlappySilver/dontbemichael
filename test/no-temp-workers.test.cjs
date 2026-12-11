@@ -16,7 +16,6 @@ const loadTs = require('./load-ts.cjs');
 
 const buildFeatures = loadTs('src/shared/buildFeatures.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
-const { OFFICE_ROLES } = loadTs('src/shared/officeRoles.ts');
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 
 function promptOf(inj) {
@@ -46,20 +45,16 @@ test('instead, a job no one fits goes to the ASK ME board with suggestions', asy
   const { home, hive } = setup(t);
   const p = promptOf(await hive.ensureAgent({ id: 'god', name: 'Michael', provider: 'claude', cwd: home, isGod: true }));
   // Says outright that it overrides the older spawn wording above it.
-  assert.match(p, /WHEN NO ONE FITS \(this overrides anything above about spawning a fresh agent: you cannot start one\):/);
-  assert.match(p, /do NOT do it yourself and do NOT start a new agent/);
-  assert.match(p, /"status": "blocked" and one humanQA ask/);
-  assert.match(p, /give the choices in "options", with "recommended": true on the one you recommend/);
+  assert.match(p, /WHEN NO ONE FITS \(this overrides anything above about spawning a fresh agent: you do not spawn one yourself, you hire through the hire request\):/);
+  assert.match(p, /start one who fits \(start before hiring\)/);
+  assert.match(p, /hire the member the job needs with a hire request/);
+  assert.match(p, /ask the owner on Needs you, with "raisedBy": "god"/);
   // Owner, CEO review D5 (2026-11-07): give it to a member, hire, or drop it;
   // never "you do it yourself this once" while a worker member exists.
-  for (const option of ['give it to an existing team member', 'add a team member for it', 'or drop it']) {
-    assert.ok(p.includes(option), `offers: ${option}`);
-  }
   assert.ok(!p.includes('this once'), 'Michael never offers to do the work himself');
-  // A link for each role it can suggest (eng review E3): dbm:hire/<card>.
-  for (const [who, { role }] of Object.entries(OFFICE_ROLES)) {
-    assert.ok(p.includes(`${role} (dbm:hire/${who})`), `${role} links its card ${who}`);
-  }
+  // With no cards known he is told to leave the card out; newest-instructions.test.cjs checks the listed ids are real.
+  assert.match(p, /Leave the card out and describe the job\./);
+  assert.doesNotMatch(p, /dbm:hire/);
   assert.match(p, /Small jobs .* are not this/);
 });
 

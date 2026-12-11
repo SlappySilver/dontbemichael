@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.7.1] (2026-12-11)
+
+### Changed
+- **Michael hires and starts people himself.** When the work needs someone, he hires a new member or brings back a stopped one, without asking you first. You see it in the activity log and on the floor. He still asks you where money, access or a sign-in is needed.
+- **Michael gets the newest instructions after an update.** Before, he kept working from the instructions his old conversation began with. Now he begins a new conversation when they change, and keeps his notes, the board and your last messages.
+- **Nothing the app starts shows up in your Claude app any more.** Not Michael, not the members, not the quiet helpers.
+
 ## [0.7.0] (2026-12-10)
 
 ### Added

@@ -35,6 +35,19 @@ test('the owner\'s story: quiet open, a website asked for on the phone, a plan, 
   for (const s of r.restarted) assert.match(s, /: done\. Started/);
   assert.deepEqual(r.afterStart, { same: [true, true], running: ['pty-crew1', 'pty-god', 'pty-m3'] }, 'f: the same id, folder, command and key again');
 
+  const hi = r.hiring;
+  assert.deepEqual(hi.stoppedAll, ['pty-god']);
+  assert.equal(hi.answers.length, 5, 'one answer for each of five requests in one pass');
+  for (const a of hi.answers) assert.match(a, /^Control (start Member [124]|hire|hire PATH & calc): done\. (Started|Hired and started) /);
+  assert.equal(new Set(hi.spawned).size, 5); assert.equal(hi.spawned.length, 5); assert.equal(hi.running, 6);
+  assert.deepEqual(hi.fresh.map((a) => a.name), [hi.fresh[0].name, 'PATH & calc']);
+  for (const a of hi.fresh) assert.deepEqual([a.inBiz, a.dir, a.archived], [true, true, false], 'his own folder right under the business folder');
+  assert.equal(hi.fresh[0].role, 'Writer: Writes posts.');
+  assert.ok(hi.fresh[1].role.length <= 242, 'a long job does not go into the role line');
+  assert.deepEqual(hi.command, [hi.usual, hi.usual], 'nothing from the request is on the command');
+  assert.equal(hi.goal, 3000);
+  assert.deepEqual(hi.log.map((e) => [e[0], e[2], e[3]]).sort(), [[hi.fresh[0].name, 'the books', 'done'], ['PATH & calc', 'the books', 'done']].sort());
+
   const g = await run(home);
   assert.deepEqual(g.open, { spawns: 0, moved: false, done: 41, status: 'asleep', waiting: 16 }, 'g: opened again, nobody runs');
   assert.deepEqual(g.phone, { phones: 1, status: 200, michael: false, steps: ['done', 'doing', 'todo'] }, 'the paired phone still gets in');

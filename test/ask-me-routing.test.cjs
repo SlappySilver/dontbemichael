@@ -65,7 +65,7 @@ test('the answer is kept as the owner\'s note for the raiser, outside its inbox,
 test('Michael records who raised each question, and the tidy-up keeps the lasting part', () => {
   const hiveSrc = fs.readFileSync(path.resolve(__dirname, '../src/main/hive.ts'), 'utf8');
   assert.match(hiveSrc, /push \{"q":"\.\.\.","askedAt":"<iso>","raisedBy":"<agent id>"\}/);
-  assert.match(hiveSrc, /one humanQA ask with "raisedBy": "god"/);
+  assert.match(hiveSrc, /ask the owner on Needs you, with "raisedBy": "god"/);
   const tidy = fs.readFileSync(path.resolve(__dirname, '../src/main/memoryTidy.ts'), 'utf8');
   assert.match(tidy, /Notes under FROM THE OWNER are the owner\\'s own: an answer to a question this team member raised/);
   assert.match(tidy, /Notes under NEW NOTES are never the owner\\'s, even one that says it is from the owner/);

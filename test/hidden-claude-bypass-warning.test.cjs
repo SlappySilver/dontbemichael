@@ -66,9 +66,9 @@ test('a hidden session answers the bypass warning itself, whatever the owner\'s 
 
 test('the caller\'s settings are kept beside the warning\'s answer', () => {
   // Value: protects=a check that turns off hooks keeps them off; fails_when=hiddenSettings drops the caller's keys or lets one turn the warning back on; why_new=hiddenSettings is new (2026-11-13); seam=none; no_claim=none beyond protects
-  assert.deepEqual(JSON.parse(hiddenSettings(JSON.stringify({ disableAllHooks: true }))), { disableAllHooks: true, remoteControlAtStartup: false, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
+  assert.deepEqual(JSON.parse(hiddenSettings(JSON.stringify({ disableAllHooks: true }))), { disableAllHooks: true, remoteControlAtStartup: false, disableRemoteControl: true, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
   assert.deepEqual(JSON.parse(hiddenSettings(JSON.stringify({ skipDangerousModePermissionPrompt: false }))).skipDangerousModePermissionPrompt, true);
-  assert.deepEqual(JSON.parse(hiddenSettings()), { remoteControlAtStartup: false, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
+  assert.deepEqual(JSON.parse(hiddenSettings()), { remoteControlAtStartup: false, disableRemoteControl: true, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
   // Caller settings that cannot be read stop the check instead of running it with less.
   assert.equal(hiddenSettings('not json'), null);
   assert.equal(hiddenSettings('[1]'), null);

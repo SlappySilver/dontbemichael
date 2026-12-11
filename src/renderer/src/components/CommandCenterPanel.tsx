@@ -1253,6 +1253,8 @@ function ActivityTab({ embedded = false }: { embedded?: boolean }) {
       case 'drain': return t('commandCenter.logDrain', { agent: e.agentId, count: e.count });
       case 'escalate': return t('commandCenter.logEscalate', { subject: e.subject ?? '' });
       case 'approval': return e.approve ? t('commandCenter.logApprovalGranted') : t('commandCenter.logApprovalDenied');
+      // Who was started, stopped or hired, and why.
+      case 'office-control': return `${e.action} ${e.member}${e.role ? ` (${e.role})` : ''}: ${e.reason || e.message} [${e.status}]`;
       default: return JSON.stringify(e);
     }
   };

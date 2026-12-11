@@ -204,6 +204,7 @@ export class HookServer {
   private deliveredRosterByAgent = new Map<string, { sessionId: string | null; layoutKey: string; statusKey: string }>();
   /** Whether Michael's last roster carried the solo rules, per session, so the
    *  first hire revokes them with one line (eng review E1, 2026-11-07). */
+  private stoppedByAgent = new Map<string, { sessionId: string | null; line: string | null }>();
   private soloByAgent = new Map<string, { sessionId: string | null; solo: boolean }>();
   /** Michael's WhatsApp setup line, last delivered (whatsappLineDelivery). */
   private deliveredWhatsAppLineByAgent = new Map<string, WhatsAppLineDelivered>();
@@ -1079,7 +1080,15 @@ export class HookServer {
       if (solo && (!sameSession || !was.solo || roster)) roster = roster ? `${roster}\n${SOLO_RULES}` : SOLO_RULES;
       else if (!solo && sameSession && was.solo) roster = roster ? `${roster}\n${SOLO_ENDED}` : SOLO_ENDED;
       this.soloByAgent.set(agentId!, { sessionId, solo });
+      // Members who are stopped, once per session and when the list changes (never repeated unchanged).
+      const stopped = typeof this.hive.stoppedMembersLine === 'function' ? this.hive.stoppedMembersLine() : null;
+      const told = this.stoppedByAgent.get(agentId!);
+      if (stopped && (!told || told.sessionId !== sessionId || told.line !== stopped || event === 'SessionStart')) roster = roster ? `${roster}\n${stopped}` : stopped;
+      else if (!stopped && told?.line && told.sessionId === sessionId) roster = roster ? `${roster}\nNo team member is stopped now.` : 'No team member is stopped now.';
+      this.stoppedByAgent.set(agentId!, { sessionId, line: stopped });
     }
+    // Why this conversation is a new one, once, to any member but Research (who reads neither the board nor the hive).
+    const newConversation = event === 'SessionStart' && agentId && agentId !== RESEARCH_ID ? this.hive.takeNewConversationNote?.(agentId) ?? null : null;
     // WhatsApp not connected (docs/designs/whatsapp-setup-review.md, E1): one
     // line, team or solo business office, once per session and when it changes; after
     // connecting, one closing line, as SOLO_ENDED.
@@ -1250,9 +1259,9 @@ export class HookServer {
       reInjectedProtocol = this.hive.injectedPromptFor?.(agentId) ?? null;
     }
 
-    if (steer || roster || goal || knowledgeNote || profile || foundations || tools || memoryIndex || handoff || ownerRequests || ownerQuestions || stuckCards || reInjectedProtocol) {
+    if (newConversation || steer || roster || goal || knowledgeNote || profile || foundations || tools || memoryIndex || handoff || ownerRequests || ownerQuestions || stuckCards || reInjectedProtocol) {
       this.emit(agentId, event, p);
-      const liveContext = [roster, profile, foundations, tools, memoryIndex, handoff, goal, knowledgeNote, ownerRequests, ownerQuestions, stuckCards, steer].filter(Boolean);
+      const liveContext = [newConversation, roster, profile, foundations, tools, memoryIndex, handoff, goal, knowledgeNote, ownerRequests, ownerQuestions, stuckCards, steer].filter(Boolean);
       return {
         hookSpecificOutput: {
           hookEventName: event,
@@ -1263,7 +1272,7 @@ export class HookServer {
 
     // A Notification hook that means the agent is idle at its prompt, done and
     // free. Not a request: a permission request surfaces natively in the
-    // agent's own Claude Code session (approvable remotely via /remote-control).
+    // agent's own Claude Code session (the owner answers it in the app).
     if (
       event === 'Notification' &&
       (p.notification_type === 'idle' ||

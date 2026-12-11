@@ -146,8 +146,7 @@ export const COMMAND_GROUPS: CmdGroup[] = [
       { cmd: '/help', kind: 'slash', desc: 'List every available slash command.' },
       { cmd: '/doctor', kind: 'slash', desc: 'Diagnose installation / health issues (press f to auto-fix).' },
       { cmd: '/debug', kind: 'slash', desc: 'Enable debug logging and troubleshoot the current session.' },
-      { cmd: '/release-notes', kind: 'slash', desc: 'Browse the Claude Code changelog by version.' },
-      { cmd: '/remote-control', kind: 'slash', desc: 'Expose this session for control from claude.ai / your phone.' }
+      { cmd: '/release-notes', kind: 'slash', desc: 'Browse the Claude Code changelog by version.' }
     ]
   }
 ];

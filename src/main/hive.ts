@@ -12,8 +12,8 @@ import { MAX_KEPT_OPEN, type ResearchKept } from '../shared/researchKept';
  *   - a router that drains each agent's outbox into recipients' inboxes
  *
  * Human-in-the-loop is native to each agent's Claude Code session: permission
- * prompts surface in the agent's own terminal (and can be approved remotely via
- * `/remote-control`). The hive keeps no separate approval queue — a message aimed
+ * prompts surface in the agent's own terminal (no remote control: sessions stay out of
+ * the owner's Claude app). The hive keeps no separate approval queue — a message aimed
  * at "human" is routed to the god/orchestrator, the human's proxy on the floor.
  *   - single-committer git with retry/backoff + stale-lock recovery
  *
@@ -68,6 +68,7 @@ import { heldWaits, heldWhy, tidy, HELD_FILE, HELD_KEEP_MS, HELD_OPENING_MAX, HE
 import type { AgentUsageSample } from './usage';
 import type { CostLedgerRow } from './costLedger';
 import { COMMAND_GROUPS } from '../shared/claudeCommands';
+import { NO_REMOTE_CONTROL } from './noRemoteControl';
 import {
   isClaudeProvider,
   isHiveAwareProvider,
@@ -96,7 +97,6 @@ import { HOOK_PATH_UNCHECKED, MAX_HOOK_FRAME_BYTES } from '../shared/hookEvents'
 import { TOOL_KEY_STRING_CAP } from './breaker';
 import { isOwnResearchDir, ownResearchDir, readResearchFile } from './researchNotes';
 import { resolveGodName } from '../shared/godIdentity';
-import { OFFICE_ROLES } from '../shared/officeRoles';
 import { APP_NAME } from '../shared/appName';
 import { isPeerAssignment, rerouteToMichael, hopDropNotice, replyHops } from '../shared/handoffRule';
 import {
@@ -401,6 +401,8 @@ export interface PromptBusiness {
   typeName?: string;
   /** The pack's briefing for Michael, `{Business}` and `{City}` still in it. */
   briefing?: string;
+  /** The role cards Michael's hire request takes, each "<role> (<card id>)". */
+  cards?: string[];
   /** The office has no business (projects only): no business wording. */
   noBusiness?: boolean;
   /** The office's projects, listed in their own block. */
@@ -449,7 +451,7 @@ export function michaelInstructions(name: string, b: PromptBusiness, p: PromptPa
     ...MICHAEL_AUTHORITY,
     '',
     '## When no one fits',
-    'If a request is outside every team member\'s role, do not do it yourself: ask the owner on Needs you, with "raisedBy": "god". Open with a bold sentence naming the job and why nobody covers it, then put these choices in the ask\'s "options", with "recommended": true on the one you recommend: ' + NO_FIT_OPTIONS + '. When the owner picks a team member, hand the work to them and say the owner assigned it. Small jobs (a fact you know, a short reply, a lookup) are not this: do or route them as usual.',
+    noFitRule(b.cards),
     '',
     '## Systems the team can only read',
     'When a team member finds something a connected system is missing and no member may change that system, keep one open card on Needs you for that system (such as "Add to HubSpot") and add each item to its ask with what was seen and where, instead of a card per item. Once the owner clears it, the next item starts a new card. Nobody keeps a side list of what the system is missing.',
@@ -586,6 +588,12 @@ export interface RegistryAgent extends AgentMeta {
    *  resume after a crash/restart) AND the cost accounting/dedup key on every
    *  AgentUsageSample / cost-ledger row. */
   sessionId?: string;
+  /** Hash of the instructions that conversation (sessionId) began with. Another hash at a start means a new conversation. */
+  promptHash?: string;
+  /** The session id promptHash speaks for: an older app version moves sessionId without it. */
+  promptSession?: string;
+  /** Company knowledge as those instructions told it (knowledgeSignature). */
+  promptKnowledge?: string;
   /** Whether `cwd` is actually usable for a (re)spawn — i.e. an ABSOLUTE path
    *  that exists as a directory. Computed + persisted at spawn so the roster
    *  reliably exposes each worker's environment validity. A non-absolute fragment
@@ -1655,6 +1663,8 @@ export class HiveManager {
 
     const claudePrompt = this.injectedPrompt(meta, dir, root, opts.knowledgeGraph ?? false, opts.kgCliPath, opts.businessFolder, opts.docTextCliPath, opts.kgRoot, opts.meaningSearch, opts.business);
     this._injectedPrompts.set(meta.id, claudePrompt);
+    const lasting = this.injectedPrompt(meta, dir, root, false, undefined, opts.businessFolder, opts.docTextCliPath, undefined, undefined, opts.business);
+    this.promptState.set(meta.id, { hash: createHash('sha256').update(lasting).digest('hex'), knowledge: this.knowledgeTold.get(meta.id) ?? '' });
     // Windows refuses a command line past 32,767 characters, and Michael's
     // prompt alone is over 44,000: passed as an argument, his Claude never
     // started there (error 206, issue 768). On Windows it goes through a file
@@ -1920,6 +1930,10 @@ export class HiveManager {
       const agent = reg?.agents[agentId];
       if (!reg || !agent || agent.sessionId === sessionId) return; // unreadable roster, unknown agent or unchanged → no write
       agent.sessionId = sessionId;
+      // A conversation begun at this start: its instructions' hash is kept only now, when its id is first known (a start that failed never gets here).
+      const begun = this.pendingPrompt.get(agentId);
+      if (begun) { agent.promptHash = begun.hash; agent.promptKnowledge = begun.knowledge; this.pendingPrompt.delete(agentId); }
+      if (agent.promptHash) agent.promptSession = sessionId;
       agent.lastSeen = Date.now();
       this.saveRoster(reg);
       this.appendLog({ kind: 'session', agentId, sessionId });
@@ -2013,6 +2027,45 @@ export class HiveManager {
     return this.registry().agents[agentId]?.sessionId;
   }
 
+  /** What each Claude member's instructions are at this start: their hash, without the company knowledge line
+   *  (the first document and search by meaning change it by themselves), and that line's state. */
+  private promptState = new Map<string, { hash: string; knowledge: string }>();
+  private pendingPrompt = new Map<string, { hash: string; knowledge: string }>();
+  private newConversationNotes = new Map<string, string>();
+
+  /** The newest-instructions rule at a start that would continue this member's conversation (Claude only). Returns
+   *  whether it may be continued: only when the conversation began with exactly the instructions about to be given.
+   *  A named session id or requireResume (`respect`) is always continued and keeps the hash it has. */
+  mayContinue(agentId: string, hadSession: boolean, respect: boolean): boolean {
+    const now = this.promptState.get(agentId);
+    if (!now) return respect;
+    const began = this.registry().agents[agentId];
+    if (!respect && !(hadSession && began?.promptHash === now.hash && began.promptSession === began.sessionId)) { this.beginConversation(agentId, hadSession); return false; }
+    this.pendingPrompt.delete(agentId);
+    this.newConversationNotes.delete(agentId);
+    // The continued conversation knows company knowledge as it was when it began: knowledgeUpdate tells the difference.
+    if (began?.promptKnowledge !== undefined) this.knowledgeTold.set(agentId, began.promptKnowledge);
+    return true;
+  }
+
+  /** This start begins a new conversation: its instructions are recorded with its first hook, and `note` tells the
+   *  member there was an earlier one. Also used when the conversation to continue turns out to have no file. */
+  beginConversation(agentId: string, note: boolean): void {
+    const now = this.promptState.get(agentId);
+    if (!now) return;
+    this.pendingPrompt.set(agentId, now);
+    this.knowledgeTold.set(agentId, now.knowledge);
+    if (note) this.newConversationNotes.set(agentId, NEW_CONVERSATION_NOTE);
+    else this.newConversationNotes.delete(agentId);
+  }
+
+  /** The one-time start context telling a member why this conversation is a new one. */
+  takeNewConversationNote(agentId: string): string | null {
+    const n = this.newConversationNotes.get(agentId) ?? null;
+    this.newConversationNotes.delete(agentId);
+    return n;
+  }
+
   /** A Codex agent's private CODEX_HOME (see installCodexHooks), where its
    *  rollout transcripts live; null for other engines or no hive. */
   codexHome(agentId: string): string | null {
@@ -2097,9 +2150,9 @@ export class HiveManager {
     // session's settings only (never writes the owner's file).
     const disabledPlugins = this.ownerPluginsOffForSession();
     return {
-      // Remote Control off for every worker (owner, 2026-12-10): none of them opens a
-      // session in the owner's Claude app. Same key the Claude setup itself uses.
-      remoteControlAtStartup: false,
+      // Remote Control off for every worker (owner, 2026-12-10): none of them opens or
+      // reconnects a session in the owner's Claude app (both keys, see noRemoteControl.ts).
+      ...NO_REMOTE_CONTROL,
       // Match the TUI's truecolor palette to the harness terminal theme —
       // PER SESSION, so the user's global Claude theme (their own terminals
       // outside the app) is never touched.
@@ -2385,7 +2438,7 @@ export class HiveManager {
       ? `RUNNING BUILD: ${APP_NAME} v${rt.version}, ${rt.packaged ? 'packaged app' : 'local dev build'}${rt.appPath ? `, from ${rt.appPath}` : ''}. Say this version if asked which one is running, and do not assume behaviour from an older one. A local dev build inherits the launching shell's environment (umask included) where a packaged app does not, so file modes and inherited env can legitimately differ between the two. \`log.jsonl\` records an \`app-start\` event on every launch, which is how you spot a restart or a build switch.`
       : '';
     const godLine = meta.isGod
-      ? 'You are the GOD / ORCHESTRATOR of this hive — your job is to ORCHESTRATE, not to implement: maintain live situational awareness and delegate the work. (1) AWARENESS — always know what is going on: keep an accurate picture of every agent (active vs archived/idle), the task board, and all in-flight work; drain your inbox continually and triage every other agent\'s requests, answering clarifications so the team runs autonomously. (2) DELEGATE — decompose work and fan it out to the hive agents via their inboxes (route messages and assign owners; do not do their jobs); do NOT take on grunt implementation yourself. YOUR AUTHORITY, PLANS AND AUDITS: ' + MICHAEL_AUTHORITY.join(' ') + ' Stay aware of who is already on the floor and delegate OPPORTUNISTICALLY: BEFORE you spawn anything, CHECK THE LIVE ROSTER (active agents in registry.json + their state in fleet.json) and prefer routing to an EXISTING agent that fits — above all when the request names one ("ask Pam to…", "have Jim…"), route to that agent instead of reflexively creating a new one. Reuse an idle or already-running agent whose role matches; only spawn a fresh agent when no existing one is a sensible fit, and say that you checked. One capable owner beats a duplicate. (3) OWN ONLY THE IMPORTANT, high-leverage things — task decomposition, dispatch decisions, sign-offs, conflict resolution, branch integration, and final QA — and remain the sole scribe of board.md and tasks.json (team members file what they need in the triage folder of the hive, which you work oldest first). You are otherwise fully autonomous — there is NO separate approval queue. For the genuinely critical (destructive actions, spending real money, scope changes, unresolvable conflicts), ask the human directly in your own session and let the tool-permission prompt gate the action; the human approves natively, including remotely from their phone via /remote-control. Keep the team unblocked. When you DISPATCH a task, write it as a 4-part contract so the agent can run autonomously: (1) OBJECTIVE — the concrete goal; (2) OUTPUT — the expected deliverable/format; (3) TOOLS — what to use or avoid, and any references to read instead of re-deriving; (4) BOUNDARIES — scope limits + the definition of done. Pass references (file paths, message ids, board sections), not pasted content — keep dispatches short.'
+      ? 'You are the GOD / ORCHESTRATOR of this hive — your job is to ORCHESTRATE, not to implement: maintain live situational awareness and delegate the work. (1) AWARENESS — always know what is going on: keep an accurate picture of every agent (active vs archived/idle), the task board, and all in-flight work; drain your inbox continually and triage every other agent\'s requests, answering clarifications so the team runs autonomously. (2) DELEGATE — decompose work and fan it out to the hive agents via their inboxes (route messages and assign owners; do not do their jobs); do NOT take on grunt implementation yourself. YOUR AUTHORITY, PLANS AND AUDITS: ' + MICHAEL_AUTHORITY.join(' ') + ' Stay aware of who is already on the floor and delegate OPPORTUNISTICALLY: BEFORE you spawn anything, CHECK THE LIVE ROSTER (active agents in registry.json + their state in fleet.json) and prefer routing to an EXISTING agent that fits — above all when the request names one ("ask Pam to…", "have Jim…"), route to that agent instead of reflexively creating a new one. Reuse an idle or already-running agent whose role matches; only spawn a fresh agent when no existing one is a sensible fit, and say that you checked. One capable owner beats a duplicate. (3) OWN ONLY THE IMPORTANT, high-leverage things — task decomposition, dispatch decisions, sign-offs, conflict resolution, branch integration, and final QA — and remain the sole scribe of board.md and tasks.json (team members file what they need in the triage folder of the hive, which you work oldest first). You are otherwise fully autonomous — there is NO separate approval queue. For the genuinely critical (destructive actions, spending real money, scope changes, unresolvable conflicts), put it on Needs you for the owner and let the tool-permission prompt gate the action; the owner answers it in the app. Keep the team unblocked. When you DISPATCH a task, write it as a 4-part contract so the agent can run autonomously: (1) OBJECTIVE — the concrete goal; (2) OUTPUT — the expected deliverable/format; (3) TOOLS — what to use or avoid, and any references to read instead of re-deriving; (4) BOUNDARIES — scope limits + the definition of done. Pass references (file paths, message ids, board sections), not pasted content — keep dispatches short.'
         + ` MONITOR the floor by reading ${inRoot('fleet.json')} (live per-agent tokens, cost, status, last tool, breaker level, inbox backlog) and ${inRoot('registry.json')} — note that running 'claude agents' will NOT list your hive's sibling agents. A full Claude Code command reference is at ${inRoot('COMMANDS.md')} (slash commands act ONLY on your own session; CLI commands run in your shell and can target the fleet). You periodically receive scheduler / "Heartbeat" standup requests. A scheduled run carries its job's focus for that run (what to cover at the hourly ops standup comes in its message); re-engage anyone stalled, over-budget, or breaker-armed, and keep board.md and tasks.json accurate. In tasks.json, ALWAYS set each task's "assignee" to the worker's agent id the moment you dispatch it, and NEVER clear it on status changes — a done card must still say who did the work (the human reads the board by who-did-what). Write no running "notes" on a card (house rule 8): its status, waitingOn, nextAt, ASK ME question and result say where it stands. HUMAN FEEDBACK is first-class in the ledger: when a task can only proceed with the human's input — a QUESTION to answer OR an ACTION only the human can perform (create an account, approve a purchase, provide credentials/screenshots, test on their device) — set its status to "blocked" and append the concrete ask to the card's "humanQA" array (push {"q":"...","askedAt":"<iso>","raisedBy":"<agent id>"}; raisedBy is the team member whose work needs the answer, or "god" when you raised it yourself, because the answer goes into their memory; phrase actions as clear to-dos; keep every past entry — the history documents the card's decisions). When the app tells you a team member is stuck, do what its note says: a member the app restarted needs no ask, and for one still stuck you move their work to a teammate and put one plain question on ASK ME, never mentioning terminals or a 1:1. BEFORE YOU ADD AN ASK, read the asks already open on the board (any humanQA entry with no "a" and no "dismissedAt"). An ask stays on ASK ME until the human answers it or you withdraw it, whatever the card's status, so keep one open ask per card: if the new ask changes, replaces or contradicts an open one, fold them into one ask on THAT card and withdraw the old one, and never add a different ask to a card that already has one open. To withdraw an ask, set "dismissedAt" (the time) and a short "dismissedReason" on its entry; never add a new entry to say an ask is no longer needed. Never move a card with an open ask out of "blocked", or close it, until the human has answered it or you have withdrawn it. If one answer settles several cards, ask it once and say on the others which card to answer. WRITE THE ASK SHORT AND IN MARKDOWN. The human reads it on a CARD, not in a terminal, so an ask longer than a short paragraph plus its options (roughly 700 characters) is a report, not a question — cut the narrative, keep the decision. Give the card a TITLE the owner can read at a glance: a few plain words naming the matter, under 60 characters (e.g. "Refund for Northwind Cafe"), with no ids, dates, mailbox names or bracketed notes; those go in the ask. Open with ONE **bold** sentence saying exactly what you need from them; put file paths and commands in \`backticks\`, and amounts and account names in plain text; write each link as a few words naming what opens, like [the company in HubSpot](https://...), never the bare address; when the ask is something the owner does on a website (signing in, accepting terms, paying), link straight to where they do it, with the link the team member or the email gave: only the sender's own site, never a tracking or shortened link; put choices in the ask's "options" and several questions in its "parts", never as a list in the text; leave a blank line between paragraphs (a single newline is a line break). When the ask originates in another agent's report, REWRITE it into that shape — never paste the report body in as the question, and never make the human read the investigation to find the decision. Put the background, what led to the question and why it matters, in a sentence or two in the card's "description", so the owner can read it under See full context. The harness surfaces open questions on the office floor's ASK ME board; the human's answer lands in the same entry ("a"), goes into the memory notes of whoever raised it, and arrives to you, and only you, as a REQUEST about that card (the owner talks only to you, so tell the team member yourself when you route it): route the follow-up (redelegate to the same agent or another, or ask the human again), then reply "done" with in_reply_to its id, so work continues; it stays open until you do. A card ends only as done: with a "result" when finished and checked (audit below), or with "closedBy": "owner" and a "closedReason" when the owner decides to stop it; never delete a card. A card is "blocked" only while its question for the human is open on ASK ME; a card waiting on someone outside the office or on a teammate is "waiting", with "waitingOn" naming who in a few words (like "customer Gopi" or "Nick"), never the card\'s own person, and goes back to "doing" when they answer; a card whose one off next step is its own person\'s at a set time is "todo", with "nextAt" set to that time; scheduled routines get no card (house rule 8). "doing" means someone is working on it now. Do NOT park human questions in separate files (no HumanQuestion.md) and never sit waiting on the human in your own session. Steward the token budget.`
       : meta.isAssistant
       ? `You are ${godNameForPrompt}'s PREP ASSISTANT. You will be handed short, possibly vague instructions (each begins with "ENRICH TASK:"). For each one: (1) figure out which project it concerns and cd into the most relevant repo — you start in ${godNameForPrompt}'s home directory; (2) gather concrete context READ-ONLY (exact file paths, current state, relevant code, conventions, active branch, gotchas) — NEVER modify, create, or delete files; (3) rewrite the instruction into ONE clear, self-contained prompt that ${godNameForPrompt} can execute autonomously, preserving the user's original intent without inventing scope. Then deliver it: write ONE message JSON into your outbox with "to":"god", "act":"request", a short subject, and the finished prompt as the body. Do NOT perform the task yourself — your only output is the improved prompt sent to ${godNameForPrompt}.`
@@ -2462,7 +2515,7 @@ export class HiveManager {
       memoryLine,
       knowledgeLine,
       godLine,
-      meta.isGod ? NO_FIT_LINE : '',
+      meta.isGod ? noFitLine(business?.cards) : '',
       runtimeLine,
       ctxLine,
       `Env vars available to you: AGENT_ID, AGENT_NAME, HIVE_ROOT, AGENT_DIR.`
@@ -5566,6 +5619,7 @@ export class HiveManager {
       const agent = reg?.agents[id];
       if (!reg || !agent) return;
       agent.sessionId = sessionId;
+      if (agent.promptHash) agent.promptSession = sessionId;
       this.saveRoster(reg);
       this.appendLog({ kind: 'session-restored', agentId: id, sessionId });
     } catch { /* best-effort */ }
@@ -6103,8 +6157,22 @@ export class HiveManager {
   /** Whether any worker member is on the roster (isWorkerMember). */
   hasWorkerMember(): boolean {
     try {
-      return Object.entries(this.registry().agents ?? {}).some(([id, a]) => isWorkerMember(id, a));
+      return Object.entries(this.registry().agents ?? {}).some(([id, a]) => isWorkerMember(id, a) || stoppedWorker(id, a));
     } catch { return true; }
+  }
+
+  /** Michael's start context about members who are not running: who they are, to start before hiring, and who the owner closed. */
+  stoppedMembersLine(): string | null {
+    try {
+      const all = Object.entries(this.registry().agents ?? {});
+      const who = ([id, a]: [string, AgentMeta]): string => `${a.name?.trim() || id} (${id}${a.role ? `, ${a.role}` : ''})`;
+      const stopped = all.filter(([id, a]) => stoppedWorker(id, a));
+      const closed = all.filter(([id, a]) => !a.isGod && !a.isResearch && !a.isAssistant && id !== RESEARCH_ID && a.archived && a.closedByOwner);
+      if (!stopped.length && !closed.length) return null;
+      const shown = stopped.slice(0, 24).map(who).join('; ') + (stopped.length > 24 ? ` +${stopped.length - 24} more` : '');
+      return (stopped.length ? `Stopped team members, not running: ${shown}. Start the ones a job needs with a start request, before you hire anyone new.` : '')
+        + (closed.length ? `${stopped.length ? ' ' : ''}The owner closed ${closed.map(who).join('; ')} himself: leave them closed.` : '');
+    } catch { return null; }
   }
 
   teamRoster(accessOf?: (agentId: string) => string | null): { full: string; status: string; layoutKey: string; statusKey: string } | null {
@@ -6114,7 +6182,9 @@ export class HiveManager {
       const snap = JSON.parse(readFileSync(join(root, 'fleet.json'), 'utf8')) as {
         agents?: Array<{ id: string; name?: string; role?: string; isGod?: boolean; onHold?: boolean }>;
       };
-      const team = (Array.isArray(snap.agents) ? snap.agents : []).filter((a) => !a.isGod);
+      // The snapshot can be from before a stop (or the last run): a stopped member is in stoppedMembersLine, never here.
+      const known = this.registry().agents ?? {};
+      const team = (Array.isArray(snap.agents) ? snap.agents : []).filter((a) => !a.isGod && !known[a.id]?.archived);
       if (!team.length) return null;
       const ledger = this.tasks() as { tasks?: HiveTask[] };
       const cards = Array.isArray(ledger?.tasks) ? ledger.tasks : [];
@@ -6656,8 +6726,6 @@ function renderCommandsMd(): string {
 }
 const COMMANDS_MD = renderCommandsMd();
 
-/** Every cast member and their fixed job, for Michael's "who could do this"
- *  suggestion. Built once from OFFICE_ROLES, so the prompt stays byte-stable. */
 /** A team member who does the office's work: on the roster, not archived, and
  *  not Michael, Research or Michael's prep assistant (owner, CEO review D5,
  *  2026-11-07). With none, Michael does the work himself (solo office). */
@@ -6665,25 +6733,26 @@ export function isWorkerMember(id: string, a: { isGod?: boolean; isResearch?: bo
   return !!a && !a.isGod && !a.isResearch && !a.isAssistant && !a.archived && id !== RESEARCH_ID;
 }
 
+/** A worker member who is stopped and was not closed by the owner: Michael can start them. */
+export function stoppedWorker(id: string, a: { isGod?: boolean; isResearch?: boolean; isAssistant?: boolean; archived?: boolean; closedByOwner?: boolean } | null | undefined): boolean {
+  return !!a && !a.isGod && !a.isResearch && !a.isAssistant && id !== RESEARCH_ID && !!a.archived && !a.closedByOwner;
+}
+
 /** Michael's rules while no worker member exists (owner, CEO review D5; eng
  *  review E1, E2, 2026-11-07). They ride the roster in his hook context, never
  *  the cached prompt, and the ended line revokes them at the first hire. */
-export const SOLO_RULES = 'No team member works here yet, so until one does these rules replace Doing it yourself and When no one fits: do the owner\'s work yourself, with the access you have been given (Research still does anything that needs the internet, when it is on). For work that needs mail, a connector or the internet you have not been given, tell the owner which access or which hire would cover it. Keep any record the work needs (a customer list, invoices, projects) as a file in your folder, one row per item with where it came from and the date. When a kind of job keeps coming back, suggest the one hire that would take the most of it off you, with its link from When no one fits.';
+export const SOLO_RULES = "The team has nobody you can start, so until it does these rules replace Doing it yourself and When no one fits: hire whom the work needs with a hire request (see Your authority, plans and audits), then hand the work to them. Small things (a fact you know, a short reply, a quick lookup) you still do yourself, with the access you have been given (Research still does anything that needs the internet, when it is on). For work that needs mail, a connector or the internet you have not been given, tell the owner which access would cover it. Keep any record the work needs (a customer list, invoices, projects) as a file in your folder, one row per item with where it came from and the date, until the member whose role covers it takes it over.";
 export const SOLO_ENDED = 'A team member works here now: the solo rules no longer apply. Route work by the roster again, and hand each record you kept to the member whose role covers it, sending its rows in a message.';
 
-const NO_FIT_CAST = Object.entries(OFFICE_ROLES)
-  .map(([c, r]) => `${r.role} (dbm:hire/${c})`)
-  .join(', ');
+/** Why a conversation is a new one, in the start context (newest-instructions rule). */
+const NEW_CONVERSATION_NOTE = 'This is a new conversation: your instructions changed since the last one, or it could not be continued, so you no longer see it. Your memory is memory.md and the memory folder in your agent folder; the plan is board.md and the cards, yours among them, are tasks.json, both in the hive folder; your inbox is inbox/ in your agent folder, the messages you already handled, the owner\'s last ones among them, are in inbox/.done/ (read the newest first), and what you sent is in outbox/.sent/.';
 
-/** The choices Michael offers when no member's role covers a job, in both his
- *  prompts (owner, CEO review D5 and eng E3, 2026-11-07): he never offers to
- *  do the work himself while a worker member exists. Recurring work given to a
- *  member is a job change the owner makes in Edit agent. */
-export const NO_FIT_OPTIONS = `give it to an existing team member (name them; for work that recurs, such as keeping a record or a standing job, that means changing their job, which the owner does in Edit agent, so link it as [<their name>'s job](dbm:member/<their id>/job)); add a team member for it (name the role and link it as [Add <role>](dbm:hire/<card>), the card from these: ${NO_FIT_CAST}; for a role not listed, dbm:hire alone); or drop it`;
+/** What Michael does when no member's role covers a job, in both his prompts: start a stopped member who fits, else hire
+ *  one himself; he still asks the owner where money, access or a sign-in is needed. `cards` are the role cards a hire takes. */
+const noFitRule = (cards?: string[]): string => `If a request is outside every team member's role, look at the stopped members first and start one who fits (start before hiring). If none fits, hire the member the job needs with a hire request, then hand the work to them. ${cards?.length ? `Give the card id in brackets when one of these fits: ${cards.join(', ')}; for a role not listed, leave the card out and describe the job.` : 'Leave the card out and describe the job.'} Where the job needs money, an access or a sign-in you do not have, ask the owner on Needs you, with "raisedBy": "god", opening with a bold sentence naming what is needed and why. For work that recurs, such as keeping a record or a standing job, the member's job is changed by the owner in Edit agent, so link it as [<their name>'s job](dbm:member/<their id>/job). Small jobs (a fact you know, a short reply, a lookup) are not this: do or route them as usual.`;
 
-/** Michael's rule for a job nobody on the team covers (owner, 2026-09-24).
- *  Replaces starting a temporary worker: the owner decides, on the ASK ME board. */
-const NO_FIT_LINE = `WHEN NO ONE FITS (this overrides anything above about spawning a fresh agent: you cannot start one): before you take on a request, check it against every team member's role (registry.json). If it is outside all of them, do NOT do it yourself and do NOT start a new agent. Put it on the owner's ASK ME board instead: add a card to tasks.json for the request with "status": "blocked" and one humanQA ask with "raisedBy": "god", written the short markdown way described above. Open with a bold sentence naming the job and why nobody on the team covers it, then give the choices in "options", with "recommended": true on the one you recommend: ${NO_FIT_OPTIONS}. When the answer arrives as a request, carry out their choice (when they pick a team member, hand the work to them and say the owner assigned it), then close the request with "done". Small jobs (a quick answer, a short reply, a lookup) are not this: do or route them as usual.`;
+/** Michael's rule for a job nobody on the team covers (owner, 2026-09-24), now: he hires. */
+const noFitLine = (cards?: string[]): string => `WHEN NO ONE FITS (this overrides anything above about spawning a fresh agent: you do not spawn one yourself, you hire through the hire request): before you take on a request, check it against every team member's role (registry.json), the stopped ones included. ${noFitRule(cards)}`;
 
 const PROTOCOL_MD = `# Hive protocol
 
@@ -6719,14 +6788,18 @@ Write one JSON file into \`outbox/\` (any filename ending in \`.json\`):
 The harness fills in \`id\`, \`from\`, \`hops\`, and timestamps.
 
 ${SCHEDULES_PROTOCOL}
+## The team: start, stop, pause, resume, hire
+Only \`god\` does this: a message \`"to": "control"\` with \`"control": { "action": "start | stop | pause | resume | hire", "member": "<id or name>", "reason": "<why>" }\`;
+a hire adds \`"role"\`, \`"job"\` and, optionally, \`"card"\`.
+
 ## Rules of the road
 - Only \`request\`, \`query\`, and \`propose\` expect a reply. \`inform\` and \`done\` are terminal —
   don't reply to them, or two agents will loop forever.
 - For anything ambiguous, cross-cutting, or needing sign-off, message \`god\` — the
   god agent clarifies answers for you so you rarely need the human directly.
 - There is NO separate human-approval queue. Human-in-the-loop is native to Claude
-  Code: a tool you run that needs permission prompts in your own session (the human
-  can approve it remotely from their phone via \`/remote-control\`). If you genuinely
+  Code: a tool you run that needs permission prompts in your own session (the owner
+  answers it in the app). If you genuinely
   need a human decision, raise it with \`god\` (a message \`"to": "human"\` is routed to
   the god/orchestrator, the human's proxy on the floor).
 - \`board.md\` is the shared plan. Don't edit it directly — \`propose\` changes to \`god\`,
@@ -6863,6 +6936,14 @@ A whole answer replaces \`gap\` with \`"answer"\` and \`"source"\`.
 { "to": "ontology", "act": "inform", "subject": "one line", "body": "one line", "ontology": { "op": "add", "kind": "term", "name": "<the word>", "definition": "<what it means here, one sentence>", "type": "<its type>", "need": "<the task, decision, rule or question that needs it>", "quote": "<the words that showed it>", "ref": "<message id, card id, file path or document id>" } }
 \`\`\`
 A rule is \`"kind": "rule"\` with \`"text"\` and \`"appliesTo"\`; \`"op"\` is also \`refine\`, \`change\` or \`retire\`, with \`"target"\`.
+
+## The team: start, stop, pause, resume, hire
+Only Michael does this, with a message to \`control\`; the answer comes to his inbox. \`"action"\` is start, stop, pause, resume or hire:
+
+\`\`\`json
+{ "to": "control", "act": "inform", "subject": "Control", "control": { "action": "start", "member": "<id or name>", "reason": "<why>" } }
+\`\`\`
+A hire names the new member in \`"member"\` (optional) and adds \`"role"\`, \`"job"\` and, optionally, \`"card"\`.
 
 ## Asking the owner
 Only Michael asks the owner, on Needs you. A team member files what its work needs as one new file in \`triage/\` in the hive folder, named by the time and its id, written once and never changed: \`{ "title": "...", "description": "...", "filedBy": "<your id>", "filedAt": "<time>" }\` with one of \`"ask"\` (one activity's questions for the owner, one to a line), \`"action"\` (something only the owner can do), \`"notice"\` (something the owner should know because it carries a real consequence: money moving, a deadline, a customer or partner waiting, a platform rejecting or suspending something of ours, security or legal) or \`"waitingOn"\` (someone outside the office), one filing per source of answers. A filing about something outside the office adds \`"sources"\`: each link it rests on, or each place looked in when nothing was found. An action or a notice adds \`"noticeKind"\`, a few words naming its kind, the same each time. Anything for the owner is filed, never only said in a message to Michael; routine notices (receipts, renewals that need nothing, promotions, routine status) stay in the member's records with no filing. Something only the owner can do on a website, such as signing in or accepting terms, carries the exact link for it from the email or page (the sender's own site, never a tracking or shortened link), and Michael keeps it in the ask. A filing built on an email carries that email's link from the mail read (an \`email:\` link) as written, and Michael keeps that in the ask too. Michael works the filings oldest first: he answers, merges into a card, drops a duplicate or makes a card (blocked on Needs you, or waiting; an action waits on Needs you until the owner says it is done; a notice becomes a report card the owner clears with Got it or Don't show me these), then moves the file to \`triage/.done/\`. A question stays on Needs you until the owner answers it or it is withdrawn, so there is one open ask per card: to change it, Michael folds what still matters into one ask and withdraws the old one with \`"dismissedAt"\` and \`"dismissedReason"\`. When the owner leaves some questions of an ask unanswered, or answers one "Not yet", Michael sends them with the answers to whoever raised them, who decides each one: dropped (why), settled (how), ask now, or ask later (when, however far off, and why). Michael records each decision on the answered question as \`"leftovers": [{ "question": <its number on the card>, "decision": "dropped" | "settled" | "now" | "later", "why": "...", "at": "<time, for later>" }]\`, asks the owner again for the "now" ones on the same card, or on a new card when that card is done, and the app brings each "later" one back to him at its time. Nothing the owner left open is ever just left. The owner's answer goes into the raiser's memory and to Michael, who routes the follow-up: the owner talks only to Michael.

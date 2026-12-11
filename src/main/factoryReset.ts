@@ -104,6 +104,8 @@ export const APP_DATA_ENTRIES = [
   'slack-reply.json',  'slack-done-notified.json',
   'slack-files',
   'pastes',
+  // Copies of an owner's own --settings with Remote Control off (noRemoteControl.ts); they hold his settings.
+  'start-settings',
   // A business's own Claude login (separate-businesses.md, E6). Only ever in
   // its office's place (offices/<id>/claude), which a reset erases whole.
   'claude',

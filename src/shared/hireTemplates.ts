@@ -160,6 +160,13 @@ export function cardJobs(
   return out;
 }
 
+/** "<role> (<card id>)" for this office's pack and the core one: what Michael's hire request can name as its card. */
+export function hireCardLines(packs: OfficePack[], core: OfficePack | undefined, businessType: string): string[] {
+  return cardJobs(packs, core, businessType, {})
+    .filter((j) => [businessType, core?.businessType].includes(j.sourceCard!.split('/')[0]))
+    .map((j) => `${j.title} (${j.sourceCard})`);
+}
+
 export interface Teammate {
   id: string;
   name: string;

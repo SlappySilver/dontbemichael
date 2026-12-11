@@ -82,6 +82,8 @@ test('a solo office: Michael does the work until the first hire, then one line e
   assert.equal(isWorkerMember('oscar', { archived: true }), false);
   assert.match(SOLO_RULES, /these rules replace Doing it yourself and When no one fits/);
   assert.match(SOLO_RULES, /with the access you have been given/);
+  assert.match(SOLO_RULES, /^The team has nobody you can start.*hire whom the work needs with a hire request/);
+  assert.doesNotMatch(SOLO_RULES, /suggest the one hire|No team member works here yet/);
   assert.match(SOLO_ENDED, /the solo rules no longer apply/);
   const hooks = read('src/main/hooks.ts');
   assert.match(hooks, /roster = roster \? `\$\{roster\}\\n\$\{SOLO_RULES\}` : SOLO_RULES/);

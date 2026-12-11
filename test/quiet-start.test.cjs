@@ -83,19 +83,57 @@ test('nothing is sent to anyone at open', () => {
 test('every worker\'s real settings file, and every hidden check, has Remote Control off', async (t) => {
   const { hiddenSettings } = loadTs('src/main/hiddenClaude.ts');
   assert.equal(JSON.parse(hiddenSettings()).remoteControlAtStartup, false);
-  assert.equal(JSON.parse(hiddenSettings('{"remoteControlAtStartup":true}')).remoteControlAtStartup, false, 'caller settings cannot turn it on');
+  assert.equal(JSON.parse(hiddenSettings()).disableRemoteControl, true);
+  const callerOn = JSON.parse(hiddenSettings('{"remoteControlAtStartup":true,"disableRemoteControl":false}'));
+  assert.equal(callerOn.remoteControlAtStartup, false, 'caller settings cannot turn it on');
+  assert.equal(callerOn.disableRemoteControl, true, 'nor turn its reconnect back on');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-quiet-rc-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const { HiveManager } = loadTs('src/main/hive.ts');
   const hive = new HiveManager(() => home);
-  for (const who of [{ id: 'god', name: 'Michael', isGod: true }, { id: 'pam', name: 'Pam' }, { id: 'research', name: 'Pete', isResearch: true }]) {
+  for (const who of [{ id: 'god', name: 'Michael', isGod: true }, { id: 'pam', name: 'Pam' }, { id: 'research', name: 'Pete', isResearch: true }, { id: 'prep', name: 'Prep', isAssistant: true }]) {
     const { args } = await hive.ensureAgent({ provider: 'claude', cwd: home, ...who });
-    assert.equal(JSON.parse(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8')).remoteControlAtStartup, false, who.id);
+    const s = JSON.parse(fs.readFileSync(args[args.indexOf('--settings') + 1], 'utf8'));
+    assert.equal(s.remoteControlAtStartup, false, who.id);
+    assert.equal(s.disableRemoteControl, true, who.id);
   }
   const main = read('src/main/index.ts');
   assert.doesNotMatch(main, /--remote-control-session-name-prefix/);
-  // A worker started without that file (no hook server) still gets the setting.
-  assert.match(main, /if \(claudeProvider && !opts\.args\?\.includes\('--settings'\)\) \{\s*opts\.args = \['--settings', '\{"remoteControlAtStartup":false\}', /);
+  // Every Claude start passes through withNoRemoteControl, right before its terminal opens.
+  assert.match(main, /if \(claudeProvider\) \{\s*try \{\s*opts\.args = withNoRemoteControl\([\s\S]{0,600}?const res = ptyManager\.spawn\(opts, owner\);/);
+  // Nor is the owner or Michael offered the command that would open one.
+  const { COMMAND_GROUPS } = loadTs('src/shared/claudeCommands.ts');
+  assert.ok(!COMMAND_GROUPS.some((g) => g.items.some((c) => c.cmd.startsWith('/remote-control'))));
+});
+
+test('a --settings of the owner\'s own in a start command gets both keys, in a copy', (t) => {
+  const { withNoRemoteControl } = loadTs('src/main/noRemoteControl.ts');
+  const keys = { remoteControlAtStartup: false, disableRemoteControl: true };
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'md-quiet-set-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const run = (...args) => withNoRemoteControl(args, cwd, path.join(cwd, 'app', 'pam.json'));
+  const given = (out) => out.flatMap((a, i) => (a === '--settings' ? [JSON.parse(fs.readFileSync(out[i + 1], 'utf8'))] : []));
+  assert.deepEqual(run('--model', 'x'), ['--settings', JSON.stringify(keys), '--model', 'x']);
+
+  const big = { env: { TOKEN: 'secret-value' }, pad: 'x'.repeat(40_000), remoteControlAtStartup: true };
+  const file = path.join(cwd, 'own.json');
+  fs.writeFileSync(file, '\uFEFF' + JSON.stringify(big));
+  const before = fs.readFileSync(file);
+  for (const form of [['--settings', 'own.json'], ['--settings=own.json'], ['--settings', file], ['--settings', JSON.stringify(big)]]) {
+    const out = run(...form, '--resume', 'abc');
+    assert.deepEqual(given(out), [{ ...big, ...keys }], form[0]);
+    assert.deepEqual(out.slice(-2), ['--resume', 'abc']);
+    assert.ok(out.join(' ').length < 1000 && !out.join(' ').includes('secret-value'), 'nothing of it on the command line');
+  }
+  assert.deepEqual(fs.readFileSync(file), before, 'the owner\'s file is not written');
+
+  // Beside the app's own file, which has the keys and stays as it is.
+  fs.writeFileSync(path.join(cwd, 'member.json'), JSON.stringify({ hooks: {}, ...keys }));
+  const two = run('--settings={"a":1}', '--settings', '{"b":2}', '--settings', path.join(cwd, 'member.json'));
+  assert.deepEqual(given(two), [{ a: 1, ...keys }, { b: 2, ...keys }, { hooks: {}, ...keys }]);
+  assert.equal(two.at(-1), path.join(cwd, 'member.json'));
+
+  for (const bad of [['--settings', 'gone.json'], ['--settings', '{oops'], ['--settings']]) assert.throws(() => run(...bad), undefined, bad.join(' '));
 });
 
 test('the Windows login entry is removed at boot by its own name, and nothing can set one', () => {

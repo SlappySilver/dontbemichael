@@ -84,10 +84,11 @@ test('Michael\'s prompt never teaches a numbered list of choices; asks use optio
   const { god } = await office(t);
   const own = god.replace(HOUSE_RULES, '');
   const fit = own.slice(own.indexOf('## When no one fits'), own.indexOf('## Needs you'));
-  assert.match(fit, /put these choices in the ask's "options", with "recommended": true on the one you recommend: give it to an existing team member/);
-  assert.match(fit, /add a team member for it/);
+  assert.match(fit, /look at the stopped members first and start one who fits \(start before hiring\)/);
+  assert.match(fit, /hire the member the job needs with a hire request/);
+  assert.match(fit, /Where the job needs money, an access or a sign-in you do not have, ask the owner on Needs you/);
   assert.doesNotMatch(fit, /this once/, 'Michael never offers to do the work himself (CEO review D5)');
-  assert.match(fit, /; or drop it\./);
+  assert.doesNotMatch(fit, /dbm:hire|ask the owner (to )?(add|hire)/);
   assert.doesNotMatch(own, /^[ \t]*(?:\d+[.)]|[-*•])[ \t]+(?:Give it to|Add a team member|Hand it to|You do it yourself|Drop it)/m);
   assert.doesNotMatch(own, /numbered (?:list|options)|"1\." number|bullet or/);
 });

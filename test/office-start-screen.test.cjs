@@ -44,7 +44,7 @@ function floor(lists, spawn = async () => ({ ok: true })) {
   const calls = [];
   disposed.length = 0;
   window.cth = {
-    getConfig: async () => ({}), gitIsRepo: async () => true,
+    getConfig: async () => ({}), hiveRegistry: async () => ({ agents: {} }), gitIsRepo: async () => true,
     killPty: async (id, o) => { calls.push(['kill', id, o]); return { ok: false, error: 'no pty' }; },
     spawnPty: async (o) => { calls.push(['spawn', o]); return spawn(o); }
   };

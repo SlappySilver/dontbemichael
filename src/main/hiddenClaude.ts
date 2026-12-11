@@ -14,6 +14,7 @@ import { tokenizeCommand } from '../shared/commandLine';
 import { hiddenPromptInput, pasteSafe } from '../shared/pasteSafe';
 import { buildCmdCommandLine } from './pty';
 import { exitCause, plainLines } from '../shared/agentExit';
+import { NO_REMOTE_CONTROL } from './noRemoteControl';
 
 /**
  * Shared helper: run a HIDDEN interactive claude session (ephemeral PTY) and
@@ -118,7 +119,7 @@ export function hiddenSettings(settingsJson?: string): string | null {
       base = parsed as Record<string, unknown>;
     } catch { return null; }
   }
-  return JSON.stringify({ ...base, remoteControlAtStartup: false, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
+  return JSON.stringify({ ...base, ...NO_REMOTE_CONTROL, skipDangerousModePermissionPrompt: true, skipAutoPermissionPrompt: true });
 }
 
 /** How long each pasted picture is given to attach before the next paste. */

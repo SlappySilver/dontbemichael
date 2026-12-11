@@ -1420,13 +1420,19 @@ const api = {
     ipcRenderer.on('office:start', listener);
     return () => ipcRenderer.removeListener('office:start', listener);
   },
+  /** Office control: main asks this screen to hire and start a member; it answers with officeStartDone (with his id). */
+  onOfficeHire: (cb: (r: { requestId: string; spec: { member: string; role: string; job: string; card?: string } }) => void): (() => void) => {
+    const listener = (_e: unknown, r: { requestId: string; spec: { member: string; role: string; job: string; card?: string } }): void => cb(r);
+    ipcRenderer.on('office:hire', listener);
+    return () => ipcRenderer.removeListener('office:hire', listener);
+  },
   /** Office control stopped this member: his card leaves the floor. */
   onOfficeStopped: (cb: (r: { id: string }) => void): (() => void) => {
     const listener = (_e: unknown, r: { id: string }): void => cb(r);
     ipcRenderer.on('office:stopped', listener);
     return () => ipcRenderer.removeListener('office:stopped', listener);
   },
-  officeStartDone: (r: { requestId: string; ok: boolean; error?: string }): void => { ipcRenderer.send('office:startDone', r); },
+  officeStartDone: (r: { requestId: string; ok: boolean; id?: string; name?: string; error?: string }): void => { ipcRenderer.send('office:startDone', r); },
   /** The owner's start/stop/pause/resume buttons: the same path Michael uses. */
   officeControl: (req: { action: string; member: string; reason: string }): Promise<string> => ipcRenderer.invoke('office:control', req),
   onScheduleRequestsUpdated: (cb: () => void): (() => void) => {

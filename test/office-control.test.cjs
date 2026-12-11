@@ -38,6 +38,16 @@ function office(t) {
     openCards: () => 2,
     stop: (id) => { calls.push(['stop', id]); state.running.delete(id); },
     start: async (id) => { calls.push(['start', id]); await new Promise((r) => setTimeout(r, 20)); if (state.startOk) { state.running.add(id); return { ok: true }; } return { ok: false, error: 'no answer' }; },
+    hire: async (spec) => {
+      calls.push(['hire', spec.member, spec.role, spec.job, spec.card]);
+      await new Promise((r) => setTimeout(r, 20));
+      if (state.hireFails) return { ok: false, error: state.hireFails };
+      const name = spec.member || 'Dana';
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-1';
+      state.members[id] = { name };
+      if (state.startOk) { state.running.add(id); return { ok: true, id, name }; }
+      return { ok: false, id, name, error: 'would not start' };
+    },
     pause: (id, on) => calls.push([on ? 'pause' : 'resume', id]),
     tell: (id, subject) => calls.push(['tell', id, subject]),
     log: (e) => calls.push(['log', e.kind, e.status, e.reason])
@@ -244,4 +254,158 @@ test('a worker cannot borrow Michael\'s power: a false sender, a card, or a mess
   fs.writeFileSync(path.join(hive.root(), 'tasks.json'), JSON.stringify({ tasks: [{ id: 'c', title: 'c', status: 'todo', assignee: 'god', to: 'control', control }] }));
   hive.routeOnce(); await settle(); hive.guardBoard(); hive.routeOnce(); await settle();
   assert.deepEqual(seen, []);
+});
+
+// ── hire ─────────────────────────────────────────────────────────────────────
+const hireReq = (o = {}) => ({ action: 'hire', member: '', reason: 'we need one', role: 'Bookkeeper', job: 'Keep the books.', ...o });
+
+test('hire: parse keeps a clean request, cleans text, and refuses a missing role, a name with no letters or an odd card', () => {
+  const ok = parseOfficeControl({ action: 'hire', member: ' Dana ', role: 'Bookkeeper', job: 'Keep the books.\nClose monthly.', card: 'office/bookkeeper', reason: 'x' });
+  assert.deepEqual(ok.req, { action: 'hire', member: 'Dana', reason: 'x', role: 'Bookkeeper', job: 'Keep the books.\nClose monthly.', card: 'office/bookkeeper' });
+  assert.equal(parseOfficeControl({ action: 'hire', role: 'Writer' }).req.member, '', 'no name is fine');
+  // Path characters, line breaks and control characters never get through in a name or role.
+  const dirty = parseOfficeControl({ action: 'hire', member: '..\\..\\evil/\nname\u0000', role: 'a/b\r\nc:d', job: 'j\u0007k' }).req;
+  assert.equal(dirty.member, 'evil name');
+  assert.equal(dirty.role, 'a b c d');
+  assert.equal(dirty.job, 'jk');
+  for (const bad of [{ role: '' }, { role: '   ' }, { role: 5 }, {}, { member: '../..', role: 'x' }, { member: '???', role: 'x' }, { role: 'x', card: '../../etc/passwd' }, { role: 'x', card: 'a b/c' }]) {
+    assert.equal(parseOfficeControl({ action: 'hire', ...bad }).ok, false, JSON.stringify(bad));
+  }
+  assert.equal(parseOfficeControl({ action: 'hire', member: 'x'.repeat(200), role: 'y'.repeat(200), job: 'z'.repeat(9000) }).req.member.length, 40);
+  assert.equal(parseOfficeControl({ action: 'hire', member: 'x', role: 'y'.repeat(200), job: 'z'.repeat(9000) }).req.job.length, 3000);
+});
+
+test('hire: he is created and started, the answer names his id, nothing is stopped or paused, and the log says office-control', async (t) => {
+  const { run, calls, state } = office(t);
+  const out = await run(hireReq({ member: 'Dana' }), 'michael');
+  assert.match(out, /^Control hire Dana: done\. Hired and started Dana, Bookkeeper\. The id is "dana-1": use it as "assignee"/);
+  assert.deepEqual(calls.find((c) => c[0] === 'hire'), ['hire', 'Dana', 'Bookkeeper', 'Keep the books.', undefined]);
+  assert.ok(state.running.has('dana-1'));
+  assert.deepEqual(calls.find((c) => c[0] === 'resume'), ['resume', 'dana-1'], 'no old pause');
+  assert.deepEqual(calls.find((c) => c[0] === 'log'), ['log', 'office-control', 'done', 'we need one']);
+});
+
+test('hire without a name works, and the reply has no stray space', async (t) => {
+  const { run, calls } = office(t);
+  const out = await run(hireReq(), 'michael');
+  assert.match(out, /^Control hire: done\. Hired and started Dana,/);
+  assert.equal(calls.filter((c) => c[0] === 'hire').length, 1);
+});
+
+test('hire: a name on the team, running or stopped or closed by the owner, is refused with start <id> instead', async (t) => {
+  const { run, calls } = office(t);
+  for (const [name, id] of [['Pam', 'pam'], ['jim', 'jim'], ['ERIN', 'erin'], ['pam', 'pam'], ['Michael', 'god']]) {
+    assert.match(await run(hireReq({ member: name }), 'michael'), new RegExp(`refused\\. "${name}" is already on the team \\(id "${id}"\\); use start ${id} instead`));
+  }
+  assert.equal(calls.filter((c) => c[0] === 'hire').length, 0, 'nobody was created');
+});
+
+test('hire: the same request filed twice, also at once, hires one member; a new request after he is gone hires again', async (t) => {
+  const { run, calls, state } = office(t);
+  const [a, b] = await Promise.all([run(hireReq(), 'michael'), run(hireReq(), 'michael')]);
+  assert.match(a, /done\. Hired and started Dana/);
+  assert.match(b, /refused\. .*(already on the team|already made)/);
+  assert.match(await run(hireReq(), 'michael'), /refused\. This hire was already made: Dana \(id "dana-1"\)\. If they are stopped, use start dana-1\./);
+  assert.equal(calls.filter((c) => c[0] === 'hire').length, 1);
+  // A different job is a different request.
+  assert.match(await run(hireReq({ job: 'Something else.' }), 'michael'), /done\. Hired and started/);
+  delete state.members['dana-1'];
+  assert.equal(calls.filter((c) => c[0] === 'hire').length, 2);
+});
+
+test('hire: created but not started says so and that start can be tried again; a hire that fails says nobody was hired', async (t) => {
+  const { run, state } = office(t);
+  state.startOk = false;
+  assert.match(await run(hireReq({ member: 'Fay' }), 'michael'), /failed\. Hired Fay \(id "fay-1"\), but they did not start: would not start\. They are on the team, stopped; send start fay-1 to try again\./);
+  state.hireFails = 'the office window is not open';
+  const out = await run(hireReq({ member: 'Gus' }), 'michael');
+  assert.match(out, /failed\. Nobody was hired: the office window is not open\./);
+  state.hireFails = undefined; state.startOk = true;
+  assert.match(await run(hireReq({ member: 'Gus' }), 'michael'), /done\. Hired and started Gus/, 'a failed hire can be asked again');
+});
+
+test('hire: the window gets the spec and answers with his id; closed, reloaded or silent windows fail with a reason', async () => {
+  const EventEmitter = require('node:events');
+  const wc = Object.assign(new EventEmitter(), { sent: [], send(ch, p) { this.sent.push([ch, p]); } });
+  const s = makeScreenStart(() => wc, 50);
+  const p = s.hire({ member: 'Dana', role: 'Bookkeeper', job: 'j' });
+  assert.equal(wc.sent[0][0], 'office:hire');
+  assert.deepEqual(wc.sent[0][1].spec, { member: 'Dana', role: 'Bookkeeper', job: 'j' });
+  s.answered({ requestId: wc.sent[0][1].requestId, ok: true, id: 'dana-1', name: 'Dana' });
+  assert.deepEqual(await p, { ok: true, id: 'dana-1', name: 'Dana', error: undefined });
+  const q = s.hire({ member: '', role: 'x', job: '' }); wc.emit('destroyed');
+  assert.match((await q).error, /closed or reloaded/);
+  assert.match((await s.hire({ member: '', role: 'x', job: '' })).error, /did not answer in time/);
+  assert.match((await makeScreenStart(() => null).hire({ member: '', role: 'x', job: '' })).error, /not open/);
+});
+
+test('hire: Michael\'s outbox file runs once through the real router with cleaned text, and the answer comes back as mail', async (t) => {
+  const seen = [];
+  const { hive, drop, inbox } = await router(t, async (r) => { seen.push(r); return 'Control hire Dana: done. Hired and started Dana.'; });
+  drop('god', 'h1.json', { to: 'control', act: 'inform', subject: 'Control', control: { action: 'hire', member: 'Dana/..', role: 'Book\nkeeper', job: 'Keep books.', reason: 'new' } });
+  drop('pam', 'h2.json', { to: 'control', act: 'inform', subject: 'Control', control: { action: 'hire', role: 'Boss' } });
+  drop('god', 'h3.json', { to: 'control', act: 'inform', subject: 'Control', control: { action: 'hire', member: 'Zed' } });
+  hive.routeOnce(); await settle(); hive.routeOnce(); await settle();
+  assert.deepEqual(seen, [{ action: 'hire', member: 'Dana', reason: 'new', role: 'Book keeper', job: 'Keep books.', card: undefined }]);
+  const mail = inbox('god').filter((m) => m.from === 'control').map((m) => m.body);
+  assert.equal(mail.length, 2);
+  assert.ok(mail.some((b) => /^Refused: A hire needs a "role"/.test(b)));
+  assert.match(inbox('pam').filter((m) => m.from === 'control')[0].body, /^Refused: only Michael/);
+});
+
+// ── hire audit ──────────────────────────────────────────────────────────────
+test('hire: no answer in time, but he is on the team: Michael gets his id, and the same request never makes a second one', async (t) => {
+  for (const up of [true, false]) {
+    const state = { members: { god: { name: 'Michael', isGod: true } }, running: new Set(), hires: 0, log: [] };
+    const run = makeOfficeControl({
+      agents: () => state.members, godId: () => 'god', running: (id) => state.running.has(id), midTurn: () => false, openCards: () => 0,
+      stop() {}, pause() {}, tell() {}, log: (e) => state.log.push(e), start: async () => ({ ok: false, error: 'x' }),
+      hire: async () => { state.hires++; state.members['dana-1'] = { name: 'Dana', role: 'Bookkeeper: Keeps the books' }; if (up) state.running.add('dana-1'); return { ok: false, error: 'the office window did not answer in time; ask again' }; }
+    });
+    const out = await run(hireReq(), 'michael');
+    if (up) assert.match(out, /done\. Hired and started Dana, Bookkeeper\. The id is "dana-1"/);
+    else assert.match(out, /failed\. Hired Dana \(id "dana-1"\), but they did not start: .*send start dana-1/);
+    assert.equal(state.log[0].member, 'Dana', 'the owner\'s log names who was hired');
+    assert.equal(state.log[0].reason, 'we need one');
+    assert.match(await run(hireReq(), 'michael'), /refused\. This hire was already made: Dana/);
+    assert.equal(state.hires, 1);
+  }
+});
+
+test('start: the window answered too late but he is up, so the answer is done', async () => {
+  const running = new Set();
+  const run = makeOfficeControl({ agents: () => ({ pam: { name: 'Pam' } }), godId: () => 'god', running: (id) => running.has(id), midTurn: () => false, openCards: () => 0,
+    stop() {}, pause() {}, tell() {}, log() {}, hire: async () => ({ ok: false }), start: async (id) => { running.add(id); return { ok: false, error: 'the office window did not answer in time; ask again' }; } });
+  assert.match(await run(req('start', 'pam'), 'michael'), /done\. Started Pam/);
+});
+
+test('hire: after the owner closed the one first hired, the same request hires again; by his name Michael is told to pick another', async (t) => {
+  const { run, calls, state } = office(t);
+  await run(hireReq(), 'michael');
+  state.members['dana-1'].closedByOwner = true;
+  assert.match(await run(hireReq(), 'michael'), /done\. Hired and started/);
+  assert.equal(calls.filter((c) => c[0] === 'hire').length, 2);
+  assert.match(await run(hireReq({ member: 'Jim' }), 'michael'), /The owner closed that member, so only the owner can bring them back; hire under another name\./);
+});
+
+test('hire: invisible characters never make a second Pam, a role fits a job title, and a cut never halves an emoji', () => {
+  const p = (o) => parseOfficeControl({ action: 'hire', role: 'x', ...o }).req;
+  assert.equal(p({ member: 'P\u200bam\u202e' }).member, 'Pam');
+  assert.equal(p({ member: 'A\u0085B\u2028C' }).member, 'A B C');
+  assert.equal(p({ member: '%PATH% Lee' }).member, 'PATH Lee', 'cmd.exe would fill in %PATH% even inside quotes');
+  assert.equal(p({ role: 'y'.repeat(200) }).role.length, 40);
+  assert.equal(p({ member: 'x'.repeat(39) + '\ud83d\ude00' }).member, 'x'.repeat(39));
+});
+
+test('a start that put no terminal up leaves nobody counted as running; one whose terminal is up is left alone', () => {
+  const src = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../src/main/index.ts'), 'utf8');
+  // Both ways a start fails after the member was marked as running go through it.
+  assert.match(src, /startFailed\(opts\);\s*return \{ ok: false, error: 'The settings in the start command/);
+  assert.match(src, /const res = ptyManager\.spawn\(opts, owner\);\s*if \(!res\.ok\) startFailed\(opts\);/);
+  const body = /function startFailed\(opts: AgentSpawnOptions\): void (\{[\s\S]*?\n\})/.exec(src)[1];
+  const down = [];
+  const startFailed = (live, id) => new Function('ptyManager', 'teardownPty', 'opts', body)({ list: () => live.map((x) => ({ id: x })) }, (x, o) => down.push([x, o]), { id });
+  startFailed(['pty-jim'], 'pty-pam');
+  startFailed(['pty-pam'], 'pty-pam');
+  assert.deepEqual(down, [['pty-pam', { keepWorktree: true }]]);
 });

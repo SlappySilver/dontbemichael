@@ -3,6 +3,7 @@ import { ownerLedger } from '../shared/taskLedger';
 import { cutText } from '../shared/cutText';
 import { officeHasBusiness } from '../shared/projects';
 import { MAX_NAMES } from '../shared/askFiles';
+import { withNoRemoteControl } from './noRemoteControl';
 import { copyableLink, DEFAULT_COPY_LINK_LABEL, menuLabel } from '../shared/linkMenu';
 import { readCodexContext } from './codexUsage';
 import { execFile, spawn } from 'node:child_process';
@@ -78,6 +79,7 @@ import { HookServer, type PlanSignal } from './hooks';
 import { OfficeBreak, type OfficeBreakState } from './officeBreak';
 import { countsTowardErrorStorm, heldByBreak, stopNeedsOwner, type OfficeStopReason } from '../shared/officeBreak';
 import { loadBundledPacks, packsResourceDir } from './packs';
+import { hireCardLines } from '../shared/hireTemplates';
 import { businessFolderRoot, ensureFolder, safeFolderName } from './agentFolders';
 import { CircuitBreaker, breakerMessages, type BreakerInput } from './breaker';
 import type { UsageProvider } from './usage';
@@ -690,6 +692,17 @@ function businessPackInfo(businessType: string | undefined): { displayName?: str
     } catch { return {}; }
   }
   return packInfoCache.get(businessType) ?? {};
+}
+/** The role cards Michael's hire request takes: this office's pack and the core one, in the hire's own card ids. */
+const hireCardsCache = new Map<string, string[]>();
+function hireCards(businessType: string): string[] {
+  if (!hireCardsCache.has(businessType)) {
+    try {
+      const { packs, core } = loadBundledPacks({ packsDir });
+      hireCardsCache.set(businessType, hireCardLines(packs.map((p) => p.pack), core, businessType));
+    } catch { return []; }
+  }
+  return hireCardsCache.get(businessType) ?? [];
 }
 function companyProfileForAgents(): string | null {
   const cfg = readConfig();
@@ -2010,6 +2023,11 @@ function teardownPty(id: string, opts: { keepWorktree?: boolean } = {}): void {
   syncKeepAwake();
 }
 
+/** A start that put no terminal up: the member counts as stopped again, else Michael is told they run. */
+function startFailed(opts: AgentSpawnOptions): void {
+  if (!ptyManager.list().some((p) => p.id === opts.id)) teardownPty(opts.id, { keepWorktree: true });
+}
+
 // A natural PTY exit must run the same teardown as an explicit kill — EXCEPT when
 // the PTY was the missing-CLI installer: a clean exit there means the engine CLI was
 // just installed, so auto restart-and-continue by re-running the SAME spawn into the
@@ -2376,6 +2394,7 @@ const { receiveScheduleRequest, decideScheduleRequest, sweepScheduleRequests } =
 const screenStart = makeScreenStart(() => liveWebContents());
 ipcMain.on('office:startDone', (_evt, r: unknown) => screenStart.answered(r));
 const runOfficeControl = makeOfficeControl({
+  hire: screenStart.hire,
   agents: () => hive.registry().agents,
   godId: hiveGodId,
   running: (id) => !!ptyForAgent(id),
@@ -4024,6 +4043,7 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
               city: cfg.businessCity,
               typeName: pack.displayName ?? profile.industry,
               briefing: pack.briefing,
+              cards: opts.hive?.isGod ? hireCards((officeHasBusiness(cfg) && cfg.businessType) || 'makers') : undefined,
               // projects (makers): the office's projects and whether it has no business
               noBusiness: !officeHasBusiness(cfg),
               projects: cfg.projects
@@ -4156,7 +4176,11 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     // actually present (already or after the copy); otherwise fall back to a fresh
     // session rather than launching a `--resume` against a missing id.
     const explicitSid = typeof opts.resumeSessionId === 'string' ? opts.resumeSessionId.trim() : '';
-    const sid = explicitSid || (opts.resume === true ? hive.lastSession(opts.hive.id) : undefined);
+    // Newest instructions: the conversation is continued only when it began with the instructions about to be given.
+    // A typed session id and requireResume (Restart and Continue) are always continued (the owner asked for that one).
+    const lastSid = explicitSid ? undefined : opts.resume === true ? hive.lastSession(opts.hive.id) : undefined;
+    const mayContinue = hive.mayContinue(opts.hive.id, !!lastSid, !!explicitSid || opts.requireResume === true);
+    const sid = explicitSid || (mayContinue ? lastSid : undefined);
     if (sid && !args.includes('--resume')) {
       // Research resumes only its own conversation, never one copied from
       // another project: the session id is in a file agents can write, and
@@ -4167,7 +4191,11 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
       if (resumable) {
         args.push('--resume', sid);
         didResume = true;
-      } else if (explicitSid) {
+      } else {
+        // Nothing to continue after all (a start that lost its sign-in leaves an id with no conversation file).
+        hive.beginConversation(opts.hive.id, true);
+      }
+      if (!resumable && explicitSid) {
         // The user typed a session id in the Add Agent dialog but it isn't in any
         // Claude project dir — we fall back to a FRESH session rather than a broken
         // `--resume`. Make that non-silent: warn on the floor and flag it back to
@@ -4322,12 +4350,19 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
       } catch (e) { console.error('[mail] md-mail config:', e); }
     }
   }
-  // Started without the app's settings file (no hook server, or a plain terminal):
-  // the owner's own Remote Control setting must still not reach it.
-  if (claudeProvider && !opts.args?.includes('--settings')) {
-    opts.args = ['--settings', '{"remoteControlAtStartup":false}', ...(opts.args ?? [])];
+  // Also a start without the app's settings file, or with a --settings of the
+  // owner's own: nothing it starts or continues shows in the owner's Claude app.
+  if (claudeProvider) {
+    try {
+      opts.args = withNoRemoteControl(opts.args ?? [], opts.cwd, join(app.getPath('userData'), 'start-settings', `${opts.id.replace(/[^\w-]/g, '_')}.json`));
+    } catch (e) {
+      console.error('[remote-control] --settings:', e);
+      startFailed(opts);
+      return { ok: false, error: 'The settings in the start command (after --settings) could not be read. Correct the start command, then try again.' };
+    }
   }
   const res = ptyManager.spawn(opts, owner);
+  if (!res.ok) startFailed(opts);
   // What its connectors were at start, so a later change can restart it (D2).
   if (res.ok && opts.hive?.id && connectorPlan) connectorPlans.set(opts.id, { agentId: opts.hive.id, sig: connectorPlan.sig });
   // Record the Claude Code version this agent starts on, only once its terminal
