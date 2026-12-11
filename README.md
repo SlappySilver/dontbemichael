@@ -1,17 +1,69 @@
-> **This is a fork** of [Don't Be Michael](https://github.com/agentvivekkumar/dontbemichael) by Vivek Kumar, not the original project.
-> It is not made or supported by the original authors. Changes in this fork (see [CHANGELOG](./CHANGELOG.md), 0.6.0 and later):
->
-> - Opening the app starts nobody; Michael starts or hires members when a job needs them, and stops them after.
-> - A lighter app, projects, and crews of makers.
-> - An Android app that shows the office, with alerts you choose, at home or away (through an optional relay in your own Cloudflare account, see [relay/README.md](./relay/README.md)).
-> - This fork does not update itself from the original project's releases.
-
 <div align="center">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./branding/logo/lockup/dbm-lockup-horizontal-dark.svg">
   <img src="./branding/logo/lockup/dbm-lockup-horizontal-light.svg" alt="Don't Be Michael" width="420">
 </picture>
+
+# Your AI office, now on your phone
+
+**This fork adds an Android app to [Don't Be Michael](https://github.com/agentvivekkumar/dontbemichael).**<br>
+Watch your team work, answer their questions and message Michael from anywhere in the house, or from anywhere at all.
+
+<a href="https://ko-fi.com/slappysilver"><img alt="Support this fork on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support%20this%20fork-FF5E5B.svg?style=for-the-badge&logo=kofi&logoColor=white"></a>
+<a href="#the-android-app"><img alt="Android 8 or newer" src="https://img.shields.io/badge/Android-8%20or%20newer-3DDC84.svg?style=for-the-badge&logo=android&logoColor=white"></a>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./branding/phone/office-dark.png">
+    <img src="./branding/phone/office.png" alt="The office on the phone: every desk around Michael's glass office, and a list of who is working on what" width="200">
+  </picture>
+  <img src="./branding/phone/questions.png" alt="Questions on the phone: a refund to decide, with two choices and the suggested one marked" width="200">
+  <img src="./branding/phone/michael.png" alt="A chat with Michael on the phone: he sums up how the day is going" width="200">
+  <img src="./branding/phone/notifications.png" alt="Notification switches on the phone: questions, finished jobs, stuck workers and replies" width="200">
+</p>
+
+</div>
+
+> [!IMPORTANT]
+> This is a fork by SlappySilver, not the original project. Don't Be Michael is made by
+> [Vivek Kumar](https://vivekkumar.ai), who does not make or support this version.
+
+## The Android app
+
+The original runs on your computer only. With this fork, the office goes where you go:
+
+- **See the office live.** Every desk, who is working, and what on.
+- **Answer questions with a tap.** Pick one of the choices or write your own answer, and the work goes on.
+- **Message Michael.** Give him a job from the couch. He starts or hires whoever it needs.
+- **Follow the task board.** What is open, in progress and done.
+- **Choose your alerts.** A separate switch for questions, finished jobs, stuck workers and Michael's replies.
+- **At home or away.** At home the phone talks straight to your computer. Away from home it can go through a small relay in your own Cloudflare account, locked end to end so the relay cannot read it ([how to set it up](./relay/README.md)). This part is new and has had little use outside tests.
+- **Light and dark**, following your phone.
+
+Your office still runs on your computer, so that has to be on with the app open. Only phones you pair can connect.
+
+**Get it on your phone**
+
+1. [Build this fork](#build-from-source) with the Android app in it, and open it on your computer. There is no ready-made download yet.
+2. Go to **Settings, Phone view** and press **Turn on Phone view**, then **Get the Android app**. Point your phone's camera at the code to download and install it.
+3. Press **Pair a phone** and point the app at that code.
+
+### Also different in this fork
+
+- **Opening the app starts nobody.** Michael starts or hires members when a job needs them, and stops them after.
+- **Projects and crews of makers**, for software, websites, design, scripts and games.
+- **Lighter in the background**, and no self-updates from the original project's releases.
+
+Everything is in the [CHANGELOG](./CHANGELOG.md), from 0.6.0 on.
+
+### Support this fork
+
+It is free. If the app is useful to you, you can support my work on it at **[ko-fi.com/slappysilver](https://ko-fi.com/slappysilver)**.
+
+---
+
+<div align="center">
 
 ### An AI office for your small business
 
@@ -39,7 +91,7 @@ runs on your computer.
 
 <br>
 
-**[Download for Mac](https://github.com/agentvivekkumar/dontbemichael/releases/latest)** · **[Download for Windows](https://github.com/agentvivekkumar/dontbemichael/releases/latest)**
+The original, without the phone app: [Download for Mac](https://github.com/agentvivekkumar/dontbemichael/releases/latest) · [Download for Windows](https://github.com/agentvivekkumar/dontbemichael/releases/latest)
 
 </div>
 
@@ -50,12 +102,9 @@ runs on your computer.
 > Tell Michael what you need. He hands the work to whoever's job it is, keeps the team moving, and
 > brings you only the calls that need you.
 
-> [!TIP]
-> **New in 0.5.8: the office opens even when a setup file is held.** One member's unreadable
-> folder no longer stops the team, and automatic failure reports say what broke.
-
 ## Contents
 
+- [The Android app](#the-android-app)
 - [What it is](#what-it-is)
 - [Your team](#your-team)
 - [A mailbox for every job](#a-mailbox-for-every-job)
@@ -284,7 +333,7 @@ and signs you in where you can see it, or takes an Anthropic API key instead.
 - A team member opens only its own folder. Michael can read his team's folders but not change them. On a Mac, Claude Code's sandbox and the app both enforce this. On Windows, the app checks Claude's file tools, but shell commands are not limited yet.
 
 **Also**
-- **Updates.** A new version downloads in the background and arrives as a card from Michael on Needs you, with Later and Restart to update (or Download, for an install that can't update itself). Nothing restarts until you click.
+- **Updates.** This fork does not update itself. Build the newer version and install it over the old one.
 - **Claude Code updates.** When Claude Code updates itself, team members already running stay on the old version until they restart. A "team upgrade ready" chip and note offer to close the office the safe way (everyone saves first) and reopen on the new version. Nothing restarts until you click.
 - **Two separate businesses.** Each business keeps its own settings, saved passwords and keys, files, history and, if you choose, its own Claude account. The business name in the top bar switches between them, closing the open office properly first, and Add a business sets up another while the open one keeps working. The business you are not in waits until you open it.
 - **Backup and restore.** One file holds everything on this computer: every business, its team, memory, tasks, history, knowledge, settings and the team's folders, with saved passwords and keys locked by a backup password. Restore it on a new computer from Settings, General, or from the first setup screen.
@@ -305,6 +354,9 @@ and signs you in where you can see it, or takes an Anthropic API key instead.
   opens the same step until Michael can start.
 
 ### Install
+
+These downloads are the **original** version, without the Android app. For this fork, [build it from
+source](#build-from-source).
 
 **On a Mac**
 
@@ -360,7 +412,7 @@ You need Node.js 20 or newer, npm, and a C/C++ toolchain for `node-pty` (on a Ma
 `xcode-select --install`; on Windows, [`node-pty`'s prerequisites](https://github.com/microsoft/node-pty#dependencies)).
 
 ```bash
-git clone https://github.com/agentvivekkumar/dontbemichael.git
+git clone https://github.com/SlappySilver/dontbemichael.git
 cd dontbemichael
 npm install        # also rebuilds node-pty for Electron
 npm run dev        # the app with hot reload
@@ -372,6 +424,15 @@ npm run test:focused  # the node:test suite in test/
 npm run build         # production build
 npm run dist:mac      # the Mac installer, in dist/
 npm run dist:win      # the Windows installer, in dist/
+```
+
+The Android app needs JDK 17, Gradle, the Android SDK (set `ANDROID_HOME`) and the debug key that
+Android Studio makes in `~/.android`. Build it first, and the
+installer includes it:
+
+```bash
+npm run android:build  # the Android app, in android/dist/
+npm run dist:win       # or dist:mac
 ```
 
 If `node-pty` fails to load after an Electron upgrade, run `npm install` again.

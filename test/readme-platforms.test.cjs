@@ -34,9 +34,10 @@ test('the platform badge names Windows', () => {
 });
 
 test('the hero download links name Windows beside Mac', () => {
-  const end = readme.indexOf('</div>');
-  assert.ok(end > 0, 'README has a hero block');
-  const hero = readme.slice(0, end);
+  const start = readme.indexOf('### An AI office'); // this fork's phone app comes first
+  const end = readme.indexOf('</div>', start);
+  assert.ok(start > 0 && end > start, 'README has a hero block');
+  const hero = readme.slice(start, end);
   assert.match(hero, /\[Download for Mac\]/);
   assert.match(hero, /\[Download for Windows[^\]]*\]\(https:\/\/github\.com\/agentvivekkumar\/dontbemichael\/releases\/latest\)/);
 });
