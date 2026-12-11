@@ -16,11 +16,11 @@ Watch your team work, answer their questions and message Michael from anywhere i
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./branding/phone/office-dark.png">
-    <img src="./branding/phone/office.png" alt="The office on the phone: every desk around Michael's glass office, and a list of who is working on what" width="200">
+    <img src="./branding/phone/office.png" alt="The office on the phone: every desk around Michael's glass office, and a list of who is working on what" width="23%">
   </picture>
-  <img src="./branding/phone/questions.png" alt="Questions on the phone: a refund to decide, with two choices and the suggested one marked" width="200">
-  <img src="./branding/phone/michael.png" alt="A chat with Michael on the phone: he sums up how the day is going" width="200">
-  <img src="./branding/phone/notifications.png" alt="Notification switches on the phone: questions, finished jobs, stuck workers and replies" width="200">
+  <img src="./branding/phone/questions.png" alt="Questions on the phone: a refund to decide, with two choices and the suggested one marked" width="23%">
+  <img src="./branding/phone/michael.png" alt="A chat with Michael on the phone: he sums up how the day is going" width="23%">
+  <img src="./branding/phone/notifications.png" alt="Notification switches on the phone: questions, finished jobs, stuck workers and replies" width="23%">
 </p>
 
 </div>
