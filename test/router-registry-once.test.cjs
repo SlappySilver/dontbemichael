@@ -23,7 +23,7 @@ test('a busy tick reads the registry once for the Research check, and every mess
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
-  await hive.ensureAgent({ id: 'jim', name: 'Jim', provider: 'claude', cwd: home });
+  await hive.ensureAgent({ id: 'jim', name: 'Jim', provider: 'claude', cwd: home, isGod: true });
   const outbox = path.join(hive.root(), 'agents', 'pam', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
   for (let i = 0; i < 10; i++) {

@@ -20,6 +20,7 @@ import { preferredAgentRole } from '@shared/agentRole';
 import { isInboxNudge } from '@shared/hiveNudge';
 import type { ScheduledMission } from '@shared/missions';
 import { chooseRosterSource } from './rosterSource';
+import { useHelpers } from './helpers';
 import { renamePatches, swapName } from '@shared/hireTemplates';
 import type { Handoff, JobChangeEntry, JobVersion, PlainWords } from '@shared/jobChange';
 import { canOpen } from '../shell/closingFloor';
@@ -234,11 +235,11 @@ interface State {
   feeds: Record<string, string[]>;
   addAgentOpen: boolean;
   /** What the big floor area shows: the animated office, the task board (who
-   *  is doing what, what is blocked, what is done), or the GRAPH of who talks
-   *  to whom. Remembered per Mac. */
+   *  is doing what, what is blocked, what is done), Pulse, or the Boards of the
+   *  managers' helpers. Remembered per Mac. */
   floorView: FloorView;
-  /** Files opened from a reply or an Ask me card, as tabs after Who talks to
-   *  whom (docs/designs/open-file-tab.md). Never saved. */
+  /** Files opened from a reply or an Ask me card, as tabs after Boards
+   *  (docs/designs/open-file-tab.md). Never saved. */
   fileTabs: FileTab[];
   /** The case study (docs/designs/case-study.md): prepared in main in the
    *  background, and whether its screen is open over Pulse. */
@@ -391,7 +392,7 @@ interface State {
   /** A member added but not started (a hired crew): it waits in the restore list. */
   addRestorableAgent: (agent: Agent) => void;
   /** One-shot request to open a Command-Center tab (e.g. the boss-room calendar
-   *  → 'triggers'; 'tasks' and 'graph' switch the floor view instead). `seq`
+   *  → 'triggers'; 'tasks' and 'boards' switch the floor view instead). `seq`
    *  makes repeated identical requests distinct. */
   ccTabRequest: { tab: string; seq: number } | null;
   requestCommandCenterTab: (tab: string) => void;
@@ -522,7 +523,7 @@ const LS_ROSTER_HOME = 'cth.rosterHome';
 const LS_FLOOR_VIEW = 'cth.floorView';
 
 /** Opening the right column on purpose (Needs you, a person, Michael's tabs)
- *  goes back to the office: Tasks, Pulse and Who talks to whom hide the column
+ *  goes back to the office: Tasks, Pulse and Boards hide the column
  *  (owner, 2026-10-03; Pulse 2026-10-15). A file tab keeps it beside the file,
  *  so an Ask me card stays answerable while its file is read (open-file-tab.md, F1). */
 function officeView(view: FloorView): { floorView?: FloorView } {
@@ -533,11 +534,11 @@ function officeView(view: FloorView): { floorView?: FloorView } {
 
 /** 'case-study' is the Case study tab (docs/designs/case-study-tab.md): open
  *  while `caseStudyOpen`, never saved, like a file tab. */
-export type FloorView = 'office' | 'tasks' | 'pulse' | 'graph' | 'file' | 'case-study';
+export type FloorView = 'office' | 'tasks' | 'pulse' | 'boards' | 'file' | 'case-study';
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);
-    return v === 'tasks' || v === 'graph' || v === 'pulse' ? v : 'office';
+    return v === 'tasks' || v === 'boards' || v === 'pulse' ? v : 'office';
   } catch { return 'office'; }
 })();
 
@@ -1072,7 +1073,7 @@ export const useStore = create<State>((set, get) => ({
     ? { caseStudyOpen: true, floorView: 'case-study', taskDetailId: null }
     : s.caseStudyBusy ? {} : { caseStudyOpen: false, floorView: s.floorView === 'case-study' ? s.lastFixedView : s.floorView })),
   activeFileTab: null,
-  lastFixedView: initialFloorView === 'tasks' || initialFloorView === 'graph' || initialFloorView === 'pulse' ? initialFloorView : 'office',
+  lastFixedView: initialFloorView === 'tasks' || initialFloorView === 'boards' || initialFloorView === 'pulse' ? initialFloorView : 'office',
   sidebarWidth: initialSidebarWidth,
   panelWide: initialPanelWide,
   setPanelWide: (on) => {
@@ -1299,6 +1300,7 @@ export const useStore = create<State>((set, get) => ({
     }),
   archiveAgent: (id) =>
     set((s) => {
+      useHelpers.getState().clear(id); // his helpers leave with him
       const target = s.agents.find((a) => a.id === id);
       if (!target) return s;
       const agents = s.agents.filter((a) => a.id !== id);

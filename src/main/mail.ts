@@ -1653,7 +1653,7 @@ const KEEP_HOW = 'The owner chose to keep mail in this inbox (Settings, Connecti
 const KEPT_NOTE = 'Kept in the inbox, the owner\'s choice for this mailbox: labelled, marked read and recorded as dealt with, so inbox searches no longer show it.';
 
 /** What Send only means, for a grant's list_mailboxes entry. */
-const SEND_ONLY_HOW = 'You send only from this mailbox: draft, propose and send follow its sending, below; search, read, archive, mark_read, mark_junk, forward and attach_from do not. Its owner reads the replies, and Michael passes on what is yours. Need a file or a fact from an email in it: ask read_by, the teammate who reads it. To follow up in the same thread, reply_to with this mailbox and the message_id of one of your_recent_sends. To answer an email a teammate passed you, give its email: link as answers on propose: the owner opens that email from the card, and once approved your reply goes out in its thread.';
+const SEND_ONLY_HOW = 'You send only from this mailbox: draft, propose and send follow its sending, below; search, read, archive, mark_read, mark_junk, forward and attach_from do not. Its owner reads the replies, and Michael passes on what is yours. Need a file or a fact from an email in it: ask Michael to get it from read_by, the teammate who reads it (members never message each other). To follow up in the same thread, reply_to with this mailbox and the message_id of one of your_recent_sends. To answer an email a teammate passed you, give its email: link as answers on propose: the owner opens that email from the card, and once approved your reply goes out in its thread.';
 
 /** Cuts a search or filter word to size, where a shorter one does no harm.
  *  Never for what an email carries: see COMPOSE_MAX. */

@@ -8,7 +8,7 @@ import { PulseView } from '@/components/pulse/PulseView';
 import { FileTabView } from '@/components/FileTabView';
 import { CaseStudyScreen } from '@/components/pulse/CaseStudyScreen';
 import { NeedsYouRail, RAIL_W } from '@/shell/NeedsYouRail';
-import { MemoryGraphPanel } from '@/components/MemoryGraphPanel';
+import { BoardsView } from '@/components/BoardsView';
 import { useHive } from '@/hooks/useHive';
 import { usePhoneBridge } from '@/hooks/usePhoneBridge';
 import { useGodNameSync } from '@/i18n/useGodNameSync';
@@ -73,7 +73,6 @@ export function App() {
   const caseStudyOpen = useStore(s => s.caseStudyOpen);
   // The Ask me count leaves out the case study card while its screen is open.
   useEffect(() => { setCaseStudyScreenOpen(caseStudyOpen); }, [caseStudyOpen]);
-  const godId = useStore(s => s.agents.find((a) => a.isGod)?.id) ?? 'god';
 
   const [config, setConfig] = useState<HarnessConfig | null>(null);
   // Is the office folder there? Checked once per launch. 'ok' goes straight to
@@ -311,7 +310,7 @@ export function App() {
     afterLeave(() => document.querySelector<HTMLElement>('[data-closing-bar]')?.focus({ preventScroll: true }));
   }, [goneHome, locked]);
   const columnOpen = rightColumn !== 'closed';
-  // Tasks and Who talks to whom take the whole window (owner, 2026-10-03). The
+  // Tasks and Boards take the whole window (owner, 2026-10-03). The
   // column stays mounted there, only hidden, so a person's terminal and a half
   // written reply survive the switch; opening it goes back to the office.
   // A file tab keeps it beside the file, so an Ask me card stays answerable
@@ -392,7 +391,7 @@ export function App() {
   }, [locked, rightColumn]);
   // D4: after the last answer the board shows All clear and closes on the next
   // click outside it (not the pill, which toggles it, nor the splitter).
-  // Off the office the column is hidden, so a click on Tasks or the graph is
+  // Off the office the column is hidden, so a click on Tasks or Boards is
   // not "outside" it (ship review 2026-10-03).
   const allClear = rightColumn === 'board' && floorView === 'office' && feed.status === 'ready' && feed.count === 0 && !feed.updateRestarting;
   useEffect(() => {
@@ -501,7 +500,7 @@ export function App() {
           <div ref={floorRef} style={{ display: 'contents' }}>
             <StudioStage config={config} bleed={columnShown ? columnW + 10 : 0} />
           </div>
-          {/* Over the office only, never over Tasks or the graph (DESIGN.md 7.6). */}
+          {/* Over the office only, never over Tasks or Boards (DESIGN.md 7.6). */}
           {floorView === 'office' && <RestoreTeamBanner config={config} />}
           {/* On a first launch the setup card is the one card (eng X6). */}
           {agentCount === 0 && godStatus === 'booting' && !setupOn && <MichaelBooting />}
@@ -550,9 +549,7 @@ export function App() {
               {floorView === 'tasks' && <TasksKanban />}
               {floorView === 'pulse' && <PulseView />}
               {floorView === 'file' && <FileTabView />}
-              {floorView === 'graph' && (
-                <MemoryGraphPanel godId={godId} onJumpToMemory={(id) => useStore.getState().openAgentMemory(id)} />
-              )}
+              {floorView === 'boards' && <BoardsView />}
             </div>
           )}
           {/* The bottom bar stays mounted behind the closing bar, on Pulse and

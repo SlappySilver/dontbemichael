@@ -18,13 +18,13 @@ const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8'
 const { pillHidden } = loadTs('src/renderer/src/shell/rightColumn.ts');
 
 test('the pill hides exactly while the column shows', () => {
-  // Value: protects=D1 (one count on screen) and that the pill is there wherever the column is not; fails_when=the pill hides on Tasks, Pulse, the graph or the case study, or shows beside an open column; why_new=owner 2026-11-05; seam=none
+  // Value: protects=D1 (one count on screen) and that the pill is there wherever the column is not; fails_when=the pill hides on Tasks, Pulse, Boards or the case study, or shows beside an open column; why_new=owner 2026-11-05; seam=none
   for (const view of ['office', 'file']) {
     assert.equal(pillHidden('board', view), true, `board on ${view}`);
     assert.equal(pillHidden('person', view), true, `person on ${view}`);
     assert.equal(pillHidden('closed', view), false, `closed on ${view}`);
   }
-  for (const view of ['tasks', 'pulse', 'graph', 'case-study']) {
+  for (const view of ['tasks', 'pulse', 'boards', 'case-study']) {
     assert.equal(pillHidden('board', view), false, `${view} hides the column, so the pill shows`);
   }
   // The same views as App's own rule for where the column shows.

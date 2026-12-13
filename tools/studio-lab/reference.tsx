@@ -8,7 +8,6 @@
  *   ?shot=kelly-work              Kelly's panel, Work tab
  *   ?shot=michael-office-schedule Michael's panel, Office schedule tab
  *   ?shot=tasks-detail            Tasks, one task open
- *   ?shot=who-talks-to-whom       Who talks to whom
  *   ?shot=file-tab                A report a teammate wrote, open in its own office tab
  *   ?shot=onboarding-team         Setup, the Team step
  *   ?shot=onboarding-business     Setup, step 1 (your business)
@@ -16,13 +15,16 @@
  *   ?shot=kelly-memory            Kelly's panel, Memory tab
  *   ?shot=hire                    The hire wizard over the office
  *   ?shot=settings-autonomy       Settings, Agents
+ *   ?shot=boards                  Boards, a job with its plan, scouts and report (boards-empty: none yet)
+ *   &helpers=pam:1,kelly:4        that many running helpers beside each named manager (any shot)
+ *   &pods=1 | &pods=9             the office cut down to Kelly alone, or filled to the ring's nine pods (any shot)
  *   ?shot=whatsapp                The Office view with Kelly's WhatsApp suggestion
  *                                 open on Needs you (the /whatsapp social card)
  *   #dark                         dark theme
  *   ?at=10:42                     the time of day the clock shows
  */
 import './clock';
-import { officeConfig, roster, WA_PROPOSAL } from './mock';
+import { agent, officeConfig, roster, WA_PROPOSAL } from './mock';
 import '@/design/global.css';
 import '@/i18n';
 import { Component, type ReactNode } from 'react';
@@ -36,8 +38,9 @@ import { SidebarSplitter } from '@/components/SidebarSplitter';
 import { AgentDetailPanel } from '@/components/AgentDetailPanel';
 import { TasksKanban } from '@/components/TasksKanban';
 import { TaskDetailOverlay } from '@/components/TaskDetailOverlay';
-import { MemoryGraphPanel } from '@/components/MemoryGraphPanel';
 import { FileTabView } from '@/components/FileTabView';
+import { BoardsView } from '@/components/BoardsView';
+import { useHelpers } from '@/store/helpers';
 import { OnboardingWizard } from '@/components/OnboardingWizard';
 import { AddAgentModal } from '@/components/AddAgentModal';
 import { SettingsModal } from '@/components/SettingsModal';
@@ -53,6 +56,16 @@ document.body.style.margin = '0';
 /* ── What the bridge returns for these screens ────────────────────────────── */
 
 const w = window as unknown as Record<string, any>;
+const BOARD = '/Users/owner/Harbor & Pine/kelly/boards/northwind-refund';
+const boardFile = (name: string, role: string) => ({ name, path: `${BOARD}/${name}`, role, size: 900, mtime: 1 });
+w.cth.listBoards = async () => shot === 'boards-empty' ? [] : [
+  { manager: 'kelly', slug: 'northwind-refund', hasReport: true, mtime: 2, files: [boardFile('plan.md', 'plan'), boardFile('scout-1.md', 'scout'), boardFile('scout-2.md', 'scout'), boardFile('builder-1.md', 'builder'), boardFile('report.md', 'report')] },
+  { manager: 'dwight', slug: 'lakeview-dental-follow-up', hasReport: false, mtime: 1, files: [boardFile('plan.md', 'plan'), boardFile('scout-1.md', 'scout')] }
+];
+for (const pair of (params.get('helpers') ?? '').split(',').filter(Boolean)) {
+  const [managerId, n] = pair.split(':');
+  for (let i = 0; i < Number(n); i++) useHelpers.getState().start({ managerId, toolUseId: `${managerId}-${i}`, kind: i % 3 === 2 ? 'builder' : 'scout', model: i % 3 === 2 ? 'sonnet' : 'haiku', label: 'read the Northwind thread' });
+}
 const hours = (h: number, m = 0) => h * 60 + m;
 const WEEKDAYS = [1, 2, 3, 4, 5];
 Object.assign(w.cth, {
@@ -154,11 +167,12 @@ const SHOTS: Record<string, Record<string, unknown>> = {
   'kelly-work': { selectedId: 'kelly', needsYouOpen: false, sidebarTab: 'terminal' },
   'michael-office-schedule': { selectedId: 'god', needsYouOpen: false, ccTabRequest: { tab: 'triggers', seq: 1 } },
   'tasks-detail': { floorView: 'tasks', taskDetailId: 'T112' },
-  'who-talks-to-whom': { floorView: 'graph' },
   'file-tab': { floorView: 'file', needsYouOpen: true, fileTabs: [{ id: REPORT_PATH, title: 'Pipeline report 2026-10-09', kind: 'markdown', who: { assignee: 'dwight' }, openedAt: 0 }], activeFileTab: REPORT_PATH },
   'kelly-memory': { selectedId: 'kelly', needsYouOpen: false, sidebarTab: 'memory' },
   hire: {},
   'settings-autonomy': {},
+  boards: { floorView: 'boards' },
+  'boards-empty': { floorView: 'boards' },
   whatsapp: {}
 };
 const ONBOARDING: Record<string, 'business' | 'team' | 'ready'> = { 'onboarding-team': 'team', 'onboarding-business': 'business', 'onboarding-ready': 'ready' };
@@ -168,8 +182,11 @@ if (shot === 'whatsapp') Object.assign(w.cth, { listScheduleRequests: async () =
 // The Ready step on a computer where Claude is installed but not signed in yet.
 if (shot === 'onboarding-ready') (window as unknown as Record<string, unknown>).__engine = { applies: true, installed: true, signedIn: false, needed: true };
 
+const podsWanted = params.get('pods');
+const FILL = ['marketing', 'people', 'operations', 'team'].map((d, i) => agent({ id: `fill${i}`, name: `Fill${i}`, character: 'toby', status: i % 2 ? 'working' : 'idle', action: 'Working', extra: { description: d === 'team' ? 'General helper' : `${d} lead` } }));
+const people = podsWanted === '1' ? roster().filter((a) => a.id === 'god' || a.id === 'kelly') : podsWanted === '9' ? [...roster(), ...FILL] : roster();
 useStore.setState({
-  agents: roster().map((a) =>
+  agents: people.map((a) =>
     a.id === 'god' ? { ...a, ptyId: 'p-god' }
     : a.id === 'kelly' ? { ...a, ptyId: 'p-kelly', note: 'Northwind is a VIP client' }
     : a) as never,
@@ -214,13 +231,13 @@ function Shell() {
           {floorView !== 'office' && (
             <div style={{ position: 'absolute', inset: 0, zIndex: 50, display: 'flex', flexDirection: 'column', paddingBottom: 96, background: 'var(--cth-bg)' }}>
               {floorView === 'tasks' && <TasksKanban />}
-              {floorView === 'graph' && <MemoryGraphPanel godId="god" onJumpToMemory={() => {}} />}
               {floorView === 'file' && <FileTabView />}
+              {floorView === 'boards' && <BoardsView />}
             </div>
           )}
           <BottomBar />
         </div>
-        {/* As in the app: Tasks and Who talks to whom take the whole window. */}
+        {/* As in the app: Tasks and Boards take the whole window. */}
         {(floorView === 'office' || floorView === 'file') && <SidebarSplitter width={SIDEBAR} onChange={() => {}} viewportWidth={1440} />}
         <div style={{ width: SIDEBAR, flexShrink: 0, minHeight: 0, position: 'relative', zIndex: 60, display: floorView === 'office' || floorView === 'file' ? 'flex' : 'none', flexDirection: 'column', overflow: 'hidden', margin: '4px 6px 0 0' }}>
           {needsYouOpen || !agent ? <NeedsYouBoard config={config} /> : (

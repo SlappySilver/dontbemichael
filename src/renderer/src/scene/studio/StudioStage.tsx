@@ -31,11 +31,13 @@ import { chatCandidates, stillIn } from '@/shell/closingFloor';
 
 /** Nobody has gone home (not closing time). */
 const NOBODY: ReadonlySet<string> = new Set();
-import { P, STAGE_H, STAGE_W, type Pt } from './iso';
+import { G, P, STAGE_H, STAGE_W, type Pt } from './iso';
 import { AUTHOR_MARK, AUTHOR_TITLE, AUTHOR_URL, PROGRAM_MARK, PROGRAM_TITLE, PROGRAM_URL } from '@shared/appName';
 
 import { family, sceneTokens, type Family } from './theme';
-import { HUB, HUB_CARD, POST_GY, cardRect, channelSpots, departmentOf, planStudio, roleOf, type PodPlan } from './layout';
+import { HUB, HUB_CARD, POST_GY, cardRect, channelSpots, departmentOf, helperLayouts, planStudio, roleOf, type PodPlan } from './layout';
+import { HelperDesk, HelperLabel } from './HelperDesks';
+import { useHelpers } from '@/store/helpers';
 import { FLIGHT_MS, bendFor, useStudioLife } from './life';
 import { SHOW_MAILBOXES, SHOW_WHATSAPP } from '@shared/buildFeatures';
 import { whatsappHolder } from '@shared/whatsapp';
@@ -176,6 +178,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   const { missions } = useMissions();
 
   const plan = useMemo(() => planStudio(agents), [agents]);
+  const helpers = useHelpers((s) => s.helpers);
   const families = useMemo(() => {
     const out: Record<string, Family> = {};
     for (const d of Object.keys(departments) as DepartmentName[]) out[d] = family(d, dark);
@@ -357,6 +360,8 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   /** A pod shows its full card while someone in it is at work, or it is selected. */
   /** Someone in the pod is at work: its card stays open at its slot, with a stem. */
   const working = (pod: PodPlan<Agent>) => !quietCards && pod.members.some((a) => ACTIVE.has(a.status));
+  const helpersOf = (pod: PodPlan<Agent>) => helpers.filter((h) => pod.members.some((a) => a.id === h.managerId));
+  const helperLay = helperLayouts(plan.pods.map((o) => ({ slot: o.slot, members: o.members.length, open: working(o) })), plan.pods.map((o) => helpersOf(o).length));
   /** A quiet pod opened by hover, a spotlight or a selection: its card rolls
    *  down from under the chip (owner, 2026-10-01). */
   const rolled = (pod: PodPlan<Agent>) => !working(pod) && (peek === podKey(pod) || pod.members.some((a) => a.id === selected));
@@ -495,6 +500,13 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
                 </g>
               )
             })),
+            // Each helper's desk sorts with the scene by its own place; the count line goes on top.
+            ...plan.pods.flatMap((pod, pi) => helpersOf(pod).slice(0, helperLay[pi].at.length).map((h, i) => {
+              const at = helperLay[pi].at[i];
+              const [gx, gy] = G(at[0], at[1]);
+              return { depth: gx + gy, node: <g key={`h-${h.toolUseId}`} style={dimStyle(dimmed(pod.members.map((a) => a.id)))}><HelperDesk at={at} h={h} famKey={pod.dept} c={families[pod.dept]} T={T} dark={dark} /></g> };
+            })),
+            ...plan.pods.flatMap((pod, pi) => helpersOf(pod).length ? [{ depth: 1e6, node: <HelperLabel key={`hl-${pod.members[0].id}`} at={helperLay[pi].label} count={helpersOf(pod).length} /> }] : []),
             { depth: 0, node: <g key="hub" style={dimStyle(dimmed(god ? [god.id] : []))}><Hub T={T} dark={dark} board={snap.board} busy={godBusy} name={god?.name} plateLit={!!god && (selected === god.id || peek === 'hub')} ringing={life.clockRinging} lightsOut={!!closing?.all || hubAway}
               stats={{ delegated, toYou, kept: snap.kept }} /></g> }
           ].sort((a, b) => a.depth - b.depth).map((o) => o.node)}

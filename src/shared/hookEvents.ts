@@ -24,13 +24,20 @@ export interface HookEvent {
   /** PreToolUse and PostToolUse: the call's id (Claude's tool_use_id), so
    *  parallel calls can be told apart. */
   toolUseId?: string;
+  /** PreToolUse of an Agent/Task call: the model the manager gave the helper
+   *  (haiku, sonnet or opus), so the floor can show who the helper is. */
+  model?: string;
   /** PostToolBatch only: the id of every call in the finished batch,
    *  including the ones the engine refused on its own. */
   toolUseIds?: string[];
+  /** PostToolUse of an Agent/Task call Claude Code launched in the background:
+   *  the helper is still working and ends at a later HelperEnd event (main
+   *  process hooks.ts helperLife). HelperResume starts it again. */
+  background?: boolean;
   blocked?: boolean;
 }
 
-const OPTIONAL_STRING_FIELDS = ['tool', 'notificationType', 'source', 'message', 'detail', 'toolUseId'] as const;
+const OPTIONAL_STRING_FIELDS = ['tool', 'notificationType', 'source', 'message', 'detail', 'toolUseId', 'model'] as const;
 
 /** At most this many ids of one finished batch reach the panel. */
 export const MAX_BATCH_TOOL_USE_IDS = 256;
@@ -45,6 +52,13 @@ export function batchToolUseIds(calls: unknown): string[] {
     .map((c) => (c && typeof c === 'object' ? (c as { tool_use_id?: unknown }).tool_use_id : undefined))
     .filter(isToolUseId)
     .slice(0, MAX_BATCH_TOOL_USE_IDS);
+}
+
+/** The model an Agent/Task call asked for: the family word only, else undefined. */
+export function agentModel(tool: unknown, input: unknown): string | undefined {
+  if (tool !== 'Agent' && tool !== 'Task') return undefined;
+  const m = (input && typeof input === 'object' ? (input as { model?: unknown }).model : undefined);
+  return typeof m === 'string' ? /haiku|sonnet|opus/i.exec(m)?.[0].toLowerCase() : undefined;
 }
 
 /** Validate an untrusted payload before it crosses the Electron IPC boundary. */
@@ -64,6 +78,7 @@ export function validateHookEvent(value: unknown): value is HookEvent {
   const ids = candidate.toolUseIds;
   if (ids !== undefined && !(Array.isArray(ids) && ids.length <= MAX_BATCH_TOOL_USE_IDS && ids.every(isToolUseId))) return false;
 
+  if (candidate.background !== undefined && typeof candidate.background !== 'boolean') return false;
   return candidate.blocked === undefined || typeof candidate.blocked === 'boolean';
 }
 

@@ -32,7 +32,7 @@ export interface WorkStyleUpdate {
 export const WORK_STYLE_UPDATES: readonly WorkStyleUpdate[] = [
   // Marketing keeps the referenceable customers, Sales the customer list (owner, 2026-11-06/07).
   { key: 'ryan-reference-customers-2026-11', cardId: 'ryan', whyKey: 'askMe.workStyleWhy.customerLists',
-    duty: "Keep the list of customers we may reference: one row per customer with what they may be named for (name, logo, case study, social post, quote), why, where that came from, who decided and when, and a history of each change. Before naming a customer, check the list and ask the teammates in contact with them for praise in the customer's own words and anything they said about being named. Quote only a customer's exact words, with where they were found. When you can't tell whether a customer may be named, ask Michael." },
+    duty: "Keep the list of customers we may reference: one row per customer with what they may be named for (name, logo, case study, social post, quote), why, where that came from, who decided and when, and a history of each change. Before naming a customer, check the list and ask Michael to ask the teammates in contact with them for praise in the customer's own words and anything they said about being named. Quote only a customer's exact words, with where they were found. When you can't tell whether a customer may be named, ask Michael." },
   { key: 'dwight-customer-list-2026-11', cardId: 'dwight', whyKey: 'askMe.workStyleWhy.customerLists',
     duty: "Keep the office's customer list: every customer ever won that the office knows by name, one row each with when and where it came from, and tell Michael about each new one." },
   // Replies leave as the Sending setting allows, never "always a draft" (owner, 2026-10-05).
@@ -42,11 +42,11 @@ export const WORK_STYLE_UPDATES: readonly WorkStyleUpdate[] = [
     duty: "Send replies the way your Sending setting on the Access tab allows: sent, proposed for the owner's approval, or saved as drafts. Never keep every reply as a draft when the setting allows more." },
   { key: 'pam-inbox-zero-2026-10', cardId: 'pam', whyKey: 'askMe.workStyleWhy.pamInboxZero',
     duty: "Keep the inbox at zero: give every email an outcome and move it out of the inbox, and never delete an email." },
-  // Facts come from the teammate who has them, Michael only when they can't help (owner, 2026-10-03).
+  // Keys kept from 2026-10 so decided offers stay decided; the duty now goes through Michael (owner, round dbm4).
   { key: 'kelly-ask-teammates-2026-10', cardId: 'kelly', packs: ['saas-consulting'], whyKey: 'askMe.workStyleWhy.askTeammates',
-    duty: "Ask the teammate whose role holds the answer directly, and go to Michael only when they can't help." },
+    duty: "Ask Michael for anything another role holds, a fact, a file or some work: team members never message each other." },
   { key: 'ryan-ask-teammates-2026-10', cardId: 'ryan', packs: ['retail-shop'], whyKey: 'askMe.workStyleWhy.askTeammates',
-    duty: "Ask the teammate whose role holds the answer directly, and go to Michael only when they can't help." }
+    duty: "Ask Michael for anything another role holds, a fact, a file or some work: team members never message each other." }
 ];
 
 export interface WorkStyleOffer {

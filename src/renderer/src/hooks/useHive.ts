@@ -22,6 +22,7 @@ import { resolveGodName } from '../../../shared/godIdentity';
 import { acquireTerminal, disposeTerminal, resetTerminal, isTerminalAutomationSafe, hasTerminalDraft } from '@/components/terminalPool';
 import { canDeliverToAgent, deliverWithAcknowledgement, checkPrecondition, startWaveHold, START_RELEASE_GRACE_MS, START_WINDOW_MS } from './queueDelivery';
 import { RunningToolCalls } from './runningToolCalls';
+import { clearStoppedManagers, helperFromEvent, useHelpers } from '@/store/helpers';
 import { CAST_GROUPS, DEFAULT_CHARACTER, HIREABLE_CAST, type OfficeCharacterName } from '@/scene/office/cast';
 import { teamMemberName, teamMemberRole, teamMemberGoal, teamAccent, teamMemberStart, rewrittenInstructions, didNotStartNote } from '../../../shared/teamPlan';
 import type { AgentDefinitionV2 } from '../../../shared/agentDefinition';
@@ -558,6 +559,7 @@ async function respawnResumed(a: Agent, ptyId: string): Promise<{ ok: boolean; e
 /** A member's terminal is gone: his card leaves the floor for the list Restore team starts from. */
 export function memberStopped(id: string): void {
   const st = useStore.getState();
+  useHelpers.getState().clear(id); // a stopped manager sends no Stop, so his helpers leave here
   const ptyId = st.agents.find((a) => a.id === id)?.ptyId;
   if (!ptyId) return;
   st.reconcileWithLivePtys(st.agents.flatMap((a) => (a.ptyId && a.id !== id ? [a.ptyId] : [])));
@@ -787,7 +789,7 @@ export function useHive(config: HarnessConfig | null): void {
   // Members whose terminal ended by itself (agentExit.ts): main keeps the
   // list, this window mirrors it.
   useEffect(() => {
-    const apply = (list: StoppedMember[]): void => useStore.getState().setStopped(list);
+    const apply = (list: StoppedMember[]): void => { clearStoppedManagers(list); useStore.getState().setStopped(list); };
     void window.cth.agentsStopped().then(apply).catch(() => undefined);
     return window.cth.onAgentsStopped(apply);
   }, []);
@@ -932,6 +934,8 @@ export function useHive(config: HarnessConfig | null): void {
       // an API key sat idle: the office open standup had been nudged into a
       // signed out Claude and was never named again.
       if (e.event === 'SessionStart' && (e.source === 'startup' || e.source === 'resume')) delete nudged.current[e.agentId];
+      // A new session has none of the old one's helpers (the office gate forgets them the same way).
+      if (e.event === 'SessionStart' && e.source !== 'compact') useHelpers.getState().clear(e.agentId);
       if (e.event === 'Notification' || e.event === 'PermissionRequest') promptSubmits.noteAttention(e.agentId);
       const { updateAgent, agents } = useStore.getState();
       const self = agents.find((a) => a.id === e.agentId);
@@ -958,6 +962,11 @@ export function useHive(config: HarnessConfig | null): void {
         delete idleAtCompact.current[e.agentId];
         if (!breakerArmed && wasIdle) updateAgent(e.agentId, { status: 'idle', action: 'idle', carrying: undefined, actionDetail: undefined, actionAt: Date.now() });
         else if (!breakerArmed) updateAgent(e.agentId, { status: 'working', action: 'resumed', carrying: undefined, actionDetail: undefined, actionAt: Date.now() });
+      } else if (e.event === 'HelperEnd' && e.toolUseId) {
+        useHelpers.getState().end(e.toolUseId);
+      } else if (e.event === 'HelperResume') {
+        const helper = helperFromEvent(e);
+        if (helper) useHelpers.getState().start(helper);
       } else if (e.event === 'PreToolUse' && e.tool) {
         // A blocked event means the hook denied this call; nothing ran.
         // Do not update the agent's working state or count a tool use for it.
@@ -967,6 +976,8 @@ export function useHive(config: HarnessConfig | null): void {
         if (!breakerArmed) updateAgent(e.agentId, { status: 'working', currentStation: m.station, carrying: m.carry, action: `using ${e.tool}`, actionDetail: e.detail, actionAt: Date.now() });
         if (e.toolUseId) runningCalls.start(e.agentId, e.toolUseId, { tool: e.tool, detail: e.detail, at: Date.now() });
         useStore.getState().bumpToolCount(e.agentId); // usage proxy for the command center
+        const helper = helperFromEvent(e);
+        if (helper) useHelpers.getState().start(helper);
       } else if (e.event === 'PostToolUse' || e.event === 'PostToolUseFailure' || e.event === 'PostToolBatch' || e.event === 'UserPromptSubmit') {
         // A turn is in progress (prompt submitted / tool just finished) — keep
         // it working so it doesn't flicker idle between tool calls. The
@@ -981,6 +992,9 @@ export function useHive(config: HarnessConfig | null): void {
         if (running && !breakerArmed) updateAgent(e.agentId, { action: `using ${running.tool}`, actionDetail: running.detail, actionAt: running.at });
         // Nothing still running: the row stops naming the tool that finished.
         else if (toolEnded && !breakerArmed) updateAgent(e.agentId, { action: 'thinking' });
+        // A helper Claude Code launched in the background is still working: it ends at its HelperEnd.
+        if (e.event === 'PostToolUse' && e.background && e.toolUseId) useHelpers.getState().background(e.toolUseId);
+        else if (toolEnded) useHelpers.getState().finish(e.toolUseIds ?? e.toolUseId);
         // The prompt landed: a submit waiting on it stops pressing Enter.
         if (e.event === 'UserPromptSubmit') { promptSubmits.note(e.agentId); runningCalls.clear(e.agentId); }
       } else if (e.event === 'Stop' || e.event === 'SubagentStop') {
@@ -992,6 +1006,7 @@ export function useHive(config: HarnessConfig | null): void {
           // A genuine stop clears any breaker override — the run is over.
           breakerLevel.current[e.agentId] = 'healthy';
           runningCalls.clear(e.agentId);
+          if (e.event === 'Stop') useHelpers.getState().clear(e.agentId, false); // his turn ended; helpers in the background still work
           updateAgent(e.agentId, { status: 'idle', action: 'idle', carrying: undefined, actionDetail: undefined, actionAt: Date.now() });
         }
       } else if (e.event === 'Notification' && !breakerArmed) {

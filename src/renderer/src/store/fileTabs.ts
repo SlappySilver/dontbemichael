@@ -1,6 +1,6 @@
 /**
  * File tabs (docs/designs/open-file-tab.md, R4): a file Michael or an Ask me
- * card names opens as a tab after Who talks to whom. One tab per file, keyed by
+ * card names opens as a tab after Boards. One tab per file, keyed by
  * the path main says it really lands on, so two spellings share a tab; at most
  * five, a sixth closes the one opened longest ago; never saved, so the app
  * restarts on the last fixed view. Pure, so the rules test without a window.
@@ -24,7 +24,7 @@ export interface FileTab {
   openedAt: number;
 }
 
-export type FixedView = 'office' | 'tasks' | 'pulse' | 'graph';
+export type FixedView = 'office' | 'tasks' | 'pulse' | 'boards';
 
 export interface FileTabState {
   fileTabs: FileTab[];

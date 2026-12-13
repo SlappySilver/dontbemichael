@@ -1,32 +1,23 @@
 /**
- * Only Michael assigns work (owner, 2026-09-27: "yes never break this promise.
- * only michael should be the assigner. agent should feel free to check other
- * agents without michael for extra info to do their job. if they still cant
- * then they should tell michael to hand off").
- *
- * The router enforces it, so an agent that ignores its instructions still can't
- * hand a teammate a job: a `request` or `propose` from one team member to
- * another (or to everyone) is delivered to Michael instead, who decides who
- * does it. A `query` and its `inform` answer go straight through, because
- * asking for a fact does not move a job. `done` and `inform` are terminal and
- * pass as well. Nothing here touches messages from Michael, the owner, the
- * scheduler or the app.
+ * Team members never message each other (owner, round dbm4: Michael hands a job
+ * to a manager, the manager uses helpers; members do not talk sideways). The
+ * router enforces it, so an agent that ignores its instructions still cannot
+ * reach a teammate: any message from one team member to another (or to
+ * everyone) is refused and the sender is told to ask Michael. Messages from or
+ * to Michael, the owner, the scheduler or the app are untouched.
  *
  * No electron or node imports: hive.ts calls it, tests load it directly.
  */
 
-export const ASSIGNING_ACTS: ReadonlySet<string> = new Set(['request', 'propose']);
-
 interface RosterEntry { name?: string; isGod?: boolean; isAssistant?: boolean }
 
-/** True when `from` is handing `to` a job and only Michael may do that. */
-export function isPeerAssignment(
-  msg: { from: string; to: string; act: string },
+/** True when `from` is a team member writing to another team member or to everyone. */
+export function isPeerMessage(
+  msg: { from: string; to: string },
   agents: Record<string, RosterEntry | undefined>,
   godId: string,
   resolvedTo: string
 ): boolean {
-  if (!ASSIGNING_ACTS.has(msg.act)) return false;
   const sender = agents[msg.from];
   if (!sender || sender.isGod || msg.from === godId) return false;
   if (msg.to === 'broadcast') return true;
@@ -35,21 +26,9 @@ export function isPeerAssignment(
   return !!target && !target.isGod;
 }
 
-/** The message as Michael receives it: who asked whom, and his choice. */
-export function rerouteToMichael<M extends { from: string; to: string; subject: string; body: string }>(
-  msg: M,
-  agents: Record<string, RosterEntry | undefined>,
-  godId: string
-): M {
-  const name = (id: string) => agents[id]?.name?.trim() || id;
-  const asker = name(msg.from);
-  const target = msg.to === 'broadcast' ? 'the whole team' : name(msg.to);
-  return {
-    ...msg,
-    to: godId,
-    subject: `[handoff: ${asker} asked ${target}] ${msg.subject}`.slice(0, 200),
-    body: `${asker} asked ${target} to do this. Only you assign work: hand it to the right teammate, or answer ${asker} yourself.\n\n${msg.body}`
-  };
+/** The one line the refused sender hears. */
+export function peerRefusal(godName: string): string {
+  return `Not sent: team members do not message each other. Ask ${godName} to pass it on or to hand the work to the right person.`;
 }
 
 /** The hop count the app gives a message an agent sent (HIVE.md section 4);

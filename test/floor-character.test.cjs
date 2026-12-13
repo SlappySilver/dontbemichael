@@ -97,11 +97,3 @@ test('the bottom bar has no pack caption beside Hire; each wizard job names its 
   }
   assert.match(read('src/shared/hireTemplates.ts'), /business: pack\.displayName/);
 });
-
-test('Who talks to whom draws each person as their prop, the letter only without a character', () => {
-  const graph = read('src/renderer/src/components/MemoryGraphPanel.tsx');
-  assert.match(graph, /import \{ INK_FIXED, PROP_ART, hasProp \} from '@\/scene\/office\/props';/);
-  assert.match(graph, /\{PROP_ART\[hasProp\(n\.character\) \? n\.character : 'michael'\]\}/);
-  assert.match(graph, /hasProp\(n\.character\) \|\| n\.isGod \? \(/);
-  assert.match(graph, /fill=\{n\.isGod \? INK_FIXED : \(hasProp\(n\.character\) \? fam\?\.lit : fam\?\.l\)/);
-});

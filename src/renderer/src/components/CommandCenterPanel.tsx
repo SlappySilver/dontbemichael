@@ -107,7 +107,7 @@ export function CommandCenterPanel({ agent }: { agent: Agent }) {
   const [advancedFocus, setAdvancedFocus] = useState<{ card: AdvancedCard | null; seq: number }>({ card: null, seq: 0 });
   useEffect(() => {
     if (!ccTabRequest) return;
-    if (ccTabRequest.tab === 'tasks' || ccTabRequest.tab === 'graph') { useStore.getState().setFloorView(ccTabRequest.tab); return; }
+    if (ccTabRequest.tab === 'tasks' || ccTabRequest.tab === 'boards') { useStore.getState().setFloorView(ccTabRequest.tab); return; }
     if (ccTabRequest.tab === 'floor' || ccTabRequest.tab === 'activity') {
       setAdvancedFocus({ card: ccTabRequest.tab === 'floor' ? 'monitor' : 'activity', seq: ccTabRequest.seq });
       setTab('advanced');

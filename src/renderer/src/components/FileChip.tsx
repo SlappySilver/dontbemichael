@@ -2,8 +2,8 @@
  * A file Michael or an Ask me question names, as a chip in place of its path
  * (docs/designs/open-file-tab.md, R2 and DD1; owner, 2026-10-10: show the Open
  * option instead of the path). Main checks every path and decides what the
- * chip does: a file the office can show opens as a tab next to Who talks to
- * whom; another document inside the office folders opens in its own app; a
+ * chip does: a file the office can show opens as a tab next to Boards,
+ * another document inside the office folders opens in its own app; a
  * file the office cannot open shows in Finder (Show in folder off a Mac); a
  * file that is gone, or outside every folder, reads Not found.
  *

@@ -50,7 +50,7 @@ test('replyHops: a reply is one more than what it answers, a new message or an a
 
 test('the hop count an agent writes is ignored', async (t) => {
   const { post, received, hopDrops } = await floor(t);
-  post('pam-1', { to: 'jim-1', act: 'query', subject: 'where is the invoice', body: '?', hops: 99 });
+  post('god-1', { to: 'jim-1', act: 'query', subject: 'where is the invoice', body: '?', hops: 99 });
   const got = received('jim-1', 'where is the invoice');
   assert.ok(got, 'a new message with a made up count is still delivered');
   assert.equal(got.hops, 0);
@@ -66,11 +66,11 @@ test('a reply carries one more hop than the message it answers', async (t) => {
   assert.equal(received('god-1', 'April invoices sent').hops, 1);
 });
 
-test('two agents replying to each other are stopped at the cap, and Michael is told', async (t) => {
+test('Michael and a member replying to each other are stopped at the cap, and Michael is told', async (t) => {
   const { post, received, hopDrops } = await floor(t);
   let prev = null;
   for (let i = 0; i <= HOP_CAP + 1; i++) {
-    const [from, to] = i % 2 ? ['jim-1', 'pam-1'] : ['pam-1', 'jim-1'];
+    const [from, to] = i % 2 ? ['jim-1', 'god-1'] : ['god-1', 'jim-1'];
     const subject = `still checking ${i}`;
     post(from, { to, act: 'query', subject, body: 'can you check again?', ...(prev ? { in_reply_to: prev.id } : {}) });
     const got = received(to, subject);

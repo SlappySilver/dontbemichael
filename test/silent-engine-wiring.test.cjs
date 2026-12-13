@@ -91,13 +91,13 @@ test('a member kept working unchecked gets its mail by its terminal, or Michael 
   const dir = (id) => path.join(hive.root(), 'agents', id, 'inbox');
   const msgs = (id) => (fs.existsSync(dir(id)) ? fs.readdirSync(dir(id)).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir(id), f), 'utf8'))) : []);
   const post = (from, msg, name) => fs.writeFileSync(path.join(hive.root(), 'agents', from, 'outbox', name), JSON.stringify(msg));
-  post('pam', { to: 'kelly', act: 'inform', subject: 'Invoice 4471', body: 'Paid' }, 'a.json');
+  post('god', { to: 'kelly', act: 'inform', subject: 'Invoice 4471', body: 'Paid' }, 'a.json');
   hive.routeOnce();
   assert.deepEqual(handed, [['kelly', 'Invoice 4471']], 'by its terminal');
   assert.equal(msgs('kelly').length, 0, 'never its inbox, which nothing checks');
   assert.ok(!msgs('god').some((m) => /Invoice 4471/.test(m.subject)), 'Michael is not given it as well');
   windowUp = false;
-  post('pam', { to: 'kelly', act: 'inform', subject: 'Invoice 4472', body: 'Paid' }, 'b.json');
+  post('god', { to: 'kelly', act: 'inform', subject: 'Invoice 4472', body: 'Paid' }, 'b.json');
   hive.routeOnce();
   assert.ok(msgs('god').some((m) => /^\[held: "Kelly" isn't reporting to the app/.test(m.subject) && /Invoice 4472/.test(m.subject)), 'no window: held for Michael, not lost');
   post('pam', { to: 'god', act: 'inform', subject: 'For Michael', body: 'Hi' }, 'c.json');

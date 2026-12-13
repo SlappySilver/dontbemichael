@@ -40,7 +40,7 @@ export interface Slot {
  *  screen, then Operations front left and the team pod front (owner,
  *  2026-10-03: an eighth department flipped a small office to the grid). The
  *  two front slots were placed in the studio lab with every card open. */
-const SLOTS: Slot[] = [
+export const SLOTS: Slot[] = [
   { x: 400, y: 335, mode: 'above', dx: -34, gap: 100 },   // 0 left, near
   { x: 490, y: 245, mode: 'above', dx: -30, gap: 88 },    // 1 back left
   { x: 660, y: 270, mode: 'above', dx: 84, gap: 92 },     // 2 back
@@ -198,3 +198,103 @@ export const EXIT: Pt = [1056, 196];
 /** The top of Michael's pod, where his tokens start. */
 /** Where things leave Michael's office from: above his desk. */
 export const HUB_TOP: Pt = P(0, -0.2, 100);
+
+/* ── A manager's helpers (round dbm4) ─────────────────────────────────────── */
+
+/** Most helpers drawn beside one manager; the rest show as "+N". */
+export const MAX_HELPER_SEATS = 8;
+
+/** Stage-px boxes (relative to a floor point) that the helper layout keeps clear. */
+export interface Box { l: number; t: number; r: number; b: number }
+const HELPER_BOX = { l: -34, t: -62, r: 34, b: 16 };   // a helper: desk, person
+const HELPER_FOOT = { l: -36, t: -24, r: 36, b: 16 };  // against another helper only (people stand behind desks)
+const LABEL_BOX = { l: -38, t: -9, r: 38, b: 7 };      // the "N helpers" line
+const CHANNEL_BOX: Box = { l: 40, t: 430, r: 450, b: 625 };   // the mailbox and chat posts and their tags, front left
+const CHIP_BOX = { l: -50, t: -100, r: 50, b: -50 };    // a quiet pod's chip, over its monitors
+/** One pod as the helper layout sees it: where, how many people, and whether its label card is open (someone is working). */
+export interface HelperPod { slot: Slot; members: number; open: boolean }
+const FLOOR = { l: 14, t: 40, r: 1046, b: 800 };       // the stage, with a margin
+const PITCH_X = 76; const PITCH_Y = 46;
+/** A helper sits within this reach of its manager's pod (stage px, y counted 1.6 times), so he is plainly his. */
+const REACH = 520;
+
+const shift = (b: Box, x: number, y: number): Box => ({ l: b.l + x, t: b.t + y, r: b.r + x, b: b.b + y });
+const hits = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+/** A pod's floor (its diamond, centred 2 below its point: 80 wide by 40 high either side for one or two desks, 118 by 59 for up to four) as stepped boxes, so a helper may sit in the empty corners beside it. */
+export function podFloor(slot: { x: number; y: number }, members = 4): Box[] {
+  const hw = members <= 2 ? 80 : 118; const hh = hw / 2;
+  const out: Box[] = [];
+  for (let y = -hh; y < hh; y += 12) { const w = hw * (1 - Math.min(Math.abs(y), Math.abs(y + 12)) / hh); out.push({ l: -w, t: y + 2, r: w, b: y + 14 }); }
+  return out.map((b) => shift(b, slot.x, slot.y));
+}
+/** What a helper desk must stay off: its feet off every pod's floor and Michael's, its whole figure off every open label card (a quiet pod's chip instead) and the channel posts. Michael's own card only opens on hover and is left out. */
+export function helperObstacles(pods: readonly HelperPod[]): { floors: Box[]; cards: Box[] } {
+  const hub = P(0, 0);
+  const card = (p: HelperPod): Box => {
+    if (!p.open) return shift(CHIP_BOX, p.slot.x, p.slot.y); // a quiet pod shows only its chip
+    const r = cardRect(p.slot, p.members); return { l: r.left, t: r.top, r: r.left + r.w, b: r.top + r.h };
+  };
+  return { floors: [...pods.flatMap((p) => podFloor(p.slot, p.members)), ...podFloor({ x: hub[0], y: hub[1] })], cards: [...pods.map(card), CHANNEL_BOX] };
+}
+/** True when a desk at stage point [x, y] clears every obstacle. */
+export const helperClear = (x: number, y: number, o: { floors: Box[]; cards: Box[] }): boolean =>
+  !o.floors.some((f) => hits(shift(HELPER_FOOT, x, y), f)) && !o.cards.some((c) => hits(shift(HELPER_BOX, x, y), c));
+/** A helper desk's box when it stands at stage point [x, y]. */
+export const helperBox = (x: number, y: number): Box => shift(HELPER_BOX, x, y);
+
+/**
+ * Where one manager's helpers sit (stage px of each desk, then the label's
+ * point). Candidates are a staggered lattice around his pod, nearest first and
+ * staying together; a spot is taken only when its box touches no pod, no card,
+ * Michael's pod or card, another helper, or the edge of the floor. A crowded
+ * side therefore wraps into a second row or moves to another side by itself.
+ * `shown` is how many fit, up to the cap; the rest show as "+N".
+ */
+export function helperSpots(pods: readonly HelperPod[], self: number, count: number, taken: readonly Box[] = []): { at: Pt[]; label: Pt; shown: number } {
+  const want = Math.min(count, MAX_HELPER_SEATS);
+  const walls = helperObstacles(pods);
+  walls.floors.push(...taken);
+  const { x: px, y: py } = pods[self].slot;
+  const free = (x: number, y: number) => {
+    const [gx, gy] = G(x, y);
+    return Math.abs(gx) <= 4.6 && Math.abs(gy) <= 4.6
+      && x + HELPER_BOX.l >= FLOOR.l && x + HELPER_BOX.r <= FLOOR.r && y + HELPER_BOX.t >= FLOOR.t && y + HELPER_BOX.b <= FLOOR.b
+      && helperClear(x, y, walls);
+  };
+  const cands: Pt[] = [];
+  for (let r = -9; r <= 9; r++) for (let c = -9; c <= 9; c++) {
+    const x = px + c * PITCH_X + (r % 2 ? PITCH_X / 2 : 0); const y = py + r * PITCH_Y;
+    if (Math.hypot(x - px, (y - py) * 1.6) <= REACH && free(x, y)) cands.push([x, y]);
+  }
+  const at: Pt[] = [];
+  while (at.length < want && cands.length) {
+    const cx = at.length ? at.reduce((n, p) => n + p[0], 0) / at.length : px;
+    const cy = at.length ? at.reduce((n, p) => n + p[1], 0) / at.length : py;
+    const score = (p: Pt) => Math.hypot(p[0] - px, (p[1] - py) * 1.6) + 0.8 * Math.hypot(p[0] - cx, (p[1] - cy) * 1.6);
+    let bi = 0;
+    cands.forEach((p, i) => { if (score(p) < score(cands[bi])) bi = i; });
+    const [p] = cands.splice(bi, 1);
+    at.push(p);
+    for (let i = cands.length - 1; i >= 0; i--) if (hits(shift(HELPER_FOOT, p[0], p[1]), shift(HELPER_FOOT, cands[i][0], cands[i][1]))) cands.splice(i, 1);
+  }
+  // The label goes under the block, over it, or beside it: the first spot that touches no pod (desks stand 60 px tall), card or desk.
+  const xs = at.map((p) => p[0]); const ys = at.map((p) => p[1]);
+  const lowest = Math.max(...ys); const highest = Math.min(...ys); const mx = at.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : px; const my = at.length ? (lowest + highest) / 2 : py;
+  const spots: Pt[] = at.length
+    ? [[mx, lowest + 28], [mx, highest - 70], [Math.min(...xs) - 60, my - 20], [Math.max(...xs) + 60, my - 20], [mx, lowest + 44]]
+    : [[px, py + 90], [px, py + 110]];
+  const tall = walls.floors.map((f) => shift(f, 0, -60));
+  const clear = ([x, y]: Pt) => { const l = shift(LABEL_BOX, x, y); return ![...walls.floors, ...tall, ...walls.cards].some((w) => hits(l, w)) && !at.some((p) => hits(l, helperBox(p[0], p[1]))); };
+  const label = spots.find(clear) ?? spots[0];
+  return { at, label, shown: at.length };
+}
+
+/** Every manager's helpers at once, pod by pod, each one seeing the desks and label the earlier ones took, so two managers' helpers never overlap. `counts[i]` is pod i's helper count. */
+export function helperLayouts(pods: readonly HelperPod[], counts: readonly number[]): { at: Pt[]; label: Pt; shown: number }[] {
+  const taken: Box[] = [];
+  return pods.map((_, i) => {
+    const r = helperSpots(pods, i, counts[i], taken);
+    if (counts[i] > 0) taken.push(...r.at.map(([x, y]) => shift(HELPER_FOOT, x, y)), shift(LABEL_BOX, r.label[0], r.label[1]));
+    return r;
+  });
+}

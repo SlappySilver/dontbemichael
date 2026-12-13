@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.8.0] (2026-12-13)
+
+### Added
+- **Your team works like a real office.** Michael takes the day's work from you, splits it into jobs and hands each job to the member whose job it is. That member is the job's manager: for anything with more than one part, they bring in helpers, scouts who look things up first and builders who do the work, then check and fix the result before reporting back to Michael.
+- **Helpers sit beside their manager on the floor** while they work: a scout with a magnifier, a builder in a hard hat.
+- **Boards.** Each job's helpers post their notes on its board, and the manager writes the final report there. The new Boards tab lists every board, and you can open any note.
+- **The order is kept by the app.** Builders start only after a scout has reported, helpers only use the quick models, and a manager sends nothing out before the work is checked. A member who works alone is never held up, and Michael never is.
+
+### Changed
+- **Michael directs, members don't message each other.** Anything a member needs from another team goes through Michael. Research is still there for questions from anyone.
+
+### Removed
+- **Who talks to whom.** Michael directing the teams replaces it.
+
 ## [0.7.1] (2026-12-11)
 
 ### Changed

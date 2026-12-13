@@ -52,7 +52,7 @@ test('a file tool into another member\'s folder is refused for everyone, Michael
   const d = (agent, tool, target) => F.memberWallDecision('/h/hive', agent, tool, target, true, nameOf);
   const pam = d('pam', 'Read', '/h/hive/agents/jim/memory.md');
   assert.equal(pam.deny, true);
-  assert.match(pam.reason, /Jim's own folder.*send them a "query" message/);
+  assert.match(pam.reason, /Jim's own folder.*ask the office manager, who sends them a "query" message \(team members never message each other\)/);
   assert.equal(d('god', 'Read', '/h/hive/agents/pam/memory/inbox.md').deny, true, 'Michael asks too');
   assert.equal(d('god', 'Grep', '/h/hive/agents/pam').deny, true);
   assert.equal(d('pam', 'Read', '/h/hive/.git/objects/ab').deny, true, 'the history keeps every member\'s notes');
@@ -87,7 +87,7 @@ test('a search over every member\'s folder is refused while someone hired since 
   for (const target of ['/h/hive', '/h/hive/agents', '/h', '/']) assert.equal(d('Grep', target, members).deny, false, `all covered: ${target}`);
   const late = d('Grep', '/h/hive', ['god', 'pam']);
   assert.equal(late.deny, true);
-  assert.match(late.reason, /^Jim joined after this session started.*ask them with a "query" message\. Your next session covers them\.$/);
+  assert.match(late.reason, /^Jim joined after this session started.*ask the office manager, who sends them a "query" message\. Your next session covers them\.$/);
   assert.doesNotMatch(late.reason, /[–—]/);
   assert.equal(d('Glob', '/h', ['god', 'pam']).deny, true, 'a listing from further up too');
   assert.match(d('Grep', '/h/hive', ['god'], ['god', 'pam', 'jim', 'erin']).reason, /^Jim, Erin joined.*ask each of them/);
@@ -127,7 +127,7 @@ test('both prompts say memory is private and to ask, and nothing says to search 
   assert.match(god, /PRIVATE MEMORY: each team member's notes, memory and inbox are its own\. Never open a team member's hive folder \(agents\/<id>\/\)/);
   assert.match(god, /send it a "query", and read its card on the board and the work it publishes/);
   assert.match(pam, /PRIVATE MEMORY: your notes and memory are yours alone/);
-  assert.match(pam, /ask them with a "query" message; files a teammate hands off are fine to read\. The one store everyone searches is company knowledge\./);
+  assert.match(pam, /ask the office manager \("to": "god"\): members never message each other; files handed to you are fine to read\. The one store everyone searches is company knowledge\./);
   for (const p of [god, pam]) assert.doesNotMatch(p, /across the team|team's shared memory|other agents' memor/i);
   const protocol = fs.readFileSync(path.join(hive.root(), 'PROTOCOL.md'), 'utf8');
   assert.match(protocol, /## Private memory/);

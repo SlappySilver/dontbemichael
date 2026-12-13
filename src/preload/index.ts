@@ -830,6 +830,9 @@ const api = {
     ipcRenderer.on('fs:askFileChanged', listener);
     return () => ipcRenderer.removeListener('fs:askFileChanged', listener);
   },
+  /** Every job on the boards (main/boards.ts), newest first. */
+  listBoards: (): Promise<Array<{ manager: string; slug: string; hasReport: boolean; mtime: number; files: Array<{ name: string; path: string; role: 'plan' | 'scout' | 'builder' | 'report'; size: number; mtime: number }> }>> =>
+    ipcRenderer.invoke('boards:list'),
   /** Open (or, when main says so, show in Finder) one file an Ask me question names. */
   openAskFile: (p: string, who: { raisedBy?: string; assignee?: string }): Promise<{ ok: boolean; action?: 'opened' | 'revealed'; error?: string }> =>
     ipcRenderer.invoke('fs:openAskFile', p, who),
@@ -877,7 +880,6 @@ const api = {
   /** Keep the owner's Ask me answer as an owner note for the raising agent's memory. */
   hiveRememberOwnerAnswer: (p: { agentId: string; task: string; taskId: string; q: string; a: string }): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('hive:rememberOwnerAnswer', p),
-  hiveMemory: (id: string): Promise<string> => ipcRenderer.invoke('hive:memory', id),
   hiveMemoryDetail: (id: string): Promise<{ index: string; waiting: number }> => ipcRenderer.invoke('hive:memoryDetail', id),
   hiveProcedure: (id: string, slug: string): Promise<string | null> => ipcRenderer.invoke('hive:procedure', id, slug),
   hiveInbox: (id: string): Promise<HiveMessage[]> => ipcRenderer.invoke('hive:inbox', id),

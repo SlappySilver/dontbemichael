@@ -28,7 +28,7 @@ async function office(t) {
 test('history holds received and sent mail, handled or not, newest first', async (t) => {
   const { home, hive } = await office(t);
   hive.send({ to: 'pam', act: 'request', subject: 'Triage the inbox', body: 'go' }, 'god');
-  hive.send({ to: 'dwight', act: 'inform', subject: 'Dennis has not replied', body: 'details' }, 'pam');
+  hive.send({ to: 'god', act: 'inform', subject: 'Dennis has not replied', body: 'details' }, 'pam');
   hive.send({ to: 'god', act: 'inform', subject: 'Not about Pam', body: 'x' }, 'dwight');
   // Pam handles her mail: it moves to inbox/.done and must still show.
   const inbox = path.join(home, 'hive', 'agents', 'pam', 'inbox');

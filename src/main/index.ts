@@ -48,6 +48,7 @@ import {
   modelForRole, OPS_STANDUP_MISSION, OPS_STANDUP_BUILT_IN_BODIES, OPS_STANDUP_FOCUS, OPS_STANDUP_BUILT_IN_FOCUSES, HEARTBEAT_MISSION, heartbeatMessage, FOUNDATIONS_CHECK_MISSION, FOUNDATIONS_CHECK_BUILT_IN_FOCUSES, FOUNDATIONS_CHECK_FOCUS, type HarnessConfig, type ScheduledMission
 } from './config';
 import { terminalLaunches } from './terminalAtFolder';
+import { listBoards } from './boards';
 import { readFileBinary, statAbs, expandTilde, askFileVerdict, askFileByName, askFileRootsFor, resolveAskFileRoots, readAskFile, isPackageDir, type AskFileAgent } from './fs';
 import { cardConversation, mergeHumanQA, MICHAEL_ID } from '../shared/askMeRouting';
 import { FIRST_TASK_EDITED_MAX, firstTaskCard, firstTaskCardFromText } from '../shared/firstTask';
@@ -5151,6 +5152,19 @@ ipcMain.handle('fs:unwatchAskFile', (evt, id: unknown) => {
   mine.delete(id);
 });
 
+/** Every job on the boards, newest first (boards.ts, read only). The members are
+    the ones whose folders already widen Open, so a file opened from here passes
+    the same folder check as any file tab. */
+ipcMain.handle('boards:list', async () => {
+  let agents: Record<string, AskFileAgent> = {};
+  try { agents = hive.registry().agents; } catch { /* no hive yet */ }
+  let hiveRoot = ''; try { hiveRoot = hive.root() ?? ''; } catch { /* no hive yet */ }
+  const members = Object.entries(agents)
+    .filter(([id, a]) => !!a && !a.isGod && !a.isAssistant && id !== RESEARCH_ID && typeof a.cwd === 'string' && a.cwd.trim())
+    .map(([id, a]) => ({ id, cwd: expandTilde(a.cwd as string), home: hiveRoot ? join(hiveRoot, 'agents', id) : undefined }));
+  return listBoards(members);
+});
+
 /** Open an Ask me question's file. The check runs again here, so the renderer's
  *  earlier verdict never decides; a document that cannot open is shown instead. */
 ipcMain.handle('fs:openAskFile', async (_evt, p: unknown, who: unknown) => {
@@ -5214,7 +5228,6 @@ ipcMain.handle('hive:board', () => hive.board());
 // The owner's surfaces never see a card still in triage (card-lifecycle.md 10).
 ipcMain.handle('hive:tasks', () => ownerLedger(hive.tasks()));
 ipcMain.handle('hive:log', (_evt, n: unknown, kind: unknown, since: unknown) => hive.logTail(typeof n === 'number' ? n : 200, typeof kind === 'string' ? kind : undefined, typeof since === 'number' ? since : undefined));
-ipcMain.handle('hive:memory', (_evt, id: unknown) => (typeof id === 'string' ? hive.memory(id) : ''));
 ipcMain.handle('hive:memoryDetail', (_evt, id: unknown) => (typeof id === 'string' ? hive.memoryDetail(id) : { index: '', waiting: 0 }));
 ipcMain.handle('hive:procedure', (_evt, id: unknown, slug: unknown) =>
   (typeof id === 'string' && typeof slug === 'string' ? hive.procedure(id, slug) : null));

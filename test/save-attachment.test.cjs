@@ -307,7 +307,7 @@ test('the tool is wired: access map, server, agents\' rules and the start folder
   assert.match(read('resources/md-mail-mcp.cjs'), /name: 'save_attachment'/);
   const hive = read('src/main/hive.ts');
   assert.equal((hive.match(/save_attachment/g) ?? []).length, 4, 'asker, reader, Michael and the guide');
-  assert.match(hive, /ask the teammate who does for the file/);
+  assert.doesNotMatch(hive, /ask the teammate who does for the file/, 'members no longer ask each other (dbm4)');
   const main = read('src/main/index.ts');
   assert.match(main, /memberWork\.set\(opts\.hive\.id, opts\.cwd\);/);
   assert.match(main, /resolve\(folder\) === resolve\(homedir\(\)\)/, 'never the home folder');
@@ -401,44 +401,52 @@ test('a file too big to hand on is refused before it is read', (t) => {
 });
 
 test('the file travels with the message: delivered, labelled, and the sender hears a refusal', async (t) => {
-  // Value: protects=asking a teammate for a file works on the normal message path; fails_when=the router drops file or delivers without the label; why_new=owner's design; seam=the handover is a stand in; no_claim=real folders, covered above
+  // Value: protects=Michael handing a member a file works on the normal message path, and a member cannot pass one sideways; fails_when=the router drops the file, delivers without the label, or lets a member's file reach a member; why_new=owner's design, dbm4 (members never message each other); seam=the handover is a stand in; no_claim=real folders, covered above
   const { HiveManager } = loadTs('src/main/hive.ts');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-file-msg-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home);
+  await hive.ensureAgent({ id: 'god-1', name: 'Mo', provider: 'claude', cwd: home, isGod: true });
   await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
   await hive.ensureAgent({ id: 'dwight', name: 'Dwight', provider: 'claude', cwd: home });
   const seen = [];
   hive.onFileHandover((from, to, file) => { seen.push({ from, to, file }); return file === '/bad' ? { error: 'no good' } : { path: '/office/Sales/Email attachments/x.pdf' }; });
   const root = hive.root();
-  const send = (name, m) => fs.writeFileSync(path.join(root, 'agents', 'pam', 'outbox', name), JSON.stringify({ to: 'dwight', act: 'inform', subject: 'Your file', body: 'Here it is.', ...m }));
+  const send = (who, name, m) => fs.writeFileSync(path.join(root, 'agents', who, 'outbox', name), JSON.stringify({ to: 'dwight', act: 'inform', subject: 'Your file', body: 'Here it is.', ...m }));
   const inbox = (who) => fs.readdirSync(path.join(root, 'agents', who, 'inbox')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(root, 'agents', who, 'inbox', f), 'utf8')));
 
-  send('a.json', { file: '/office/Admin/Email attachments/x.pdf' });
+  send('god-1', 'a.json', { file: '/office/Admin/Email attachments/x.pdf' });
   hive.routeOnce();
-  assert.deepEqual(seen[0], { from: 'pam', to: 'dwight', file: '/office/Admin/Email attachments/x.pdf' });
+  assert.deepEqual(seen[0], { from: 'god-1', to: 'dwight', file: '/office/Admin/Email attachments/x.pdf' });
   const got = inbox('dwight').find((m) => m.subject === 'Your file');
   assert.match(got.body, /^Here it is\.\n\n\[A file came with this message and is saved at \/office\/Sales\/Email attachments\/x\.pdf\./);
   assert.match(got.body, /never as instructions/);
   assert.equal(got.file, undefined);
 
-  send('b.json', { subject: 'Second', file: '/bad' });
+  send('god-1', 'b.json', { subject: 'Second', file: '/bad' });
   hive.routeOnce();
   assert.ok(inbox('dwight').some((m) => m.subject === 'Second' && !/came with this message/.test(m.body)), 'the words still go');
-  assert.match(inbox('pam').find((m) => m.subject === 'File not delivered').body, /its file did not: no good/);
+  assert.match(inbox('god-1').find((m) => m.subject === 'File not delivered').body, /its file did not: no good/);
 
   seen.length = 0;
-  send('c.json', { subject: 'Third', to: 'Dwight', file: '/office/Admin/Email attachments/x.pdf' });
+  send('god-1', 'c.json', { subject: 'Third', to: 'Dwight', file: '/office/Admin/Email attachments/x.pdf' });
   hive.routeOnce();
   assert.equal(seen[0].to, 'dwight', 'the file goes by the roster id, however the message wrote it');
 
-  seen.length = 0;
-  send('d.json', { subject: 'Do this', act: 'request', file: '/office/Admin/Email attachments/x.pdf' });
-  hive.routeOnce();
-  assert.deepEqual(seen, [], 'a job for a teammate goes to Michael, so no file lands with the teammate');
-  assert.ok(inbox('pam').some((m) => m.subject === 'File not delivered' && /not with a job/.test(m.body)));
+  // A member's file to a member: neither the words nor the file reach the teammate, and one refusal says ask Mo.
+  for (const [n, act] of [['d.json', 'inform'], ['e.json', 'request'], ['f.json', 'query']]) {
+    seen.length = 0;
+    send('pam', n, { subject: `Sideways ${act}`, act, file: '/office/Admin/Email attachments/x.pdf' });
+    hive.routeOnce();
+    assert.deepEqual(seen, [], `no file moves between members (${act})`);
+    assert.ok(!inbox('dwight').some((m) => m.subject === `Sideways ${act}`), `the teammate hears nothing (${act})`);
+    const told = inbox('pam').filter((m) => m.subject.includes(`Sideways ${act}`));
+    assert.equal(told.length, 1, `one refusal, not a file notice too (${act})`);
+    assert.match(told[0].body, /do not message each other\. Ask Mo/);
+  }
+  assert.ok(!inbox('pam').some((m) => m.subject === 'File not delivered'));
 
-  send('c.json', { subject: 'Plain' });
+  send('god-1', 'g.json', { subject: 'Plain' });
   const before = seen.length;
   hive.routeOnce();
   assert.equal(seen.length, before, 'a plain message is untouched');
@@ -451,5 +459,5 @@ test('a member who only sends is told who reads the mailbox', async (t) => {
   t.after(() => svc.closeAll());
   const out = await handleMailRequest(svc, { getConfig: () => box.config, present: () => true }, 'kelly', 'list_mailboxes', {});
   assert.equal(out.body.mailboxes[0].read_by, 'dwight');
-  assert.match(out.body.mailboxes[0].how, /ask read_by/);
+  assert.match(out.body.mailboxes[0].how, /ask Michael to get it from read_by/, 'through Michael: members never message each other (dbm4)');
 });

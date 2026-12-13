@@ -29,24 +29,24 @@ async function floor(t) {
   return hive;
 }
 
-test('a request to a teammate\'s id written with capitals still goes to Michael', async (t) => {
+test('a message from a member to a teammate id written with capitals is still refused', async (t) => {
   // Value: protects=only Michael assigns work; fails_when=an agent writes "Pam" for pam and the request lands in her inbox; why_new=routeMessage looked the target up by its raw id; seam=the real HiveManager
   const hive = await floor(t);
   hive.send({ to: 'Pam', act: 'request', subject: 'Chase the Northwind invoice', body: 'Please.' }, 'oscar');
   hive.send({ to: 'PAM', act: 'propose', subject: 'Take the supplier call', body: 'Can you?' }, 'oscar');
   assert.equal(hive.inbox('pam').length, 0, 'nothing reaches Pam directly');
-  const michael = hive.inbox('god').map((m) => m.subject);
-  assert.deepEqual(michael.filter((s) => s.startsWith('[handoff: Oscar asked')).length, 2);
-  // A question for a fact still goes straight to her, under her own id.
-  hive.send({ to: 'Pam', act: 'query', subject: 'Which supplier?', body: '?' }, 'oscar');
+  assert.equal(hive.inbox('god').length, 0, 'and nothing is forwarded');
+  assert.equal(hive.inbox('oscar').filter((m) => m.subject.startsWith('Not sent: ')).length, 2);
+  // Michael writing her id with capitals still reaches her, under her own id.
+  hive.send({ to: 'Pam', act: 'query', subject: 'Which supplier?', body: '?' }, 'god');
   assert.deepEqual(hive.inbox('pam').map((m) => m.subject), ['Which supplier?']);
 });
 
 test('"Prep" bounces to Michael just like "prep" does', async (t) => {
   // Value: protects=mail for the send-only prep assistant never rots unread in its inbox; fails_when=a capital letter gets past the assistant check; why_new=review on #533; seam=the real HiveManager
   const hive = await floor(t);
-  hive.send({ to: 'prep', act: 'inform', subject: 'one', body: 'x' }, 'oscar');
-  hive.send({ to: 'Prep', act: 'inform', subject: 'two', body: 'x' }, 'oscar');
+  hive.send({ to: 'prep', act: 'inform', subject: 'one', body: 'x' }, 'god');
+  hive.send({ to: 'Prep', act: 'inform', subject: 'two', body: 'x' }, 'god');
   assert.equal(hive.inbox('prep').length, 0);
   const bounced = hive.inbox('god').map((m) => m.subject).filter((s) => s.includes('send-only prep assistant'));
   assert.equal(bounced.length, 2);

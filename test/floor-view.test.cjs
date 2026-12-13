@@ -75,47 +75,37 @@ function freshRun(saved, body) {
   return JSON.parse(execFileSync(process.execPath, ['-e', script], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' }));
 }
 
-test('the floor has a GRAPH view, remembered like the others', () => {
-  const r = freshRun({ 'cth.floorView': 'graph' }, `
+test('the floor has a BOARDS view, remembered like the others; a saved graph view falls back to the office', () => {
+  const r = freshRun({ 'cth.floorView': 'boards' }, `
     const first = store.getState().floorView;
     store.getState().setFloorView('office');
     return { first, saved: mem['cth.floorView'] };`);
-  assert.deepEqual(r, { first: 'graph', saved: 'office' });
-  const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /\{floorView === 'graph' && \(\s*<MemoryGraphPanel godId=\{godId\} onJumpToMemory=\{\(id\) => useStore\.getState\(\)\.openAgentMemory\(id\)\} \/>/);
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /tab\('graph', t\('floorView\.graph'\)\)/);
-});
-
-test('clicking an agent in the graph opens its memory on Michael\'s panel', () => {
-  const r = freshRun({ 'cth.agents': JSON.stringify([{ id: 'god', name: 'Michael', isGod: true }, { id: 'oscar', name: 'Oscar' }]) }, `
-    store.getState().select('oscar');
-    store.getState().openAgentMemory('oscar');
-    const st = store.getState();
-    return { selected: st.selectedId, tab: st.ccTabRequest.tab, focus: st.memoryFocusRequest.agentId };`);
-  assert.deepEqual(r, { selected: 'god', tab: 'memory', focus: 'oscar' });
-  const cc = read('src/renderer/src/components/CommandCenterPanel.tsx');
-  assert.match(cc, /if \(memoryFocusRequest\) setSelectedMemoryAgent\(memoryFocusRequest\.agentId\);/);
-  assert.doesNotMatch(cc, /MemoryGraphPanel|key: 'graph'/);
+  assert.deepEqual(r, { first: 'boards', saved: 'office' });
+  const old = freshRun({ 'cth.floorView': 'graph' }, `return { first: store.getState().floorView, last: store.getState().lastFixedView };`);
+  assert.deepEqual(old, { first: 'office', last: 'office' }, 'Who talks to whom is gone; its saved view opens the office');
+  assert.match(read('src/renderer/src/App.tsx'), /\{floorView === 'boards' && <BoardsView \/>\}/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /tab\('boards', t\('floorView\.boards'\)\)/);
+  assert.doesNotMatch(read('src/renderer/src/App.tsx'), /MemoryGraphPanel|'graph'/);
+  assert.doesNotMatch(read('src/renderer/src/components/CommandCenterPanel.tsx'), /'graph'/);
 });
 
 // Design v2: the explanation sits behind an info icon in each view's header
 // (fields first, DESIGN.md 2.6), not in a line above it.
-test('TASKS and GRAPH explain themselves behind an info icon', () => {
+test('TASKS explains itself behind an info icon', () => {
   assert.match(read('src/renderer/src/components/TasksKanban.tsx'), /<InfoTip text=\{t\('floorView\.tasksIntro'\)\} \/>/);
-  assert.match(read('src/renderer/src/components/MemoryGraphPanel.tsx'), /<InfoTip text=\{t\('floorView\.graphIntroShort'\)\} \/>/);
   for (const l of ['en']) {
     const j = JSON.parse(read(`src/renderer/src/i18n/locales/${l}.json`));
-    for (const k of ['tasksIntro', 'graphIntroShort']) assert.ok(j.floorView[k], `${l} ${k}`);
+    for (const k of ['tasksIntro']) assert.ok(j.floorView[k], `${l} ${k}`);
   }
 });
 
-test('Tasks and Who talks to whom take the whole window: the right column hides there and opening it goes back to the office', () => {
-  // Value: protects=the owner's 2026-10-03 ask (no side column on Tasks or the graph) without losing a person's terminal or a half written reply, and a click that opens the column still shows what was clicked; fails_when=the column shows on Tasks or the graph, is unmounted there, or select, openNeedsYou, openAgentMemory or a Michael tab request leaves the view on Tasks or the graph; why_new=owner ask; seam=source pins
+test('Tasks and Boards take the whole window: the right column hides there and opening it goes back to the office', () => {
+  // Value: protects=the owner's 2026-10-03 ask (no side column on Tasks or Boards) without losing a person's terminal or a half written reply, and a click that opens the column still shows what was clicked; fails_when=the column shows on Tasks or Boards, is unmounted there, or select, openNeedsYou, openAgentMemory or a Michael tab request leaves the view on Tasks or Boards; why_new=owner ask; seam=source pins
   const fs = require('node:fs');
   const path = require('node:path');
   const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
   const app = read('src/renderer/src/App.tsx');
-  // A file tab keeps the column beside it (open-file-tab.md, F1); Tasks and the graph still hide it.
+  // A file tab keeps the column beside it (open-file-tab.md, F1); Tasks and Boards still hide it.
   // Pulse hides it like Tasks (owner, 2026-10-15).
   assert.match(app, /const columnView = floorView === 'office' \|\| floorView === 'file';\s*const columnShown = columnOpen && columnView;/);
   assert.match(app, /\{columnFull && \(\n\s+<SidebarSplitter/);

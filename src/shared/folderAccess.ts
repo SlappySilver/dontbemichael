@@ -429,7 +429,7 @@ export function memberWallDecision(hiveRoot: string, agentId: string, tool: stri
   const inside = insideFn(caseInsensitive);
   const git = resolve(hiveRoot, '.git');
   if (inside(git, target)) {
-    return { deny: true, reason: 'The hive\'s git history keeps every team member\'s notes, so it is closed to everyone. To learn what a teammate knows, send them a "query" message.' };
+    return { deny: true, reason: 'The hive\'s git history keeps every team member\'s notes, so it is closed to everyone. To learn what a teammate knows, ask the office manager, who sends them a "query" message.' };
   }
   const agents = resolve(hiveRoot, 'agents');
   const same = (a: string, b: string): boolean => (caseInsensitive ? a.toLowerCase() === b.toLowerCase() : a === b);
@@ -438,14 +438,14 @@ export function memberWallDecision(hiveRoot: string, agentId: string, tool: stri
     const late = roster.members.filter((id) => id && !same(id, agentId) && !walled.some((w) => same(w, id)));
     if (late.length) {
       const names = late.map(nameOf).join(', ');
-      return { deny: true, reason: `${names} joined after this session started, so a search over every team member's folder could reach their notes. Search a folder that holds only your own files or the shared ones (the board, the task list), or ask ${late.length === 1 ? 'them' : 'each of them'} with a "query" message. Your next session covers them.` };
+      return { deny: true, reason: `${names} joined after this session started, so a search over every team member's folder could reach their notes. Search a folder that holds only your own files or the shared ones (the board, the task list), or ask the office manager, who sends ${late.length === 1 ? 'them' : 'each of them'} a "query" message. Your next session covers them.` };
     }
   }
   if (!inside(agents, target)) return { deny: false };
   const owner = relative(agents, resolve(target)).split(/[\\/]/)[0];
   if (!owner || same(owner, agentId)) return { deny: false };
   const name = nameOf(owner);
-  return { deny: true, reason: `That is ${name}'s own folder: their notes, memory and inbox are theirs alone. To learn what ${name} knows, send them a "query" message.` };
+  return { deny: true, reason: `That is ${name}'s own folder: their notes, memory and inbox are theirs alone. To learn what ${name} knows, ask the office manager, who sends them a "query" message (team members never message each other).` };
 }
 
 /** A team member's shell reads no other agent's session scratch folder

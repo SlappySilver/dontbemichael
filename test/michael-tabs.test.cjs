@@ -85,8 +85,8 @@ test('Michael\'s panel has no Tasks tab; a request for it opens the floor\'s Tas
   const keys = [...block[1].matchAll(/key: '([a-z-]+)'/g)].map((m) => m[1]);
   assert.ok(!keys.includes('tasks'));
   assert.doesNotMatch(src, /<TasksKanban/);
-  // 'tasks' and 'graph' both became floor views.
-  assert.match(src, /if \(ccTabRequest\.tab === 'tasks' \|\| ccTabRequest\.tab === 'graph'\) \{ useStore\.getState\(\)\.setFloorView\(ccTabRequest\.tab\); return; \}/);
+  // 'tasks' and 'boards' are floor views (Who talks to whom is gone, round dbm4).
+  assert.match(src, /if \(ccTabRequest\.tab === 'tasks' \|\| ccTabRequest\.tab === 'boards'\) \{ useStore\.getState\(\)\.setFloorView\(ccTabRequest\.tab\); return; \}/);
 });
 
 test("Michael's schedule tab is the office schedule; his own jobs are on Capabilities (owner, 2026-09-26)", () => {

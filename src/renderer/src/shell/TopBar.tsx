@@ -118,7 +118,7 @@ export function ViewTabs() {
       {tab('office', t('floorView.office'))}
       {tab('tasks', t('floorView.tasks'))}
       {tab('pulse', t('floorView.pulse'))}
-      {tab('graph', t('floorView.graph'))}
+      {tab('boards', t('floorView.boards'))}
       {/* Files opened from a reply or a card (docs/designs/open-file-tab.md):
           after a hairline, each a select button and a close button side by
           side. They shrink to fit (DD2); the fixed tabs and Needs you never move. */}

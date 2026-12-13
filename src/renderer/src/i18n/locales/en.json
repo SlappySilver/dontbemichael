@@ -172,7 +172,7 @@
     "workStyleWhy": {
       "sendingSetting": "Some jobs said to keep every reply as a draft, even when your Sending setting on the Access tab allows more. Replies now go out the way that setting says.",
       "pamInboxZero": "Emails that were read and left in the inbox piled up, so the ones still waiting were easy to miss. Every email now gets an outcome and leaves the inbox, and nothing is deleted.",
-      "askTeammates": "Questions a teammate could answer went to the office manager first, which was slower. Members now ask the teammate who has the answer, and the office manager only when they cannot help.",
+      "askTeammates": "Members used to ask each other for facts. Now members never message each other: anything one needs from another role goes through the office manager, who directs the work.",
       "customerLists": "No one kept a full list of the customers the office has won, so \"who are our customers\" had no clear answer. Sales now keeps that list, and Marketing keeps which customers may be named in public."
     },
     "mailTitle": "{{name}} wants to send an email",
@@ -1202,29 +1202,6 @@
     "show": "Show",
     "hide": "Hide"
   },
-  "memoryGraph": {
-    "refresh": "Refresh",
-    "loadingMemory": "loading memory…",
-    "messageLinks": "{{count}} message links",
-    "noMemory": "No memory recorded yet.",
-    "rangeLabel": "Time range",
-    "range": {
-      "1h": "Last 1 hour",
-      "4h": "Last 4 hours",
-      "8h": "Last 8 hours",
-      "1d": "Last 1 day",
-      "3d": "Last 3 days",
-      "1w": "Last 1 week",
-      "2w": "Last 2 weeks",
-      "1m": "Last 1 month"
-    },
-    "noMessagesInRange": "No messages between your team in this time range.",
-    "pair": "{{a}} and {{b}}",
-    "messagesCount": "{{count}} messages",
-    "last": "Last: {{subject}}",
-    "legendPerson": "Person",
-    "legendMessages": "Messages"
-  },
   "integrations": {
     "mcpKind": "MCP server with a token",
     "errLabel": "Give it a label.",
@@ -1441,10 +1418,19 @@
     "label": "What the main area shows",
     "office": "Office",
     "tasks": "Tasks",
-    "graph": "Who talks to whom",
+    "boards": "Boards",
     "tasksIntro": "Every job the team has, by stage. A ? means it waits on you: answer it on Needs you. Click a card for the details.",
-    "graphIntroShort": "Each circle is a person, each line the messages between them. Click a person to open their memory; drag to pin.",
     "pulse": "Pulse"
+  },
+  "boards": {
+    "empty": "Boards appear here when a manager uses helpers on a job.",
+    "manager": "Manager",
+    "report": "Report written",
+    "noReport": "No report yet",
+    "plan": "Plan",
+    "reportFile": "Report",
+    "open": "Open {{name}}",
+    "loading": "Reading the boards..."
   },
   "fileTab": {
     "close": "Close {{name}}",
@@ -1970,6 +1956,9 @@
   },
   "studio": {
     "summary": "{{count}} people in the office",
+    "helpers_one": "{{count}} helper",
+    "helpers_other": "{{count}} helpers",
+    "helperKind": { "scout": "Scout", "builder": "Builder", "helper": "Helper" },
     "officeManager": "Office Manager",
     "runningTheOffice": "Running the office",
     "delegated": "delegated",

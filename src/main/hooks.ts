@@ -22,7 +22,7 @@ import type { HarnessConfig } from './config';
 import type { ControlRegistry } from './control';
 import type { CircuitBreaker } from './breaker';
 import { claudeProjectsRoot, inClaudeProjects, projectDir } from './transcript';
-import { HOOK_PATH_UNCHECKED, HOOK_SENDER_UNCHECKED, MAX_HOOK_FRAME_BYTES, TERMINAL_PROMPT_TYPES, batchToolUseIds, isTerminalPrompt, validateHookEvent } from '../shared/hookEvents';
+import { HOOK_PATH_UNCHECKED, HOOK_SENDER_UNCHECKED, MAX_HOOK_FRAME_BYTES, TERMINAL_PROMPT_TYPES, agentModel, batchToolUseIds, isTerminalPrompt, validateHookEvent } from '../shared/hookEvents';
 export { TERMINAL_PROMPT_TYPES, isTerminalPrompt };
 import { resolveGodName } from '../shared/godIdentity';
 import { ownValue } from '../shared/ownValue';
@@ -114,6 +114,7 @@ import { ownerQuestionsContext, ownerRequestsContext, stuckCardsContext } from '
 import { lastAssistantLine, lastAssistantText, type SaidLine } from './transcriptText';
 import { stopReasonFor, type OfficeStopReason } from '../shared/officeBreak';
 import { RESTARTED_NOTE } from '../shared/upkeep';
+import { OfficeGate } from './officeGate';
 
 /** An MCP tool, or Claude Code's tools for MCP resources. */
 function isMcpCall(tool: string | undefined): boolean {
@@ -137,6 +138,9 @@ interface HookPayload {
   agent_id?: string | null;
   /** Set by the shim when the call came from a Task subagent of agent_id. */
   subagent_id?: string;
+  /** PostToolUse of an Agent/Task call (shim): the helper's own id, and whether it was launched in the background. */
+  helper_agent_id?: string;
+  helper_async?: boolean;
   session_id?: string;
   transcript_path?: string;
   /** Status-line payloads only: the session's live context accounting. */
@@ -538,7 +542,12 @@ export class HookServer {
     // but its own finish, transcript and session are not the agent's: a
     // subagent stopping must not mark the agent idle or replace its transcript.
     const subagent = typeof p.subagent_id === 'string' && p.subagent_id.length > 0;
-    if (subagent && event === 'SubagentStop') return {};
+    if (subagent && event === 'SubagentStop') { if (agentId) this.helperLife(agentId, 'HelperEnd', p.subagent_id!); return {}; }
+    // A manager resuming a helper (SendMessage to its id) runs it again, in the background.
+    if (event === 'PreToolUse' && agentId && !subagent && p.tool_name === 'SendMessage') {
+      const to = (p.tool_input as { to?: unknown } | undefined)?.to;
+      if (typeof to === 'string') this.helperLife(agentId, 'HelperResume', to);
+    }
     this.onEvent?.(agentId, event, p.message, p.tool_name, subagent);
     // Before any early return below (SessionStart and Stop usually return early).
     if (agentId && !subagent && event !== 'Notification' && this.stuckEpisodes.has(agentId)) this.stuckProgress(agentId, event);
@@ -668,6 +677,9 @@ export class HookServer {
       }
     }
 
+    // The office gates' job ends at the manager's Stop unless a helper still runs (officeGate.ts); Stop returns
+    // below before the gate, so it is fed here. A new prompt and a new session reach the gate further down.
+    if (agentId && !subagent && event === 'Stop') this.officeGate.decide({ agentId, isGod: this.isGod(agentId), subagent: false, event, toolName: '', cwd: '', boardsRoots: [], memoryRoots: [] });
     if ((event === 'Stop' || event === 'SubagentStop') && agentId) {
       // Respect any upstream Stop hook that already re-entered this boundary.
       if (p.stop_hook_active) { this.emit(agentId, event, p); return {}; }
@@ -701,6 +713,33 @@ export class HookServer {
             permissionDecisionReason: d.reason ?? 'Denied by operator.'
           }
         };
+      }
+    }
+
+    // Office gates (officeGate.ts): a member who started helpers keeps the order scouts, builders, delivery.
+    if (agentId) {
+      let og: { deny: boolean; reason?: string } = { deny: false };
+      try {
+        const me = this.hive.registry().agents?.[agentId];
+        const cwd = me?.cwd || p.cwd;
+        const root = this.hive.root();
+        if (cwd) {
+          og = this.officeGate.decide({
+            agentId, isGod: this.isGod(agentId), subagent, event, toolName: p.tool_name ?? '',
+            toolInput: event === 'PostToolBatch' ? p.tool_calls : p.tool_input, toolUseId: p.tool_use_id, cwd,
+            boardsRoots: root ? [join(cwd, 'boards'), join(root, 'agents', agentId, 'boards')] : [join(cwd, 'boards')],
+            memoryRoots: root ? [join(root, 'agents', agentId)] : [], source: typeof p.source === 'string' ? p.source : undefined,
+            background: event === 'PostToolUse' && p.helper_async === true
+          });
+        }
+      } catch (e) { console.warn('[officeGate] unreadable office, allowing:', e); }
+      if (og.deny && event === 'PreToolUse') {
+        this.emitRefused(agentId, event, p);
+        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: og.reason ?? 'Refused by the office order.' } };
+      }
+      if (!subagent && (p.tool_name === 'Agent' || p.tool_name === 'Task') && typeof p.tool_use_id === 'string') {
+        if (event === 'PreToolUse') this.helperInputs.set(p.tool_use_id, p.tool_input);
+        if (event === 'PostToolUse' && typeof p.helper_agent_id === 'string') this.helperIds.set(p.helper_agent_id, { agentId, toolUseId: p.tool_use_id });
       }
     }
 
@@ -1351,6 +1390,22 @@ export class HookServer {
    *  still stuck. It ends when the member moves on, so there is one automatic
    *  restart per episode and no raise and withdraw loop on Ask me. timedOut:
    *  Michael heard the new session never started, so a late start is news too. */
+  /** The office gates (officeGate.ts): helper order for a member who started helpers. */
+  private officeGate = new OfficeGate((l) => console.warn(l));
+  /** Helpers: each Agent/Task call's input (by its tool_use_id) and each helper's own id -> its manager and launch.
+   *  shortcut: kept for the app's life (a few hundred bytes per helper); prune if offices run thousands of helpers. */
+  private helperInputs = new Map<string, unknown>();
+  private helperIds = new Map<string, { agentId: string; toolUseId: string }>();
+
+  /** The one place a helper's run is told to both readers (the gate and the floor): it ended (its own
+   *  SubagentStop, for one that ran in the background) or its manager resumed it with SendMessage. A foreground
+   *  helper's SubagentStop comes before its PostToolUse, so its id is not known yet and it ends at PostToolUse. */
+  private helperLife(agentId: string, event: 'HelperEnd' | 'HelperResume', helperId: string): void {
+    const h = this.helperIds.get(helperId);
+    if (!h || h.agentId !== agentId) return;
+    this.officeGate.decide({ agentId, isGod: this.isGod(agentId), subagent: false, event, toolName: 'Agent', toolUseId: h.toolUseId, cwd: '', boardsRoots: [], memoryRoots: [] });
+    this.emit(agentId, event, { tool_name: 'Agent', tool_use_id: h.toolUseId, tool_input: this.helperInputs.get(h.toolUseId) });
+  }
   private stuckEpisodes = new Map<string, { at: number; text: string; restarted: boolean; confirmed: boolean; escalated: boolean; timedOut?: boolean }>();
   /** agentId → when the app last restarted it for a prompt; outlives the episode. */
   private stuckRestartAt = new Map<string, number>();
@@ -1671,7 +1726,9 @@ export class HookServer {
       notificationType: p.notification_type,
       source: p.source,
       message: p.message,
-      detail: event === 'PreToolUse' && !refused ? toolLine(p.tool_name, p.tool_input) : undefined,
+      detail: (event === 'PreToolUse' || event === 'HelperResume') && !refused ? toolLine(p.tool_name, p.tool_input) : undefined,
+      model: (event === 'PreToolUse' || event === 'HelperResume') && !refused ? agentModel(p.tool_name, p.tool_input) : undefined,
+      background: event === 'PostToolUse' && p.helper_async === true ? true : undefined,
       blocked
     };
     if (!validateHookEvent(payload)) {

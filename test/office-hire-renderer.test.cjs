@@ -36,7 +36,7 @@ function freshRun(saved, body) {
       }
     };
     globalThis.localStorage = storage;
-    const real = ['store/store', 'store/config', 'scene/office/cast'];
+    const real = ['store/store', 'store/config', 'store/helpers', 'scene/office/cast'];
     const orig = Module._load;
     Module._load = function (req, parent, isMain) {
       if (req.startsWith('@/')) {
