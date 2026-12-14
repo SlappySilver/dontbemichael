@@ -131,7 +131,7 @@ test('the program mark is a link on the platform\'s right side, over the pods, o
   assert.ok(at > stage.indexOf('<Platform T={T} />') && at < stage.indexOf('<DayLight hour={hour} dark={dark} />'), 'over the scene SVG, under the day\'s light');
   assert.ok(at > stage.indexOf('if (plan.compact) {'), 'not in the compact grid');
   const link = stage.slice(stage.lastIndexOf('{(() => {', at), at + 700);
-  assert.match(link, /const \[x, y\] = P\(5, 4\.6, -13\);/, 'from near the front corner of the right side, low in its band');
+  assert.match(link, /const \[x, y\] = P\(FLOOR_A, FLOOR_A - 0\.4, -13\);/, 'from near the front corner of the right side, low in its band');
   assert.match(link, /<a href=\{PROGRAM_URL\} target="_blank" rel="noreferrer" className="cth-st-mark"[\s\S]{0,120}<title>\{PROGRAM_TITLE\}<\/title>/, 'opens in the browser through the window open handler');
   assert.match(link, /<text direction="ltr"/, 'set on its baseline in SVG, never reversed in Arabic');
   assert.match(link, /matrix\(1 -0\.5 0 1 \$\{x\} \$\{y\}\)/, 'along the side\'s 2:1 slope');
@@ -153,7 +153,7 @@ test('the author mark mirrors the program mark on the platform\'s left side, ope
   const at = stage.indexOf('<a href={AUTHOR_URL}');
   assert.ok(at > stage.indexOf('<a href={PROGRAM_URL}') && at < stage.indexOf('<DayLight hour={hour} dark={dark} />'), 'in the mark SVG, under the day\'s light');
   const link = stage.slice(stage.lastIndexOf('{(() => {', at), at + 700);
-  assert.match(link, /const \[x, y\] = P\(4\.6, 5, -13\);/, 'ends near the front corner of the left side, at the program mark\'s height');
+  assert.match(link, /const \[x, y\] = P\(FLOOR_A - 0\.4, FLOOR_A, -13\);/, 'ends near the front corner of the left side, at the program mark\'s height');
   assert.match(link, /<a href=\{AUTHOR_URL\} target="_blank" rel="noreferrer" className="cth-st-mark"[\s\S]{0,120}<title>\{AUTHOR_TITLE\}<\/title>/);
   assert.match(link, /matrix\(1 0\.5 0 1 \$\{x\} \$\{y\}\)/, 'along the left side\'s 2:1 slope');
   assert.match(link, /<text direction="ltr" textAnchor="end"/, 'set on its baseline, ending at the corner, never reversed in Arabic');

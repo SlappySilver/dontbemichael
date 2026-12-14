@@ -2,12 +2,24 @@
  * Where everyone sits in the studio (branding/DESIGN.md 8.9): departments, not
  * seats. Each department gets one pod on the ring around Michael's glass pod; a
  * pod holds up to four desks. Past nine pods (one for every kind of department),
- * or 28 people, the Office view switches to a compact grid instead of crowding
+ * or 36 people, the Office view switches to a compact grid instead of crowding
  * the ring.
  */
 import type { DepartmentName } from '@/design/tokens';
 import { OFFICE_ROLES, departmentOf as sharedDepartmentOf } from '@shared/officeRoles';
-import { G, P, type Pt } from './iso';
+import { CX, CY, G, P, S, STAGE_H, STAGE_W, type Pt } from './iso';
+
+import type { FloorSpots } from '@shared/floorSpots';
+export type { FloorSpots };
+
+/** A cubicle's floor, in grid cells: it holds the manager, three more desks and eight helper desks. */
+export const CUB_W = 5.6;
+export const CUB_D = 4;
+/** Stage px from a cubicle's centre to just past its back wall (up) or front corner (down): where a card starts. */
+const CUB_UP = 192;
+const CUB_DOWN = 132;
+/** The window scale the room is laid out for. Cards keep their size in screen px, so in stage px they are 1 / FIT_K times larger. */
+export const FIT_K = 0.46;
 
 /** The fields layout needs from an agent. */
 export interface Seatable { id: string; character?: string; description?: string; sourceCard?: string; isGod?: boolean }
@@ -36,23 +48,28 @@ export interface Slot {
   dx: number; gap: number;            // card horizontal offset, and gap to the pod
 }
 
-/** Nine slots around Michael: the seven tuned against the approved reference
- *  screen, then Operations front left and the team pod front (owner,
- *  2026-10-03: an eighth department flipped a small office to the grid). The
- *  two front slots were placed in the studio lab with every card open. */
+/** The room (round dbm5, owner: "the office needs way more space"): nine walled
+ *  cubicles stand around Michael's glass office on a floor 13 cells out each
+ *  way. Slot x/y are stage px of a cubicle's centre (its manager's desk), given
+ *  as an offset from Michael. Cards above stand on the cubicle's back corner,
+ *  cards below under its front corner, so a card grows away from the office.
+ *  The positions were found by a search (tools in the round's board folder)
+ *  that keeps every cubicle, the hub, the channel row and every open label
+ *  card (at FIT_K) clear of each other by 14 px, then checked by test/floor-cubicles.test.cjs. */
+const slotAt = (rx: number, ry: number, mode: 'above' | 'below'): Slot => ({ x: CX + rx, y: CY + ry, mode, dx: 0, gap: mode === 'above' ? CUB_UP : CUB_DOWN });
 export const SLOTS: Slot[] = [
-  { x: 400, y: 335, mode: 'above', dx: -34, gap: 100 },   // 0 left, near
-  { x: 490, y: 245, mode: 'above', dx: -30, gap: 88 },    // 1 back left
-  { x: 660, y: 270, mode: 'above', dx: 84, gap: 92 },     // 2 back
-  { x: 765, y: 335, mode: 'above', dx: 66, gap: 74 },     // 3 back right
-  { x: 900, y: 460, mode: 'below', dx: -10, gap: 42 },    // 4 right
-  { x: 730, y: 540, mode: 'below', dx: 24, gap: 42 },     // 5 front right
-  { x: 270, y: 385, mode: 'above', dx: -30, gap: 80 },    // 6 far left
-  { x: 470, y: 590, mode: 'below', dx: -70, gap: 42 },    // 7 front left (operations)
-  { x: 615, y: 615, mode: 'above', dx: -40, gap: 60 }     // 8 front, card toward Michael (team)
+  slotAt(-452, -138, 'above'),   // 0 left, near
+  slotAt(37, -426, 'above'),     // 1 back
+  slotAt(519, -270, 'above'),    // 2 back right
+  slotAt(1040, -35, 'above'),    // 3 far right
+  slotAt(790, 119, 'below'),     // 4 right
+  slotAt(341, 201, 'below'),     // 5 front right
+  slotAt(-905, -60, 'above'),    // 6 far left
+  slotAt(-567, 129, 'below'),    // 7 front left (operations)
+  slotAt(-113, 263, 'below')     // 8 front, toward Michael (team)
 ];
 export const MAX_RING_DEPARTMENTS = SLOTS.length;
-export const MAX_RING_PEOPLE = 28;
+export const MAX_RING_PEOPLE = 36;
 
 /** Each department's preferred slot, so the office looks the same every day. */
 const PREFERRED: Partial<Record<DepartmentName, number>> = {
@@ -125,25 +142,38 @@ export function cardSize(members: number): { w: number; h: number } {
   return { w: members > 1 ? CARD_W_WIDE : CARD_W, h: CARD_H + CARD_ROW_H * (members - 1) };
 }
 
-/** Stage px of a pod's label card (top-left) and its stem. */
+/** Stage px of a pod's label card (top-left) and its stem. The card keeps its
+ *  screen size while the stage scales (StudioStage), so it is centred on its
+ *  slot at the scale the room is laid out for (FIT_K). */
 export function cardRect(slot: Slot, members: number): { left: number; top: number; w: number; h: number; stem: { x: number; y1: number; y2: number } } {
   const { w, h } = cardSize(members);
-  const left = slot.x + slot.dx - w / 2;
+  const left = slot.x + slot.dx - w / (2 * FIT_K);
   const top = slot.mode === 'above' ? slot.y - slot.gap - h : slot.y + slot.gap;
-  const sx = Math.min(Math.max(slot.x, left + 16), left + w - 16);
+  const sx = Math.min(Math.max(slot.x, left + 16 / FIT_K), left + w / FIT_K - 16 / FIT_K);
   const stem = slot.mode === 'above'
     ? { x: sx, y1: top + h, y2: slot.y - 76 }
     : { x: sx, y1: top, y2: slot.y + 36 };
   return { left, top, w, h, stem };
 }
 
+/** The stage-px box an open card covers at the scale the room is laid out for. Above its slot it hangs from its bottom edge, below it from its top edge, so it always grows away from the cubicle. */
+export function cardBox(slot: Slot, members: number): Box {
+  const { left, top, w, h } = cardRect(slot, members);
+  const k = FIT_K;
+  return slot.mode === 'above'
+    ? { l: left, t: top + h - h / k, r: left + w / k, b: top + h }
+    : { l: left, t: top, r: left + w / k, b: top + h / k };
+}
+
 /* ── Channel spots (docs/designs/floor-channel-posts.md) ───────────────────── */
 
-export const POST_GY = 4.4;
+/** The platform reaches this many cells out from Michael on each side. */
+export const FLOOR_A = 13.5;
+export const POST_GY = FLOOR_A - 0.6;
 
 /** The channel row along the platform's front left edge, in grid x: it starts
  *  at the corner and ends left of Michael's hub card. */
-export const ROW_START = -4.6;
+export const ROW_START = -FLOOR_A + 0.4;
 export const ROW_END = 0.8;
 /** Between two spots, and between two objects in one spot. */
 export const SPOT_GAP = 1.3;
@@ -192,109 +222,221 @@ export const HUB: Pt = [0, 0];
 /** Stage px of Michael's hub card, under his glass pod. 212 px wide so its
  *  five board counts' labels never touch ("Blocked" is 38.5 px at 10 px;
  *  design review 2026-10-18, 3A). */
-export const HUB_CARD = { left: 447, top: 494, w: 212 };
+export const HUB_CARD = { left: CX - 98, top: CY + 69, w: 212 };
 /** Where an escalation leaves the stage, toward the Needs you board. */
-export const EXIT: Pt = [1056, 196];
+export const EXIT: Pt = [STAGE_W - 120, CY - 760];
 /** The top of Michael's pod, where his tokens start. */
 /** Where things leave Michael's office from: above his desk. */
 export const HUB_TOP: Pt = P(0, -0.2, 100);
 
-/* ── A manager's helpers (round dbm4) ─────────────────────────────────────── */
+/* ── Cubicles and a manager's helpers (round dbm5) ───────────────────────── */
 
 /** Most helpers drawn beside one manager; the rest show as "+N". */
 export const MAX_HELPER_SEATS = 8;
 
-/** Stage-px boxes (relative to a floor point) that the helper layout keeps clear. */
+/** Stage-px boxes (relative to a floor point). */
 export interface Box { l: number; t: number; r: number; b: number }
 const HELPER_BOX = { l: -34, t: -62, r: 34, b: 16 };   // a helper: desk, person
 const HELPER_FOOT = { l: -36, t: -24, r: 36, b: 16 };  // against another helper only (people stand behind desks)
-const LABEL_BOX = { l: -38, t: -9, r: 38, b: 7 };      // the "N helpers" line
-const CHANNEL_BOX: Box = { l: 40, t: 430, r: 450, b: 625 };   // the mailbox and chat posts and their tags, front left
-const CHIP_BOX = { l: -50, t: -100, r: 50, b: -50 };    // a quiet pod's chip, over its monitors
 /** One pod as the helper layout sees it: where, how many people, and whether its label card is open (someone is working). */
 export interface HelperPod { slot: Slot; members: number; open: boolean }
-const FLOOR = { l: 14, t: 40, r: 1046, b: 800 };       // the stage, with a margin
-const PITCH_X = 76; const PITCH_Y = 46;
-/** A helper sits within this reach of its manager's pod (stage px, y counted 1.6 times), so he is plainly his. */
-const REACH = 520;
 
 const shift = (b: Box, x: number, y: number): Box => ({ l: b.l + x, t: b.t + y, r: b.r + x, b: b.b + y });
 const hits = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
-/** A pod's floor (its diamond, centred 2 below its point: 80 wide by 40 high either side for one or two desks, 118 by 59 for up to four) as stepped boxes, so a helper may sit in the empty corners beside it. */
-export function podFloor(slot: { x: number; y: number }, members = 4): Box[] {
-  const hw = members <= 2 ? 80 : 118; const hh = hw / 2;
-  const out: Box[] = [];
-  for (let y = -hh; y < hh; y += 12) { const w = hw * (1 - Math.min(Math.abs(y), Math.abs(y + 12)) / hh); out.push({ l: -w, t: y + 2, r: w, b: y + 14 }); }
-  return out.map((b) => shift(b, slot.x, slot.y));
+
+/** Desk spots inside a cubicle, as grid offsets from its manager: a staggered
+ *  lattice of 66 x 40 stage px, nearest first, each desk point half a cell in
+ *  from the walls. The first three are the other members' desks, the next
+ *  MAX_HELPER_SEATS the helpers'. */
+const LATTICE: Pt[] = (() => {
+  const out: { sx: number; sy: number; g: Pt }[] = [];
+  const toGrid = (sx: number, sy: number): Pt => { const u = sx / S; const v = sy / (S / 2); return [(u + v) / 2, (v - u) / 2]; };
+  for (let r = -4; r <= 4; r++) for (let c = -6; c <= 6; c++) {
+    const sx = c * 66 + (r % 2 ? 33 : 0); const sy = r * 40;
+    if (!sx && !sy) continue;
+    const [gx, gy] = toGrid(sx, sy);
+    const inside = Math.abs(gx) <= CUB_W / 2 - 0.5 && Math.abs(gy) <= CUB_D / 2 - 0.5;
+    if (inside) out.push({ sx, sy, g: [gx, gy] });
+  }
+  out.sort((p, q) => Math.hypot(p.sx, p.sy * 1.6) - Math.hypot(q.sx, q.sy * 1.6) || p.sx - q.sx);
+  return out.map((o) => o.g);
+})();
+const MEMBER_SEATS = 3;
+
+/** One manager's walled cubicle section (grid units, like the pod's grid point). */
+export interface Cubicle {
+  key: string;                                            // the pod's key (dept-firstMemberId)
+  spot: string;                                           // the stable spot key: the department name, `${dept}#2` for its second pod
+  dept: DepartmentName;
+  box: { x: number; y: number; w: number; d: number };    // floor rectangle inside the walls
+  door: 'front' | 'left' | 'right';                       // the open side facing Michael's office: front = both lower edges (a cubicle behind him), left = the +gy edge, right = the +gx edge
+  manager: Pt;                                            // the manager's desk (the first member of the pod), centre of the cubicle
+  seats: Pt[];                                            // the other members' desks (three at most), around the manager
+  helperSeats: Pt[];                                      // MAX_HELPER_SEATS spots for helpers, around the manager, inside the box
+  plate: Pt;                                              // where the department label plate stands (front wall, middle)
+  label: Pt;                                              // where "N helpers" goes: inside the box, on its front edge
 }
-/** What a helper desk must stay off: its feet off every pod's floor and Michael's, its whole figure off every open label card (a quiet pod's chip instead) and the channel posts. Michael's own card only opens on hover and is left out. */
-export function helperObstacles(pods: readonly HelperPod[]): { floors: Box[]; cards: Box[] } {
-  const hub = P(0, 0);
-  const card = (p: HelperPod): Box => {
-    if (!p.open) return shift(CHIP_BOX, p.slot.x, p.slot.y); // a quiet pod shows only its chip
-    const r = cardRect(p.slot, p.members); return { l: r.left, t: r.top, r: r.left + r.w, b: r.top + r.h };
+
+/** A cubicle around a grid point. */
+export function cubicleAt(grid: Pt, key: string, dept: DepartmentName, spot = key): Cubicle {
+  const [gx, gy] = grid;
+  const at = (o: Pt): Pt => [gx + o[0], gy + o[1]];
+  const dx = -gx; const dy = -gy;                           // toward Michael
+  const door = dx > 0 && dy > 0 ? 'front' : dx >= dy ? 'right' : 'left';
+  return {
+    key, spot, dept, door,
+    box: { x: gx - CUB_W / 2, y: gy - CUB_D / 2, w: CUB_W, d: CUB_D },
+    manager: [gx, gy],
+    seats: LATTICE.slice(0, MEMBER_SEATS).map(at),
+    helperSeats: LATTICE.slice(MEMBER_SEATS, MEMBER_SEATS + MAX_HELPER_SEATS).map(at),
+    plate: [gx, gy + CUB_D / 2],
+    label: [gx + CUB_W / 2 - 1.2, gy + CUB_D / 2 - 0.3]  // the front edge's right end, clear of the plate in its middle
   };
-  return { floors: [...pods.flatMap((p) => podFloor(p.slot, p.members)), ...podFloor({ x: hub[0], y: hub[1] })], cards: [...pods.map(card), CHANNEL_BOX] };
 }
-/** True when a desk at stage point [x, y] clears every obstacle. */
-export const helperClear = (x: number, y: number, o: { floors: Box[]; cards: Box[] }): boolean =>
-  !o.floors.some((f) => hits(shift(HELPER_FOOT, x, y), f)) && !o.cards.some((c) => hits(shift(HELPER_BOX, x, y), c));
+
+/** The stable key of each pod's spot: the department name, `${dept}#2` for its second pod. Unlike `key` it does not change when members come and go. */
+export const spotKeys = (plan: StudioPlan<Seatable>): string[] => {
+  const seen = new Map<DepartmentName, number>();
+  return plan.pods.map((p) => { const n = (seen.get(p.dept) ?? 0) + 1; seen.set(p.dept, n); return n === 1 ? p.dept : `${p.dept}#${n}`; });
+};
+
+/** A cubicle's corners on the stage (floor and top of its walls, 60 px up), as a polygon. */
+const boxHull = ({ x, y, w, d }: Cubicle['box']): Pt[] => {
+  const corners: Pt[] = [P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)];
+  const top = corners.map(([px, py]) => [px, py - 60] as Pt);
+  return hullOf([...corners, ...top]);
+};
+export const cubicleHull = (c: Cubicle): Pt[] => boxHull(c.box);
+
+/** Gap in px between two convex polygons (negative when they overlap): the best separating axis. */
+function hullGap(A: Pt[], B: Pt[]): number {
+  let best = -Infinity;
+  for (const poly of [A, B]) for (let i = 0; i < poly.length; i++) {
+    const p = poly[i]; const q = poly[(i + 1) % poly.length];
+    const nx = q[1] - p[1]; const ny = p[0] - q[0]; const n = Math.hypot(nx, ny) || 1;
+    const pr = (X: Pt[]) => X.map((v) => (v[0] * nx + v[1] * ny) / n);
+    const a = pr(A); const b = pr(B);
+    best = Math.max(best, Math.min(...a) - Math.max(...b), Math.min(...b) - Math.max(...a));
+  }
+  return best;
+}
+function hullOf(all0: Pt[]): Pt[] {
+  const all = [...all0].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: Pt[] = []; for (const q of all) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  const up: Pt[] = []; for (const q of [...all].reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return [...lo.slice(0, -1), ...up.slice(0, -1)];
+}
+
+/** What a cubicle may never touch besides another cubicle: Michael's glass office, and the channel row on the front edge. */
+const FIXED_HULLS: Pt[][] = [
+  hullOf([-1.6, 1.6].flatMap((a) => [-1.6, 1.6].flatMap((b) => [P(a, b, 0), P(a, b, 112)]))),
+  hullOf([ROW_START - 0.4, ROW_END + 0.4].flatMap((gx) => [POST_GY - 0.5, POST_GY + 0.5].flatMap((gy) => [P(gx, gy, 0), P(gx, gy, 90)])))
+];
+/** Least clearance in stage px between two cubicles (the default layout keeps well over this). */
+export const CUB_GAP = 8;
+
+const boxAt = (x: number, y: number): Cubicle['box'] => ({ x, y, w: CUB_W, d: CUB_D });
+const onFloor = (x: number, y: number) => x >= -FLOOR_A && x + CUB_W <= FLOOR_A && y >= -FLOOR_A && y + CUB_D <= FLOOR_A;
+const free = (x: number, y: number, others: readonly Cubicle['box'][]) => {
+  const h = boxHull(boxAt(x, y));
+  return FIXED_HULLS.every((f) => hullGap(h, f) > 0) && others.every((o) => hullGap(h, boxHull(o)) >= CUB_GAP);
+};
+
+/** Drop a cubicle (by spot key) with its box's top-left near grid (x, y): snapped to whole cells, kept on the floor plate; null when it would overlap another cubicle in `all`, Michael's office or the channel row (the caller slides it back). */
+export function placeCubicle(all: readonly Cubicle[], spot: string, x: number, y: number): { x: number; y: number } | null {
+  const sx = Math.min(Math.max(Math.round(x), Math.ceil(-FLOOR_A)), Math.floor(FLOOR_A - CUB_W));
+  const sy = Math.min(Math.max(Math.round(y), Math.ceil(-FLOOR_A)), Math.floor(FLOOR_A - CUB_D));
+  return free(sx, sy, all.filter((c) => c.spot !== spot).map((c) => c.box)) ? { x: sx, y: sy } : null;
+}
+
+/** Each pod's cubicle centre in grid cells: a saved spot, else the default slot, else (collision) the nearest free whole cell. */
+function resolveSpots(plan: StudioPlan<Seatable>, spots: FloorSpots = {}): Pt[] {
+  const keys = spotKeys(plan);
+  const out: (Pt | null)[] = plan.pods.map(() => null);
+  const placed = (): Cubicle['box'][] => out.flatMap((o) => (o ? [boxAt(o[0] - CUB_W / 2, o[1] - CUB_D / 2)] : []));
+  // A saved spot counts only while it is on the floor and clear of Michael and the spots already taken: a bad save (a
+  // phone's move, which the PC cannot check) falls back to the default spot instead of drawing two cubicles in one place.
+  plan.pods.forEach((_, i) => { const s = spots[keys[i]]; if (s && onFloor(s.x, s.y) && free(s.x, s.y, placed())) out[i] = [s.x + CUB_W / 2, s.y + CUB_D / 2]; });
+  plan.pods.forEach((p, i) => {
+    if (out[i]) return;
+    const dx = p.grid[0] - CUB_W / 2; const dy = p.grid[1] - CUB_D / 2;
+    const others = placed();
+    if (onFloor(dx, dy) && free(dx, dy, others)) { out[i] = p.grid; return; } // the exact default grid point, no rounding
+    let best: Pt | null = null; let bd = Infinity;
+    for (let x = Math.ceil(-FLOOR_A); x + CUB_W <= FLOOR_A; x++) for (let y = Math.ceil(-FLOOR_A); y + CUB_D <= FLOOR_A; y++) {
+      const d = Math.hypot(x - dx, y - dy);
+      if (d < bd && free(x, y, others)) { best = [x + CUB_W / 2, y + CUB_D / 2]; bd = d; }
+    }
+    out[i] = best ?? p.grid;
+  });
+  return out as Pt[];
+}
+
+/** Every pod's cubicle, in the plan's order. A saved spot puts that cubicle's box top-left at its (x, y); the rest take their default slot. */
+export function cubicles(plan: StudioPlan<Seatable>, spots?: FloorSpots): Cubicle[] {
+  const keys = spotKeys(plan); const at = resolveSpots(plan, spots);
+  return plan.pods.map((p, i) => cubicleAt(at[i], `${p.dept}-${p.members[0].id}`, p.dept, keys[i]));
+}
+
+/** The plan with every pod's slot and grid moved to where its cubicle stands, for the helper-desk and label-card functions that read pod.slot. */
+export function withSpots<A extends Seatable>(plan: StudioPlan<A>, spots?: FloorSpots): StudioPlan<A> {
+  const cubs = cubicles(plan, spots);
+  return { ...plan, pods: plan.pods.map((p, i) => { const grid: Pt = cubs[i].manager; const [x, y] = P(grid[0], grid[1]); return { ...p, grid, slot: { ...p.slot, x, y } }; }) };
+}
+
+/** The floor's whole extent on the stage in px (platform diamond plus the walls above its back corner and the room under its front): the view clamps panning to it and centres on Michael at (CX, CY). */
+export const FLOOR_EXTENT = { x: CX - 2 * FLOOR_A * S - 5, y: CY - FLOOR_A * S - 25 - 60, w: 4 * FLOOR_A * S + 10, h: 2 * FLOOR_A * S + 110 + 60 };
+
+/** A convex polygon as stacked boxes 10 px high, so a desk box is tested against its real outline, not the corners around it. */
+function hullBands(h: Pt[]): Box[] {
+  const out: Box[] = [];
+  const top = Math.min(...h.map((q) => q[1])); const bottom = Math.max(...h.map((q) => q[1]));
+  for (let y = top; y < bottom; y += 10) {
+    const xs: number[] = [];
+    for (const yy of [y, y + 10]) h.forEach((q, i) => {
+      const r = h[(i + 1) % h.length]; const lo = Math.min(q[1], r[1]); const hi = Math.max(q[1], r[1]);
+      if (yy < lo || yy > hi) return;
+      if (hi === lo) xs.push(q[0], r[0]); else xs.push(q[0] + ((yy - q[1]) / (r[1] - q[1])) * (r[0] - q[0]));
+    });
+    if (xs.length) out.push({ l: Math.min(...xs), t: y, r: Math.max(...xs), b: y + 10 });
+  }
+  return out;
+}
+
 /** A helper desk's box when it stands at stage point [x, y]. */
 export const helperBox = (x: number, y: number): Box => shift(HELPER_BOX, x, y);
 
+/** Stage px of one pod's cubicle walls as a box, and its open card (or none when quiet): what another manager's helper desk must stay out of. */
+export function helperObstacles(pods: readonly HelperPod[], self = -1): { floors: Box[]; cards: Box[] } {
+  const floors: Box[] = []; const cards: Box[] = [];
+  pods.forEach((p, i) => {
+    if (i !== self) {
+      const c = cubicleAt(G(p.slot.x, p.slot.y), '', 'team'); const h = cubicleHull(c);
+      floors.push(...hullBands(h));
+    }
+    if (p.open) cards.push(cardBox(p.slot, p.members));
+  });
+  return { floors, cards };
+}
+/** True when a desk at stage point [x, y] clears every obstacle. */
+export const helperClear = (x: number, y: number, o: { floors: Box[]; cards: Box[] }): boolean =>
+  !o.floors.some((f) => hits(shift(HELPER_BOX, x, y), f)) && !o.cards.some((c) => hits(shift(HELPER_BOX, x, y), c));
+
 /**
- * Where one manager's helpers sit (stage px of each desk, then the label's
- * point). Candidates are a staggered lattice around his pod, nearest first and
- * staying together; a spot is taken only when its box touches no pod, no card,
- * Michael's pod or card, another helper, or the edge of the floor. A crowded
- * side therefore wraps into a second row or moves to another side by itself.
- * `shown` is how many fit, up to the cap; the rest show as "+N".
+ * Where one manager's helpers sit: the first seats of his own cubicle (stage px
+ * of each desk), then the label's point. `taken` is kept for old callers: seats
+ * are the cubicle's own, so no two managers can share one. `shown` is how many
+ * are drawn, up to the cap; the rest show as "+N".
  */
-export function helperSpots(pods: readonly HelperPod[], self: number, count: number, taken: readonly Box[] = []): { at: Pt[]; label: Pt; shown: number } {
+export function helperSpots(pods: readonly HelperPod[], self: number, count: number, _taken: readonly Box[] = []): { at: Pt[]; label: Pt; shown: number } {
   const want = Math.min(count, MAX_HELPER_SEATS);
-  const walls = helperObstacles(pods);
-  walls.floors.push(...taken);
-  const { x: px, y: py } = pods[self].slot;
-  const free = (x: number, y: number) => {
-    const [gx, gy] = G(x, y);
-    return Math.abs(gx) <= 4.6 && Math.abs(gy) <= 4.6
-      && x + HELPER_BOX.l >= FLOOR.l && x + HELPER_BOX.r <= FLOOR.r && y + HELPER_BOX.t >= FLOOR.t && y + HELPER_BOX.b <= FLOOR.b
-      && helperClear(x, y, walls);
-  };
-  const cands: Pt[] = [];
-  for (let r = -9; r <= 9; r++) for (let c = -9; c <= 9; c++) {
-    const x = px + c * PITCH_X + (r % 2 ? PITCH_X / 2 : 0); const y = py + r * PITCH_Y;
-    if (Math.hypot(x - px, (y - py) * 1.6) <= REACH && free(x, y)) cands.push([x, y]);
-  }
-  const at: Pt[] = [];
-  while (at.length < want && cands.length) {
-    const cx = at.length ? at.reduce((n, p) => n + p[0], 0) / at.length : px;
-    const cy = at.length ? at.reduce((n, p) => n + p[1], 0) / at.length : py;
-    const score = (p: Pt) => Math.hypot(p[0] - px, (p[1] - py) * 1.6) + 0.8 * Math.hypot(p[0] - cx, (p[1] - cy) * 1.6);
-    let bi = 0;
-    cands.forEach((p, i) => { if (score(p) < score(cands[bi])) bi = i; });
-    const [p] = cands.splice(bi, 1);
-    at.push(p);
-    for (let i = cands.length - 1; i >= 0; i--) if (hits(shift(HELPER_FOOT, p[0], p[1]), shift(HELPER_FOOT, cands[i][0], cands[i][1]))) cands.splice(i, 1);
-  }
-  // The label goes under the block, over it, or beside it: the first spot that touches no pod (desks stand 60 px tall), card or desk.
-  const xs = at.map((p) => p[0]); const ys = at.map((p) => p[1]);
-  const lowest = Math.max(...ys); const highest = Math.min(...ys); const mx = at.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : px; const my = at.length ? (lowest + highest) / 2 : py;
-  const spots: Pt[] = at.length
-    ? [[mx, lowest + 28], [mx, highest - 70], [Math.min(...xs) - 60, my - 20], [Math.max(...xs) + 60, my - 20], [mx, lowest + 44]]
-    : [[px, py + 90], [px, py + 110]];
-  const tall = walls.floors.map((f) => shift(f, 0, -60));
-  const clear = ([x, y]: Pt) => { const l = shift(LABEL_BOX, x, y); return ![...walls.floors, ...tall, ...walls.cards].some((w) => hits(l, w)) && !at.some((p) => hits(l, helperBox(p[0], p[1]))); };
-  const label = spots.find(clear) ?? spots[0];
-  return { at, label, shown: at.length };
+  const c = cubicleAt(G(pods[self].slot.x, pods[self].slot.y), '', 'team');
+  const at = c.helperSeats.slice(0, want).map(([gx, gy]) => P(gx, gy));
+  return { at, label: P(...c.label), shown: at.length };
 }
 
-/** Every manager's helpers at once, pod by pod, each one seeing the desks and label the earlier ones took, so two managers' helpers never overlap. `counts[i]` is pod i's helper count. */
+/** Every manager's helpers at once, pod by pod. `counts[i]` is pod i's helper count. */
 export function helperLayouts(pods: readonly HelperPod[], counts: readonly number[]): { at: Pt[]; label: Pt; shown: number }[] {
-  const taken: Box[] = [];
-  return pods.map((_, i) => {
-    const r = helperSpots(pods, i, counts[i], taken);
-    if (counts[i] > 0) taken.push(...r.at.map(([x, y]) => shift(HELPER_FOOT, x, y)), shift(LABEL_BOX, r.label[0], r.label[1]));
-    return r;
-  });
+  return pods.map((_, i) => helperSpots(pods, i, counts[i]));
 }

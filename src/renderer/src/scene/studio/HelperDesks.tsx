@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Helper } from '@/store/helpers';
 import type { Pt } from './iso';
-import { G, P, pts } from './iso';
+import { P, pts } from './iso';
 import { Station } from './StudioArt';
 import type { Family, SceneTokens } from './theme';
 
@@ -12,11 +12,10 @@ import type { Family, SceneTokens } from './theme';
  *  the label's count says how many more there are. Hovering a desk names its
  *  kind, model and task. Motion is the desk's own, which the stylesheet stills
  *  under reduced motion. */
-export function HelperDesk({ at, h, c, T, dark, famKey }: { at: Pt; h: Helper; c: Family; T: SceneTokens; dark: boolean; famKey: string }) {
+export function HelperDesk({ at: [gx, gy], h, c, T, dark, famKey }: { at: Pt; h: Helper; c: Family; T: SceneTokens; dark: boolean; famKey: string }) {
   const { t } = useTranslation();
   const skin = dark ? '#E8D2BC' : '#F0C9A4';
   const ink = dark ? '#ECEAF4' : '#1E1B2E';
-  const [gx, gy] = G(at[0], at[1]);
   const [hx, hy] = P(gx, gy + 0.3, 24); // over the chair
   const builder = h.kind === 'builder';
   return (

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { cleanFloorSpots } from '../../shared/floorSpots';
 import { questionDigest } from './phoneAnswer';
 import { readAskShape, openAskIndexes } from '../../shared/askMeRouting';
 import type { PhoneLive, PhoneMember, PhoneMessage, PhoneOption, PhoneQuestion, PhoneSnapshot, PhoneTask, PhoneTaskStatus } from '../../shared/phoneApi';
@@ -24,6 +25,8 @@ export interface SnapshotInput {
   tasks: unknown[];
   /** Michael's conversation with the owner (hive.ownerConversationView items). */
   dock: Array<{ kind: string; id: string; text: string; at: string }>;
+  /** The dragged cubicle spots; anything not allowed is left off. */
+  floorSpots?: unknown;
 }
 
 const WORDS_MAX = 240;
@@ -124,7 +127,7 @@ export function buildSnapshot(i: SnapshotInput): PhoneSnapshot {
     .map((d) => ({ id: String(d.id).slice(0, 80), from: d.kind === 'owner' ? 'you' as const : 'michael' as const, text: words(d.text, 6000, true), at: moment(d.at) }))
     .filter((m) => m.at).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(-30);
 
-  const body = { officeName: words(i.officeName, 60), michaelRunning: !!i.live?.some((m) => m.isGod && !!LIVE[m.status]), windowOpen: i.windowOpen !== false, members, tasks, questions, messages };
+  const body = { officeName: words(i.officeName, 60), michaelRunning: !!i.live?.some((m) => m.isGod && !!LIVE[m.status]), windowOpen: i.windowOpen !== false, members, tasks, questions, messages, floorSpots: cleanFloorSpots(i.floorSpots) ?? {} };
   const rev = createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 16);
   return { rev, ...body };
 }

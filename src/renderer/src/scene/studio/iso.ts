@@ -1,14 +1,14 @@
 /**
  * Isometric geometry for the studio (branding/DESIGN.md 8.1): a 2:1 projection
- * of a grid onto a fixed 1060 x 816 stage. Everything on the stage is built from
+ * of a grid onto a fixed 2740 x 1900 stage. Everything on the stage is built from
  * boxes (top, left and right faces) and ellipses on this grid.
  */
 
 export const S = 50;            // grid unit: half the width of one cell, in stage px
-export const CX = 545;          // stage origin of grid (0, 0), Michael's pod
-export const CY = 425;
-export const STAGE_W = 1060;
-export const STAGE_H = 816;
+export const CX = 1370;         // stage origin of grid (0, 0), Michael's pod; the floor reaches 13.5 cells out each way (round dbm5)
+export const CY = 1000;
+export const STAGE_W = 2740;
+export const STAGE_H = 1900;
 
 export type Pt = readonly [number, number];
 

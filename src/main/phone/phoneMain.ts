@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import qrcode from 'qrcode-generator';
 import type { IpcMain, WebContents } from 'electron';
-import type { PairedPhone, PhoneSayResponse } from '../../shared/phoneApi';
+import type { PairedPhone, PhoneFloorResponse, PhoneSayResponse } from '../../shared/phoneApi';
 import { PhoneServer, homeAddresses, readRelayConfig } from './phoneServer';
 import { PhoneRelay } from './phoneRelay';
 import { buildSnapshot, type LiveMember } from './phoneSnapshot';
@@ -25,6 +25,9 @@ export interface PhoneMainDeps {
   wanted: () => boolean;
   setWanted: (on: boolean) => void;
   officeName: () => string;
+  /** The office's dragged cubicle spots, and the one place a phone's move is saved. */
+  floorSpots?: () => unknown;
+  moveCubicle?: (spot: string, x: number, y: number) => PhoneFloorResponse;
   registry: () => Array<{ id: string; name: string; role?: string; isGod?: boolean; archived?: boolean; isAssistant?: boolean }>;
   tasks: () => unknown[];
   dock: () => Array<{ kind: string; id: string; text: string; at: string }>;
@@ -58,7 +61,7 @@ export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop
     addresses: d.addresses ?? (() => homeAddresses()),
     relay: () => readRelayConfig(join(d.userData, 'phone-relay.json')),
     onPhones: () => relay.sync(),
-    snapshot: () => buildSnapshot({ officeName: d.officeName(), live: d.window() ? live : null, windowOpen: !!d.window(), registry: d.registry(), tasks: d.tasks(), dock: d.dock() }),
+    snapshot: () => buildSnapshot({ officeName: d.officeName(), live: d.window() ? live : null, windowOpen: !!d.window(), registry: d.registry(), tasks: d.tasks(), dock: d.dock(), floorSpots: d.floorSpots?.() }),
     // The desktop window is the one place a message to Michael is queued and, when he is not running, starts him (the composer's own function).
     say: (r) => new Promise<PhoneSayResponse>((resolve) => {
       const wc = d.window();
@@ -73,6 +76,7 @@ export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop
       if (res.ok && !res.already) { try { d.window()?.send('phone:answered'); } catch { /* window gone */ } }
       return res;
     },
+    moveCubicle: async (r) => d.moveCubicle?.(r.spot, r.x, r.y) ?? { ok: false, error: 'The PC cannot move cubicles.' },
     watching: (on) => { try { d.window()?.send('phone:wanted', on); } catch { /* window gone */ } }
   });
 

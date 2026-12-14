@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function startFake({ port = 8787, dir = path.join(root, 'out/main/phone'), host = '127.0.0.1' } = {}) {
   const TOKEN = 'fake-token-for-testing';
   const ago = (m) => new Date(Date.now() - m * 60_000).toISOString();
-  const st = { revoked: false, down: false, michael: true, failedOnce: new Set(), rev: 1 };
+  const st = { revoked: false, down: false, michael: true, failedOnce: new Set(), rev: 1, floorSpots: {}, floorPosts: 0 };
   const members = [
     { id: 'god', name: 'Michael', role: 'Runs the office', look: 'michael', live: 'working', doing: 'Reading the morning emails', boss: true },
     { id: 'pam', name: 'Pam', role: 'Front desk', look: 'pam', live: 'working', doing: 'Sorting 4 ceo@ emails', taskTitle: 'Sort the ceo@ inbox', taskId: 'T7' },
@@ -52,7 +52,7 @@ export function startFake({ port = 8787, dir = path.join(root, 'out/main/phone')
   ];
   const seenSay = new Set();
   const first = { q: structuredClone(questions), m: structuredClone(messages) };
-  const snap = () => ({ rev: String(st.rev), officeName: 'Harbor & Pine', windowOpen: true, michaelRunning: st.michael, members, tasks, questions, messages });
+  const snap = () => ({ rev: String(st.rev), officeName: 'Harbor & Pine', windowOpen: true, michaelRunning: st.michael, members, tasks, questions, messages, floorSpots: st.floorSpots });
   const streams = new Set();
   const push = () => { st.rev++; for (const r of streams) r.write(`data: ${JSON.stringify(snap())}\n\n`); };
   const beat = setInterval(() => { for (const r of streams) r.write(': beat\n\n'); }, 15_000);
@@ -63,12 +63,13 @@ export function startFake({ port = 8787, dir = path.join(root, 'out/main/phone')
     const u = new URL(req.url, 'http://x');
     if (process.env.FAKE_LOG) console.log(req.method, u.pathname, req.headers.host, req.headers.origin ?? '');
     if (u.pathname === '/__ctl') {
-      if (u.searchParams.has('reset')) { questions = structuredClone(first.q); messages.splice(0, messages.length, ...structuredClone(first.m)); st.failedOnce.clear(); seenSay.clear(); st.revoked = false; st.down = false; st.michael = true; }
+      if (u.searchParams.has('reset')) { questions = structuredClone(first.q); messages.splice(0, messages.length, ...structuredClone(first.m)); st.failedOnce.clear(); seenSay.clear(); st.revoked = false; st.down = false; st.michael = true; st.floorSpots = {}; st.floorPosts = 0; }
       if (u.searchParams.has('revoke')) { st.revoked = true; for (const r of streams) r.destroy(); streams.clear(); }
       if (u.searchParams.has('down')) { st.down = u.searchParams.get('down') === '1'; if (st.down) { for (const r of streams) r.destroy(); streams.clear(); } }
       if (u.searchParams.has('michael')) { st.michael = u.searchParams.get('michael') === '1'; push(); }
       return json(res, 200, { ok: true });
     }
+    if (u.pathname === '/__floor') return json(res, 200, { spots: st.floorSpots, posts: st.floorPosts });
     if (st.down) return req.socket.destroy();
     if (u.pathname.startsWith('/api/')) {
       if (u.pathname === '/api/pair') {
@@ -84,6 +85,13 @@ export function startFake({ port = 8787, dir = path.join(root, 'out/main/phone')
         res.write(`data: ${JSON.stringify(snap())}\n\n`);
         streams.add(res); req.on('close', () => streams.delete(res));
         return;
+      }
+      if (u.pathname === '/api/floor') {
+        const b = await readBody(req);
+        st.floorPosts = (st.floorPosts ?? 0) + 1;
+        if (typeof b.spot !== 'string' || !Number.isInteger(b.x) || !Number.isInteger(b.y)) return json(res, 400, { ok: false });
+        st.floorSpots = { ...st.floorSpots, [b.spot]: { x: b.x, y: b.y } }; push();
+        return json(res, 200, { ok: true });
       }
       if (u.pathname === '/api/leave') { st.revoked = true; return json(res, 200, { ok: true }); }
       if (u.pathname === '/api/say') {

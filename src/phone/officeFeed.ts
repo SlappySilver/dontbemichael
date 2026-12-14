@@ -5,6 +5,7 @@
  */
 import type { PhoneLive, PhoneSnapshot } from '@shared/phoneApi';
 import { useStore } from '@/store/store';
+import { useSyncExternalStore } from 'react';
 
 const w = window as unknown as Record<string, any>;
 let tasks: unknown[] = [];
@@ -27,9 +28,16 @@ w.cth = new Proxy({
 
 const STATUS: Record<PhoneLive, string> = { working: 'working', idle: 'idle', waiting: 'waiting', blocked: 'blocked', paused: 'ghost', offline: 'ghost' };
 
-export const officeConfig = { mailboxes: [], agentCapabilities: {}, connectorsOn: {}, connectorsSeen: [] } as never;
+const base = { mailboxes: [], agentCapabilities: {}, connectorsOn: {}, connectorsSeen: [] };
+/** The StudioStage config: a new object whenever the PC's floor arrangement changes, so the stage redraws. Read it with useOfficeConfig(). */
+export let officeConfig = { ...base, floorSpots: {} } as never;
+const listeners = new Set<() => void>();
+export const useOfficeConfig = () => useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => officeConfig);
+let spotsKey = '{}';
 
 export function feedOffice(s: PhoneSnapshot) {
+  const key = JSON.stringify(s.floorSpots ?? {});
+  if (key !== spotsKey) { spotsKey = key; officeConfig = { ...base, floorSpots: s.floorSpots ?? {} } as never; listeners.forEach((f) => f()); }
   tasks = s.tasks.map((t) => ({
     id: t.id, title: t.title, status: t.status === 'checking' ? 'doing' : t.status, assignee: t.assignee, createdAt: new Date().toISOString(),
     humanQA: s.questions.filter((q) => q.taskId === t.id).map((q) => ({ q: q.q, askedAt: q.askedAt ?? new Date().toISOString(), raisedBy: 'god' }))

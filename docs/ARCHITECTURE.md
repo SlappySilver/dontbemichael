@@ -454,7 +454,7 @@ src/
     scene/studio/            the office studio: isometric SVG stage, pods, Michael's office, life layer (branding/DESIGN.md 8)
     scene/office/            the cast, the idle lines, and each character's prop and department icon (props.tsx,
                              PersonAvatar)
-    shell/                   top bar (view tabs: Office, Tasks, Pulse, Who talks to whom, then the case study and file
+    shell/                   top bar (view tabs: Office, Tasks, Pulse, Boards, then the case study and file
                              tabs), bottom bar, Needs you board and NeedsYouRail, its minimized strip with the count,
                              panel chrome, dialogs; releaseBindings.ts gives a leaving hire's work back to teammates,
                              deleteTeamMember.ts deletes a team member for good (pauses their schedules, gives

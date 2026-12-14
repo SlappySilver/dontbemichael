@@ -61,6 +61,8 @@ export interface KnowledgeGraphConfig {
 
 export interface HarnessConfig {
   onboardingComplete: boolean;
+  /** Where the owner dragged each cubicle (src/shared/floorSpots.ts). */
+  floorSpots?: import('@shared/floorSpots').FloorSpots;
   /** Self-identified audience. No longer asked during onboarding; still exposed
    *  in Settings as "simple mode". Mirrors src/main/config.ts. */
   audience?: 'technical' | 'non-technical';

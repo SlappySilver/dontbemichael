@@ -5,6 +5,8 @@
  * terminal output ever go in it. Plain data, so the page and the server share it.
  */
 
+import type { FloorSpots } from './floorSpots';
+
 /** Where the phone page and its API live, on the desktop app's phone server. */
 export const PHONE_API = {
   pair: '/api/pair',
@@ -14,7 +16,9 @@ export const PHONE_API = {
   alerts: '/api/alerts',
   say: '/api/say',
   answer: '/api/answer',
-  leave: '/api/leave'
+  leave: '/api/leave',
+  /** Move one cubicle on the office floor (POST {spot,x,y}). */
+  floor: '/api/floor'
 } as const;
 
 /** What a member is doing right now, in the app's own words for it. */
@@ -93,7 +97,13 @@ export interface PhoneSnapshot {
   tasks: PhoneTask[];
   questions: PhoneQuestion[];
   messages: PhoneMessage[];
+  /** Where the owner put the cubicles (the same arrangement the PC draws). */
+  floorSpots: FloorSpots;
 }
+
+/** Move one cubicle. The PC refuses a spot that is not on the floor or lands on another cubicle. */
+export interface PhoneFloorRequest { spot: string; x: number; y: number }
+export interface PhoneFloorResponse { ok: boolean; error?: string }
 
 /** Say something to Michael. `id` is made by the phone: a resend with the same id is not a second message. */
 export interface PhoneSayRequest { id: string; text: string }

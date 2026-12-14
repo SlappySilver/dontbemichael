@@ -86,7 +86,7 @@ async function env(relayUrl, { relay = true, addresses = ['127.0.0.1'], dir: giv
   const server = new PhoneServer({
     storePath: path.join(dir, 'phone.json'), pageDir: path.join(dir, 'page'), addresses: () => addresses,
     snapshot: snapshotFor, say: async (r) => { said.push(r); return { ok: true }; },
-    answer: async (r) => { answered.push(r); return { ok: true }; }, watching: (on) => watching.push(on),
+    answer: async (r) => { answered.push(r); return { ok: true }; }, moveCubicle: async () => ({ ok: true }), watching: (on) => watching.push(on),
     relay: () => cfg, onPhones: () => pr?.sync(), pollMs: 40
   });
   pr = new PhoneRelay(server, () => cfg);
@@ -129,6 +129,7 @@ function suite(label, getUrl) {
         assert.equal(e.said.length, 1, 'the same id arrives once');
         const ans = await p.call({ method: 'POST', path: '/api/answer', auth: a.token, body: JSON.stringify({ questionId: 'task#1#abcdef12', pick: 0 }) });
         assert.equal(ans.status, 200); assert.equal(e.answered.length, 1);
+        assert.equal((await p.call({ method: 'POST', path: '/api/floor', auth: a.token, body: JSON.stringify({ spot: 'sales-a1', x: 3, y: -2 }) })).status, 200, 'moving a cubicle is on the relay allowlist');
         assert.equal((await p.call({ method: 'GET', path: '/api/alerts', auth: a.token })).status, 404, 'allowed through, and the server (notify owns the route) has none yet');
       } finally { ph.forEach((x) => x.close()); e.done(); }
     });

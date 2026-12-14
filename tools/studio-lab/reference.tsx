@@ -31,6 +31,7 @@ import { Component, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useStore } from '@/store/store';
 import { StudioStage } from '@/scene/studio/StudioStage';
+import { departmentOf } from '@/scene/studio/layout';
 import { TopBar, NeedsYouStrip } from '@/shell/TopBar';
 import { BottomBar } from '@/shell/BottomBar';
 import { NeedsYouBoard } from '@/shell/NeedsYouBoard';
@@ -184,7 +185,15 @@ if (shot === 'onboarding-ready') (window as unknown as Record<string, unknown>).
 
 const podsWanted = params.get('pods');
 const FILL = ['marketing', 'people', 'operations', 'team'].map((d, i) => agent({ id: `fill${i}`, name: `Fill${i}`, character: 'toby', status: i % 2 ? 'working' : 'idle', action: 'Working', extra: { description: d === 'team' ? 'General helper' : `${d} lead` } }));
-const people = podsWanted === '1' ? roster().filter((a) => a.id === 'god' || a.id === 'kelly') : podsWanted === '9' ? [...roster(), ...FILL] : roster();
+// ?pods=full: nine departments of four people each (the fullest ring). A sourceCard with no known card makes the role line decide the department.
+const FULL_ROLE: Record<string, string> = { 'front-desk': 'Front desk', support: 'Customer support', sales: 'Sales', finance: 'Finance', marketing: 'Marketing', people: 'People and HR', it: 'IT', operations: 'Operations and shipping', team: 'General helper' };
+const fullOffice = () => {
+  const base = roster();
+  const pad = Object.entries(FULL_ROLE).flatMap(([d, role]) => Array.from({ length: Math.max(0, 4 - base.filter((a) => !a.isGod && departmentOf(a) === d).length) }, (_, i) =>
+    agent({ id: `x-${d}-${i}`, name: `${role.split(' ')[0]}${i + 1}`, character: 'toby', status: i % 2 ? 'working' : 'idle', action: 'Working', extra: { description: role, sourceCard: 'lab/none' } })));
+  return [...base, ...pad];
+};
+const people = podsWanted === '1' ? roster().filter((a) => a.id === 'god' || a.id === 'kelly') : podsWanted === '2' ? roster().filter((a) => ['god', 'kelly', 'erin', 'dwight'].includes(a.id)) : podsWanted === '9' ? [...roster(), ...FILL] : podsWanted === 'full' ? fullOffice() : roster();
 useStore.setState({
   agents: people.map((a) =>
     a.id === 'god' ? { ...a, ptyId: 'p-god' }

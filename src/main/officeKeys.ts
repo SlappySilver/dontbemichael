@@ -33,7 +33,9 @@ export const BUSINESS_KEYS = [
   // integrations and budget
   'integrations', 'costCapTokens', 'costCapUsd',
   // the one time notice after the move (D11)
-  'setupNoticePending'
+  'setupNoticePending',
+  // where the owner dragged the cubicles
+  'floorSpots'
 ] as const satisfies readonly (keyof HarnessConfig)[];
 
 /** How the app itself behaves, the same for every business. The engine and

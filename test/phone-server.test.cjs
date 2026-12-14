@@ -40,7 +40,7 @@ async function setup(opts = {}) {
   fs.mkdirSync(path.join(dir, 'page'));
   fs.writeFileSync(path.join(dir, 'page', 'index.html'), '<html>page</html>');
   fs.writeFileSync(path.join(dir, 'secret.txt'), 'nope');
-  const said = [], answered = [];
+  const said = [], answered = [], moved = [];
   let clock = Date.now();
   let snap = snapshotFor();
   const server = new PhoneServer({
@@ -48,6 +48,7 @@ async function setup(opts = {}) {
     addresses: () => ['127.0.0.1'],
     snapshot: () => snap,
     say: async (r) => { said.push(r); return { ok: true }; },
+    moveCubicle: async (r) => { moved.push(r); return r.x === 99 ? { ok: false, error: 'on another cubicle' } : { ok: true }; },
     answer: async (r) => { if (answered.some((a) => a.questionId === r.questionId)) return { ok: true, already: true }; answered.push(r); return { ok: true }; },
     now: () => clock, pollMs: 30, ...opts
   });
@@ -63,7 +64,7 @@ async function setup(opts = {}) {
     req.end();
   });
   const pair = async (name = 'My phone') => { const { code } = server.newCode(); const r = await call('POST', '/api/pair', { body: { code, name } }); return r.json?.token; };
-  return { server, dir, call, pair, said, answered, tick: (ms) => { clock += ms; }, setSnap: (s) => { snap = s; }, done: () => { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { server, dir, call, pair, said, answered, moved, tick: (ms) => { clock += ms; }, setSnap: (s) => { snap = s; }, done: () => { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
 test('home addresses only: private ranges count; public, carrier (100.64/10) and loopback do not', () => {
@@ -356,5 +357,31 @@ test('an answer lands once; an answered question says so', async () => {
     assert.equal(second.json.already, true);
     assert.equal(t.answered.length, 1);
     assert.equal((await t.call('POST', '/api/answer', { token, body: { questionId: '../x#1' } })).status, 400);
+  } finally { t.done(); }
+});
+
+test('the snapshot carries the office\'s cubicle spots, and drops a damaged map', () => {
+  assert.deepEqual(snapshotFor({ floorSpots: { 'sales-a1': { x: 3, y: -2 } } }).floorSpots, { 'sales-a1': { x: 3, y: -2 } });
+  assert.deepEqual(snapshotFor().floorSpots, {});
+  assert.deepEqual(snapshotFor({ floorSpots: { a: { x: 1.5, y: 0 } } }).floorSpots, {}, 'a map with a bad entry is not half kept');
+  assert.notEqual(snapshotFor().rev, snapshotFor({ floorSpots: { a: { x: 1, y: 1 } } }).rev, 'a move changes rev, so the phone redraws');
+});
+
+test('moving a cubicle from the phone: needs a pairing, bad bodies are refused, a good one is saved, a PC refusal comes back', async () => {
+  const t = await setup();
+  try {
+    assert.equal((await t.call('POST', '/api/floor', { body: { spot: 'a', x: 1, y: 1 } })).status, 401);
+    const token = await t.pair();
+    for (const body of [{}, { spot: 'a' }, { spot: 'a', x: 1.5, y: 1 }, { spot: 'a', x: '1', y: 1 }, { spot: 'a', x: 1e9, y: 1 }, { spot: '', x: 1, y: 1 }, { spot: 'x'.repeat(200), x: 1, y: 1 }, { spot: 7, x: 1, y: 1 }]) {
+      assert.equal((await t.call('POST', '/api/floor', { token, body })).status, 400, JSON.stringify(body).slice(0, 60));
+    }
+    assert.equal((await t.call('POST', '/api/floor', { token, raw: 'x'.repeat(MAX_BODY + 1) })).status, 413);
+    assert.equal(t.moved.length, 0, 'nothing bad reached the save');
+    const ok = await t.call('POST', '/api/floor', { token, body: { spot: 'sales-a1', x: 3, y: -2, extra: 'ignored' } });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(t.moved, [{ spot: 'sales-a1', x: 3, y: -2 }]);
+    const no = await t.call('POST', '/api/floor', { token, body: { spot: 'sales-a1', x: 99, y: 0 } });
+    assert.equal(no.status, 400);
+    assert.equal(no.json.error, 'on another cubicle');
   } finally { t.done(); }
 });

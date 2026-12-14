@@ -1,22 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import type { PhoneSnapshot } from '@shared/phoneApi';
 import { StudioStage } from '@/scene/studio/StudioStage';
-import { feedOffice, officeConfig } from './officeFeed';
+import { feedOffice, useOfficeConfig } from './officeFeed';
 import { W } from './words';
 
-/** The office as the desktop draws it, on a strip you slide sideways; below it, a plain list of who is doing what. */
-export function Office({ snap, leave, goMichael }: { snap: PhoneSnapshot; leave: () => void; goMichael: () => void }) {
-  const pic = useRef<HTMLDivElement>(null);
+/** The office as the desktop draws it: pinch to zoom, drag the floor to pan, drag a cubicle to move it (the PC saves it). Below it, a plain list of who is doing what. */
+export function Office({ snap, leave, goMichael, moveCubicle }: { snap: PhoneSnapshot; leave: () => void; goMichael: () => void; moveCubicle: (spot: string, x: number, y: number) => Promise<{ ok?: boolean }> }) {
+  const cfg = useOfficeConfig();
   useEffect(() => { feedOffice(snap); }, [snap]);
-  // Start in the middle of the picture, where the floor is.
-  useEffect(() => { const e = pic.current; if (e) e.scrollLeft = (e.scrollWidth - e.clientWidth) / 2; }, []);
   return (
     <>
       {snap.members.every((m) => m.live === 'offline') && (
         <div className="pv-asleep" role="status"><p><b>{W.allAway}</b> {snap.windowOpen ? W.michaelAway : W.windowClosed}</p>{snap.windowOpen && <button className="pv-btn pv-btn-sm" onClick={goMichael}>{W.wake}</button>}</div>
       )}
-      <div ref={pic} className="pv-pic" role="img" aria-label={`${snap.officeName}: ${snap.members.length} people`} tabIndex={0}>
-        <div className="pv-pic-in"><StudioStage config={officeConfig} quietCards /></div>
+      <div className="pv-pic" role="img" aria-label={`${snap.officeName}: ${snap.members.length} people`} tabIndex={0}>
+        <StudioStage config={cfg} quietCards moveCubicle={moveCubicle} />
       </div>
       <ul className="pv-list" aria-label={W.who}>
         {snap.members.length === 0 && <li className="pv-empty">{W.empty.members}</li>}

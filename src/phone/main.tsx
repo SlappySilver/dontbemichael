@@ -88,7 +88,7 @@ function App() {
       )}
       <main className="pv-main" id="main" key={tab}>
         {!snap ? <p className="pv-empty">{W.loading}</p>
-          : tab === 'office' ? <Office snap={snap} leave={() => void link.leave()} goMichael={() => setTab('michael')} />
+          : tab === 'office' ? <Office snap={snap} leave={() => void link.leave()} goMichael={() => setTab('michael')} moveCubicle={(spot, x, y) => link.moveCubicle(spot, x, y)} />
           : tab === 'notifications' ? <Notifications back={() => setTab('office')} />
           : tab === 'tasks' ? <Tasks snap={snap} goQuestions={() => setTab('questions')} />
           : tab === 'questions' ? <Questions snap={snap} answer={(r) => link.answer(r)} />

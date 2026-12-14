@@ -15,6 +15,7 @@
  *   ?autoplay        start autoplay on load (closed office, opening, then
  *                    everyday events in random order)
  *   ?clean           hide the controls (press H to toggle them any time)
+ *   ?spots=<json>    saved cubicle spots, e.g. {"sales":{"x":-10,"y":4}}
  */
 import { agent, officeConfig, roster, WA_PROPOSAL } from './mock';
 import '@/design/global.css';
@@ -62,7 +63,8 @@ function closeOffice() {
 // Autoplay starts from a closed office, dark from the very first frame.
 if (params.has('autoplay')) closeOffice();
 
-const config = officeConfig as never;
+// ?spots={"sales":{"x":-10,"y":4}} puts cubicles where the owner dragged them (spot key = department).
+const config = (params.has('spots') ? { ...officeConfig, floorSpots: JSON.parse(params.get('spots')!) } : officeConfig) as never;
 
 /* ── Events, as the app receives them ─────────────────────────────────────── */
 

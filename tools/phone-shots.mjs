@@ -42,6 +42,14 @@ async function shot(name) {
   const { result } = await cdp('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(result.data, 'base64'));
 }
+/** One finger dragged (dx, dy) px from the middle of `sel` (the office floor pans under a finger, round dbm6). */
+async function swipe(sel, dx, dy) {
+  const r = await js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+  const t = (type, x, y) => cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  await t('touchStart', r.x, r.y);
+  for (let i = 1; i <= 8; i++) await t('touchMove', r.x + (dx * i) / 8, r.y + (dy * i) / 8);
+  await t('touchEnd');
+}
 async function ctl(q) { await fetch(`${base}__ctl?${q}`, { method: 'POST' }); }
 
 for (const [w, h] of [[390, 844], [360, 740]]) {
@@ -54,8 +62,8 @@ for (const [w, h] of [[390, 844], [360, 740]]) {
   await js('localStorage.clear()'); await open(`${base}#DEMO`);
   results.push(`${s} address after pairing: "${await js('location.href')}" (should have no #), token kept: ${await js("!!localStorage.getItem('dbm.phone.token')")}`);
   await sleep(800); await shot(`${s}-1-office`);
-  await js("document.querySelector('.pv-pic').scrollLeft = 240"); await shot(`${s}-1-office-panned`);
-  await js("document.querySelector('.pv-pic').scrollLeft = 0; document.querySelector('.pv-main').scrollTop = 520"); await shot(`${s}-1-office-list`);
+  await swipe('.pv-pic', -120, 0); await shot(`${s}-1-office-panned`);
+  await js("document.querySelector('.pv-main').scrollTop = 520"); await shot(`${s}-1-office-list`);
   await click('Tasks'); await shot(`${s}-2-tasks`);
   await click('Refund for'); await shot(`${s}-2-tasks-open`);
   await js("document.querySelector('.pv-main').scrollTop = 9999"); await click('Show'); await shot(`${s}-2-tasks-done`);

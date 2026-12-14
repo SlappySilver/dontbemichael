@@ -9,9 +9,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/design/theme';
 import type { DepartmentName } from '@/design/tokens';
-import { P, STAGE_H, STAGE_W, pts } from './iso';
+import { CX, CY, P, S, STAGE_H, STAGE_W, pts } from './iso';
 import { family, sceneTokens, type Family } from './theme';
-import { planStudio, type Seatable } from './layout';
+import { FLOOR_A, cubicles, planStudio, type Seatable } from './layout';
 import { Hub, Platform, Pod, StudioDefs } from './StudioArt';
 
 export function OnboardingStudio({ picked, unpicked, businessName }: {
@@ -23,6 +23,11 @@ export function OnboardingStudio({ picked, unpicked, businessName }: {
   const pickedIds = useMemo(() => new Set(picked.map((a) => a.id)), [picked]);
   // Plan with everyone, so a department keeps its slot whether picked or not.
   const plan = useMemo(() => planStudio([...picked, ...unpicked]), [picked, unpicked]);
+  /** Cubicles for the picked people only (the others show a dashed outline). */
+  const cubOf = useMemo(() => {
+    const pods = plan.pods.map((p) => ({ ...p, members: p.members.filter((m) => pickedIds.has(m.id)) })).filter((p) => p.members.length);
+    return new Map(cubicles({ ...plan, pods }).map((c, i) => [pods[i].dept, c]));
+  }, [plan, pickedIds]);
   const families = useMemo(() => {
     const out: Record<string, Family> = {};
     for (const d of ['front-desk', 'support', 'sales', 'finance', 'marketing', 'people', 'it', 'operations', 'team'] as DepartmentName[]) out[d] = family(d, dark);
@@ -38,8 +43,8 @@ export function OnboardingStudio({ picked, unpicked, businessName }: {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // The platform spans roughly x 70..1020, y 150..760 of the stage.
-  const cropX = 40; const cropY = 150; const cropW = 1010; const cropH = 610;
+  // The platform's diamond (FLOOR_A cells out each way), plus the hub and walls above its back corner.
+  const cropX = CX - 2 * FLOOR_A * S - 5; const cropY = CY - FLOOR_A * S - 25; const cropW = 4 * FLOOR_A * S + 10; const cropH = 2 * FLOOR_A * S + 110;
   const k = Math.min(box.w / cropW, (box.h - 70) / cropH);
   const ox = (box.w - cropW * k) / 2 - cropX * k;
   const oy = 70 + Math.max(0, (box.h - 70 - cropH * k) / 2) - cropY * k;
@@ -72,7 +77,7 @@ export function OnboardingStudio({ picked, unpicked, businessName }: {
             }
             return {
               depth: gx + gy,
-              node: <Pod key={`pod-${pod.dept}`} grid={pod.grid} desks={inPod.map(() => ({ st: 'success' as const }))} c={families[pod.dept]} famKey={pod.dept} selected={false} T={T} dark={dark} />
+              node: <Pod key={`pod-${pod.dept}`} cub={cubOf.get(pod.dept)!} desks={inPod.map(() => ({ st: 'success' as const }))} c={families[pod.dept]} famKey={pod.dept} selected={false} T={T} dark={dark} />
             };
           }),
           { depth: 0, node: <Hub key="hub" T={T} dark={dark} board={{ todo: 0, doing: 0, waiting: 0, blocked: 0, done: 0 }} /> }

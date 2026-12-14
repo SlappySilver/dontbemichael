@@ -37,13 +37,13 @@ import { MAIL_TOOL_OPS } from '@shared/mailboxes';
 import { WHATSAPP_TOOL_OPS } from '@shared/whatsapp';
 import { P, curvePts, dpath, hopPts, type Pt } from './iso';
 import { EXIT, HUB, HUB_TOP, POST_GY, type PodPlan } from './layout';
-import { deskSpots } from './StudioArt';
 import type { SceneTokens } from './theme';
 
 export const MAX_TOKENS = 16;
 export const FLIGHT_MS = 2200;
 
-export type SeatMap = Map<string, { pod: PodPlan<Agent>; index: number }>;
+/** `at`: the agent's desk on the grid, inside the pod's cubicle. */
+export type SeatMap = Map<string, { pod: PodPlan<Agent>; index: number; at: Pt }>;
 
 type FlightKind = 'request' | 'question' | 'propose' | 'inform' | 'done' | 'refuse' | 'you' | 'clock' | 'mail' | 'chat' | 'owner' | 'note-plane';
 interface Flight { key: string; d: string; start: Pt; end: Pt; kind: FlightKind; color?: string; ping: boolean }
@@ -98,7 +98,8 @@ export function bendFor([gx, gy]: Pt): number {
 export function flightPath(from: Pt | 'hub', to: Pt | 'hub' | 'you'): string | null {
   if (to === 'you') {
     const [x0, y0] = HUB_TOP;
-    return `M${x0 + 16},${y0 + 2} C700,400 960,400 ${EXIT[0]},${EXIT[1]}`;
+    const dx = EXIT[0] - x0;
+    return `M${x0 + 16},${y0 + 2} C${x0 + 0.29 * dx},${y0 + 80} ${x0 + 0.81 * dx},${y0 + 80} ${EXIT[0]},${EXIT[1]}`;
   }
   if (from === 'hub' && to !== 'hub') return dpath(curvePts(HUB, to, bendFor(to), 13));
   if (from !== 'hub' && to === 'hub') return dpath(curvePts(from, HUB, -bendFor(from), 13));
@@ -151,8 +152,7 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
   const deskTop = (agentId: string): Pt | null => {
     const seat = live.current.seatOf.get(agentId);
     if (!seat) return null;
-    const sp = deskSpots(seat.pod.members.length)[seat.index] ?? { dx: 0, dy: 0 };
-    return P(seat.pod.grid[0] + sp.dx, seat.pod.grid[1] + sp.dy - 0.4, 72);
+    return P(seat.at[0], seat.at[1] - 0.4, 72);
   };
 
   const launch = (add: Flight[]) => {

@@ -59,6 +59,7 @@ Your office still runs on your computer, so that has to be on with the app open.
 ### Also different in this fork
 
 - **A real chain of command.** Michael takes the day's work and hands each job to a member, who manages it: scouts look things up, builders do the work, and the manager checks it before it goes back to Michael. The helpers sit beside their manager on the floor, and every job's notes are on its board in the Boards tab.
+- **Cubicles you arrange yourself.** Every team has its own walled cubicle with its manager in the middle. Drag cubicles around on the PC or the phone, zoom and pan the floor; your layout is saved on both.
 - **Opening the app starts nobody.** Michael starts or hires members when a job needs them, and stops them after.
 - **Projects and crews of makers**, for software, websites, design, scripts and games.
 - **Lighter in the background**, and no self-updates from the original project's releases.

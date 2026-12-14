@@ -244,6 +244,8 @@ export interface CircuitBreakerConfig {
 
 export interface HarnessConfig {
   onboardingComplete: boolean;
+  /** Where the owner dragged each cubicle (src/shared/floorSpots.ts). */
+  floorSpots?: import('../shared/floorSpots').FloorSpots;
   /** Onboarding audience ('technical' | 'non-technical'). No longer asked during
    *  onboarding; still read by Settings. Mirrors src/main/config.ts. */
   audience?: 'technical' | 'non-technical';
@@ -704,6 +706,15 @@ const api = {
     ipcRenderer.invoke('config:damagedCopy'),
   updateConfig: (patch: Partial<HarnessConfig>): Promise<HarnessConfig> =>
     ipcRenderer.invoke('config:update', patch),
+  /** The dragged cubicle spots of the open office ({} = all default). */
+  getFloorSpots: (): Promise<import('../shared/floorSpots').FloorSpots> =>
+    ipcRenderer.invoke('floor:spots'),
+  /** Move one cubicle (spot = its layout key, x/y = box top-left, whole grid units). Saved per office; config:changed follows. */
+  setFloorSpot: (spot: string, x: number, y: number): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('floor:setSpot', spot, x, y),
+  /** Put one cubicle back on its default spot. */
+  resetFloorSpot: (spot: string): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('floor:resetSpot', spot),
   /** Set or clear one per-agent token ceiling against main's latest config. */
   setAgentTokenCap: (agentId: string, tokenCap?: number): Promise<HarnessConfig> =>
     ipcRenderer.invoke('config:setAgentTokenCap', agentId, tokenCap),

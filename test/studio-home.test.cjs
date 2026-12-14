@@ -19,10 +19,10 @@ const L = loadTs('src/renderer/src/scene/studio/layout.ts');
 const iso = loadTs('src/renderer/src/scene/studio/iso.ts');
 
 test('the projection is 2:1 isometric around Michael, and G undoes P on the floor', () => {
-  assert.deepEqual(iso.P(0, 0), [545, 425]);
+  assert.deepEqual(iso.P(0, 0), [1370, 1000]);
   const [x, y] = iso.P(1, 0);
-  assert.equal(x - 545, 50);
-  assert.equal(y - 425, 25);
+  assert.equal(x - 1370, 50);
+  assert.equal(y - 1000, 25);
   for (const [gx, gy] of [[2, -3], [-4.2, 1.1], [0.5, 0.5]]) {
     const back = iso.G(...iso.P(gx, gy));
     assert.ok(Math.abs(back[0] - gx) < 1e-9 && Math.abs(back[1] - gy) < 1e-9);
@@ -54,7 +54,7 @@ test('pods are departments on a nine slot ring; Michael is never a pod', () => {
   assert.ok(!plan.pods.some((p) => p.members.some((m) => m.id === 'god')));
   // Each department keeps its own slot, so the office looks the same every day.
   const slotOf = (d) => plan.pods.find((p) => p.dept === d).slot;
-  assert.deepEqual([slotOf('front-desk').x, slotOf('support').x, slotOf('sales').x, slotOf('finance').x], [400, 660, 765, 900]);
+  assert.deepEqual([slotOf('front-desk').x, slotOf('support').x, slotOf('sales').x, slotOf('finance').x], [918, 1889, 2410, 2160]);
   // No two pods share a slot.
   assert.equal(new Set(plan.pods.map((p) => `${p.slot.x},${p.slot.y}`)).size, plan.pods.length);
 });
@@ -64,7 +64,7 @@ test('a fifth person opens a second pod; past the ring the view goes compact', (
   const plan = L.planStudio(five);
   assert.equal(plan.pods.length, 2);
   assert.deepEqual(plan.pods.map((p) => p.members.length), [4, 1]);
-  const many = Array.from({ length: 30 }, (_, i) => ({ id: `a${i}`, character: 'x', description: 'Makes the tea' }));
+  const many = Array.from({ length: 40 }, (_, i) => ({ id: `a${i}`, character: 'x', description: 'Makes the tea' }));
   assert.equal(L.planStudio(many).compact, true);
   // Nine department pods fit the ring (owner, 2026-10-03); a tenth pod does not.
   const nineDepts = ['Sales', 'Support', 'Finance', 'Marketing', 'HR', 'IT', 'Inventory', 'Admin', 'Tea'].map((d, i) => ({ id: `d${i}`, character: 'x', description: d }));
@@ -80,18 +80,17 @@ test('an office with one person in every department keeps the studio, Operations
   assert.equal(plan.compact, false);
   assert.equal(plan.pods.length, 8);
   const slotOf = (d) => plan.pods.find((p) => p.dept === d)?.slot;
-  assert.deepEqual([slotOf('operations').x, slotOf('operations').y], [470, 590], 'Operations has its own slot, front left');
+  assert.deepEqual([slotOf('operations').x, slotOf('operations').y], [803, 1129], 'Operations has its own slot, front left');
   const withTeam = L.planStudio([...team, { id: 'r', character: 'x', description: 'Researcher: studies competitors' }]);
   assert.equal(withTeam.compact, false);
-  assert.deepEqual([withTeam.pods.find((p) => p.dept === 'team').slot.x, withTeam.pods.find((p) => p.dept === 'team').slot.y], [615, 615], 'the team pod has its own slot, front');
+  assert.deepEqual([withTeam.pods.find((p) => p.dept === 'team').slot.x, withTeam.pods.find((p) => p.dept === 'team').slot.y], [1257, 1263], 'the team pod has its own slot, front');
   assert.equal(new Set(withTeam.pods.map((p) => `${p.slot.x},${p.slot.y}`)).size, withTeam.pods.length, 'no shared slots');
   assert.equal(L.MAX_RING_DEPARTMENTS, 9);
 });
 
-test('a card above its pod is anchored by its bottom edge, so it grows away from the pod', () => {
+test('the layout\'s card box above a pod is anchored by its bottom edge (dbm6: the stage no longer opens a card at its slot; layout still keeps helpers clear of this box)', () => {
   const src = read('src/renderer/src/scene/studio/StudioStage.tsx');
-  assert.match(src, /const cy = oy \+ \(above \? r\.top \+ r\.h : r\.top\) \* k;/);
-  assert.match(src, /transform: open\.bottomAt !== undefined \? 'translateY\(-100%\)' : undefined/);
+  assert.doesNotMatch(src, /open\.bottomAt/);
   const r = L.cardRect({ x: 660, y: 270, mode: 'above', dx: 84, gap: 92 }, 2);
   assert.equal(r.top + r.h, 270 - 92, 'the bottom edge sits a fixed gap above the pod');
 });
@@ -168,19 +167,20 @@ test('every label card is a button, and arrow keys move between them', () => {
   assert.match(src, /\['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'\]\.includes\(e\.key\)/);
 });
 
-test('a quiet pod is a chip; its card shows while someone works, it is selected, or hovered (owner, 2026-09-30)', () => {
+test('every pod is a chip; its card shows while it is selected (a tap) or hovered (owner, 2026-09-30; dbm6: a busy card no longer stays open over the floor)', () => {
   const src = read('src/renderer/src/scene/studio/StudioStage.tsx');
   assert.match(src, /const ACTIVE = new Set<string>\(\['thinking', 'working', 'blocked', 'compacting', 'looping'\]\);/);
-  assert.match(src, /const working = \(pod: PodPlan<Agent>\) => !quietCards && pod\.members\.some\(\(a\) => ACTIVE\.has\(a\.status\)\);/);
-  assert.match(src, /const rolled = \(pod: PodPlan<Agent>\) => !working\(pod\) && \(peek === podKey\(pod\) \|\| pod\.members\.some\(\(a\) => a\.id === selected\)\);/);
-  // In the app quietCards is off, so a pod at work shows its card.
-  assert.doesNotMatch(read('src/renderer/src/App.tsx'), /quietCards/);
+  assert.doesNotMatch(src, /const working = /);
+  assert.match(src, /const rolled = \(pod: PodPlan<Agent>\) => \(peek === podKey\(pod\) \|\| pod\.members\.some\(\(a\) => a\.id === selected\)\);/);
+  assert.match(src, /onClick=\{\(\) => onSelect\(members\[0\]\.id\)\}/, 'a tap on the chip selects, which opens the full card');
   assert.match(src, /const open = openCard\(pod\);/);
   // The chip still carries anything waiting on the owner.
   const chip = src.slice(src.indexOf('function PodChip('));
   assert.match(chip.slice(0, 6000), /forYou > 0 &&/);
-  // No stem to a card that is not showing.
-  assert.match(src, /if \(!working\(pod\)\) return null;/);
+  // And how much it has in progress, now that a busy pod shows its chip too.
+  assert.match(chip.slice(0, 6000), /doing > 0 &&/);
+  // No stems: no card stands off at its slot any more.
+  assert.doesNotMatch(src, /stem-\$\{pod/);
 });
 
 /**
@@ -192,7 +192,7 @@ test('a quiet pod\'s card rolls down in place of its chip; every chip sits over 
   const src = read('src/renderer/src/scene/studio/StudioStage.tsx');
   assert.match(src, /const chipAt = \(pod: PodPlan<Agent>\) => \(\{ x: ox \+ pod\.slot\.x \* k, y: oy \+ \(pod\.slot\.y - CHIP_LIFT\) \* k \}\);/);
   // It takes the chip's place: the tab row where the chip was, the chip hidden.
-  assert.match(src, /return \{ l, t: c\.y - ROLL_TOP, r: l \+ r\.w, b: c\.y - ROLL_TOP \+ r\.h, down: true \};/);
+  assert.match(src, /return \{ l, t: c\.y - ROLL_TOP, r: l \+ w, b: c\.y - ROLL_TOP \+ h, down: true, cx: l \+ w \/ 2, w0: r\.w \};/);
   assert.match(src, /if \(open\?\.down\) \{\n\s*return \(\n\s*<div key=\{`card-\$\{pod\.members\[0\]\.id\}`\} className="cth-st-roll"/);
   assert.match(read('src/renderer/src/design/global.css'), /\.cth-st-roll \{ animation: cth-roll 240ms var\(--cth-ease\) backwards; \}/);
   const chip = src.slice(src.indexOf('function PodChip('), src.indexOf('function PodChip(') + 4000);
@@ -344,7 +344,7 @@ test('a second pod never takes a slot another department prefers; job titles com
   const sup = Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, character: 'x', description: 'Customer support' }));
   const plan = L.planStudio([...sup, { id: 'm', character: 'x', description: 'Marketing lead' }, { id: 'fd', character: 'x', description: 'Front desk' }]);
   const at = plan.pods.map((p) => [p.dept, p.members.length, p.slot.x]);
-  assert.deepEqual(at, [['front-desk', 1, 400], ['support', 4, 660], ['marketing', 1, 490], ['support', 1, 765]], 'marketing keeps its slot; the extra support pod takes a free one');
+  assert.deepEqual(at, [["front-desk", 1, 918], ["support", 4, 1889], ["marketing", 1, 1407], ["support", 1, 2410]], 'marketing keeps its slot; the extra support pod takes a free one');
   // roleOf: the hired job card, then the character's usual job, then the start of the role line.
   assert.equal(L.roleOf({ id: 'erin', character: 'erin', sourceCard: 'pro-services/kelly' }), L.roleOf({ id: 'kelly', character: 'kelly' }));
   assert.notEqual(L.roleOf({ id: 'erin', character: 'erin', sourceCard: 'pro-services/kelly' }), L.roleOf({ id: 'erin', character: 'erin' }), 'the hire, not the character');

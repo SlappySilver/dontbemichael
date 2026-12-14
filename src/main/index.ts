@@ -138,6 +138,8 @@ const googleClient = SHOW_GOOGLE ? googleClientFrom(__GOOGLE_CLIENT_ID__, __GOOG
 import { writeFileAtomic } from './atomicFile';
 import { IntegrationBroker } from './integrationBroker';
 import { setupPhone } from './phone/phoneMain';
+import { readFloorSpots, setFloorSpot, resetFloorSpot } from './floorMove';
+import { cleanFloorSpots } from '../shared/floorSpots';
 import * as integrations from './integrations';
 import { MailService, handleMailRequest, saveMailbox, removeMailbox, setMailboxKeep, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
 import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, type OriginalFailure, type OriginalResult } from '../shared/emailLink';
@@ -4594,7 +4596,12 @@ ipcMain.handle('integrations:test', async (_evt, payload: unknown) => {
 // ─── IPC: config ────────────────────────────────────────────────────────────
 ipcMain.handle('config:get', (): HarnessConfig => readConfig());
 ipcMain.handle('config:damagedCopy', (): string | null => damagedConfigCopy());
-ipcMain.handle('config:update', (_evt, patch: Partial<HarnessConfig>) => {
+// Cubicle spots (dbm6): only these three calls write them, each checked in floorMove.
+ipcMain.handle('floor:spots', () => readFloorSpots());
+ipcMain.handle('floor:setSpot', (_e, spot: unknown, x: unknown, y: unknown) => setFloorSpot(spot, x, y));
+ipcMain.handle('floor:resetSpot', (_e, spot: unknown) => resetFloorSpot(spot));
+ipcMain.handle('config:update', (_evt, rawPatch: Partial<HarnessConfig>) => {
+  const patch = rawPatch && typeof rawPatch === 'object' && 'floorSpots' in rawPatch ? { ...rawPatch, floorSpots: cleanFloorSpots(rawPatch.floorSpots) ?? readFloorSpots() } : rawPatch;
   // FIRST RUN: every hive-bound service is started by bootstrapHiveServices(),
   // which runs once at app-ready and early-returns on `!hive.enabled()` — i.e.
   // whenever harnessHome is still null, which is exactly the state a fresh
@@ -6020,6 +6027,8 @@ const phoneView = setupPhone({
   wanted: () => readConfig().phoneView === true,
   setWanted: (on) => writeConfig({ phoneView: on }),
   officeName: () => readConfig().businessName ?? '',
+  floorSpots: () => readFloorSpots(),
+  moveCubicle: (spot, x, y) => setFloorSpot(spot, x, y),
   registry: () => (hive.enabled() ? Object.values(hive.registry().agents ?? {}) : []),
   tasks: () => (hive.enabled() ? (((ownerLedger(hive.tasks()) as { tasks?: unknown[] } | null)?.tasks) ?? []) : []),
   dock: () => (hive.enabled() ? (hive.ownerConversationView(Date.now(), isOwnerDockMessage).items as Array<{ kind: string; id: string; text: string; at: string }>) : []),

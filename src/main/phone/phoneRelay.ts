@@ -14,7 +14,7 @@ import { MAX_BODY, type PhoneServer, type RelayConfig } from './phoneServer';
 /** What may come through: pairing and the app download never do. */
 const ALLOWED: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/$/], ['GET', /^\/api\/state$/], ['GET', /^\/api\/events$/], ['GET', /^\/api\/alerts(\?after=[\w-]{1,64})?$/],
-  ['POST', /^\/api\/say$/], ['POST', /^\/api\/answer$/], ['POST', /^\/api\/leave$/]
+  ['POST', /^\/api\/say$/], ['POST', /^\/api\/answer$/], ['POST', /^\/api\/leave$/], ['POST', /^\/api\/floor$/]
 ];
 const PIECE = 48 * 1024;
 /** Stop reading a local stream while this much waits to go out to the phone. */

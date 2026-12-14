@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.9.0] (2026-12-13)
+
+### Added
+- **A cubicle for every team.** Each department has its own walled cubicle, with its manager in the middle and the team around them. A manager's helpers sit at desks inside the cubicle while they work.
+- **Arrange the office yourself.** Drag a cubicle to where you want it, on the PC or on your phone. It snaps into place, and slides back if it would land on another cubicle or Michael's office. Your layout is saved and is the same on both.
+- **Zoom and look around.** The office is much roomier. Scroll the mouse wheel or pinch to zoom, and drag the empty floor to move around. It opens centred on Michael.
+
+### Changed
+- **Busy teams show a small name chip** over their cubicle instead of a big open card. Tap or hover to see everyone.
+
 ## [0.8.0] (2026-12-13)
 
 ### Added

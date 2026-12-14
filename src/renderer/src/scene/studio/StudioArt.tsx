@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { P, S, curvePts, dpath, pts, type Pt } from './iso';
 import { Box, EllipseAt, Poly } from './shapes';
+import { FLOOR_A, type Cubicle } from './layout';
 import type { Family, SceneTokens } from './theme';
 import { PROP_ART, hasProp } from '@/scene/office/props';
 import { cutText } from '@shared/cutText';
@@ -55,7 +56,7 @@ export function StudioDefs({ T, families }: { T: SceneTokens; families: Record<s
 /* ── Platform ─────────────────────────────────────────────────────────────── */
 
 export function Platform({ T }: { T: SceneTokens }) {
-  const A = 5;
+  const A = FLOOR_A;
   const TH = 22;
   const shadow = [P(-A, -A, -TH - 10), P(A, -A, -TH - 10), P(A, A, -TH - 10), P(-A, A, -TH - 10)].map(([x, y]) => [x, y + 26] as Pt);
   const lines: ReactNode[] = [];
@@ -293,18 +294,9 @@ function useLightsOn(off: boolean): string | undefined {
   return on ? 'cth-st-lightson' : undefined;
 }
 
-/** Desk offsets for a pod of 1 to 4 people (DESIGN.md 8.9). */
-export function deskSpots(n: number): { dx: number; dy: number; sc: number }[] {
-  if (n <= 1) return [{ dx: 0, dy: 0, sc: 1 }];
-  if (n === 2) return [{ dx: -0.48, dy: 0, sc: 0.9 }, { dx: 0.48, dy: 0, sc: 0.9 }];
-  const back = [{ dx: -0.48, dy: -0.5, sc: 0.9 }, { dx: 0.48, dy: -0.5, sc: 0.9 }];
-  const front = n === 3 ? [{ dx: 0, dy: 0.62, sc: 0.9 }] : [{ dx: -0.48, dy: 0.62, sc: 0.9 }, { dx: 0.48, dy: 0.62, sc: 0.9 }];
-  return [...back, ...front];
-}
-
-export function Pod({ grid: [gx, gy], desks, c, famKey, selected, T, dark, arriving = false, lightsOut = false, label }: {
-  grid: Pt; desks: PodDesk[]; c: Family; famKey: string; selected: boolean; T: SceneTokens; dark: boolean;
-  /** The department's name, on a plate in front of the chairs, so an owner who
+export function Pod({ cub, desks, c, famKey, selected, T, dark, arriving = false, lightsOut = false, label }: {
+  cub: Cubicle; desks: PodDesk[]; c: Family; famKey: string; selected: boolean; T: SceneTokens; dark: boolean;
+  /** The department's name, on a plate on the cubicle's front wall, so an owner who
    *  doesn't know the show sees what the office does (owner, 2026-10-15). */
   label?: string;
   /** A new hire's pod, dropping into place. */
@@ -312,41 +304,57 @@ export function Pod({ grid: [gx, gy], desks, c, famKey, selected, T, dark, arriv
   /** Everyone here confirmed at closing time: the lights are off. */
   lightsOut?: boolean;
 }) {
-  const n = desks.length;
-  const spots = deskSpots(n);
   const plate = label ? plateSize(label) : null;
-  // The pad grows only by what the plate needs (owner, 2026-10-15): just deeper
-  // at the front, and just wider when a word is longer than a small office.
-  const hw = Math.max(n === 1 ? 0.65 : 1.0, plate ? plate.w / (2 * S) + 0.06 : 0);
-  const hd = n <= 2 ? 0.65 : 1.2;
-  const plateGy = (n <= 2 ? CHAIR_END : FRONT_ROW + CHAIR_END) + 0.1;
-  const front = plate ? Math.max(0, plateGy + 0.12 - hd) : 0;
+  const { box } = cub;
   const allIdle = desks.every((d) => d.st === 'idle');
   const needs = desks.some((d) => d.st === 'needs');
   const podFlicker = useLightsOn(lightsOut);
+  // The manager (first member) sits in the middle; the others around him.
+  const spots = [cub.manager, ...cub.seats].slice(0, desks.length).map((at, i) => ({ at, i })).sort((a, b) => a.at[0] + a.at[1] - b.at[0] - b.at[1]);
   return (
     <g className={[allIdle ? 'cth-st-idle' : '', arriving ? 'cth-st-arrive' : '', lightsOut ? 'cth-st-lightsout' : '', podFlicker ?? ''].filter(Boolean).join(' ') || undefined}>
-      <Box gx={gx - hw} gy={gy - hd} w={2 * hw} d={2 * hd + front} h={6} z0={0} top={c.l} left={c.m} right={c.d} T={T} />
-      <polygon points={pts([P(gx - hw + 0.1, gy - hd + 0.1, 6), P(gx + hw - 0.1, gy - hd + 0.1, 6), P(gx + hw - 0.1, gy + hd + front - 0.1, 6), P(gx - hw + 0.1, gy + hd + front - 0.1, 6)])}
+      <Box gx={box.x} gy={box.y} w={box.w} d={box.d} h={2} z0={0} top={c.l} left={c.m} right={c.d} T={T} />
+      <polygon points={pts([P(box.x + 0.1, box.y + 0.1, 2), P(box.x + box.w - 0.1, box.y + 0.1, 2), P(box.x + box.w - 0.1, box.y + box.d - 0.1, 2), P(box.x + 0.1, box.y + box.d - 0.1, 2)])}
         fill="none" stroke={T.inset} strokeOpacity={T.insetOp} strokeWidth={1} />
-      {spots.map((sp, i) => {
+      <CubWalls cub={cub} c={c} T={T} back />
+      {spots.map(({ at, i }) => {
         const d = desks[i];
-        const inner = <Station gx={gx + sp.dx} gy={gy + sp.dy} st={d.st} sc={sp.sc} plant={i === 0 && n <= 2} prop={d.prop} c={c} famKey={famKey} T={T} dark={dark} />;
+        const inner = <Station gx={at[0]} gy={at[1]} st={d.st} sc={i === 0 ? 1 : 0.9} plant={i === 0} prop={d.prop} c={c} famKey={famKey} T={T} dark={dark} />;
         return <DeskLight key={i} away={!lightsOut && !!d.away} idle={d.st === 'idle' && !allIdle}>{inner}</DeskLight>;
       })}
-      {plate && <DeptPlate at={P(gx, gy + plateGy, 6)} {...plate} c={c} dark={dark} />}
-      {needs && <Beacon at={[gx + 0.42, gy - hd + 0.2]} T={T} />}
+      {plate && <DeptPlate at={P(cub.plate[0], cub.plate[1], 2)} {...plate} c={c} dark={dark} />}
+      <CubWalls cub={cub} c={c} T={T} />
+      {needs && <Beacon at={[cub.manager[0] + 0.42, cub.manager[1] - 0.6]} T={T} />}
       {selected && (
-        <EllipseAt gx={gx} gy={gy} z={2} r={Math.max(hw, hd) + 0.3} fill="none" stroke={dark ? '#ECEAF4' : '#1E1B2E'} strokeWidth={1.6} strokeDasharray="6 4" />
+        <EllipseAt gx={box.x + box.w / 2} gy={box.y + box.d / 2} z={2} r={Math.max(box.w, box.d) / 2 + 0.3} fill="none" stroke={dark ? '#ECEAF4' : '#1E1B2E'} strokeWidth={1.6} strokeDasharray="6 4" />
       )}
     </g>
   );
 }
 
-/** How far past its desk a chair's back reaches, and where the front row of a
- *  three or four person pod sits (deskSpots, Station). */
-const CHAIR_END = 0.53;
-const FRONT_ROW = 0.62;
+const WALL_T = 0.08;
+const WALL_H = 11;
+
+/** The cubicle's low partition walls, a little see-through. The two back walls
+ *  (gx = x, gy = y) go behind the desks, the two front ones in front; the
+ *  door's side stays open. */
+/** Which of the walls below stay open for each door (layout.ts Cubicle.door: left = the +gy edge, right = the +gx edge, front = both). */
+const OPEN: Record<Cubicle['door'], string[]> = { front: ['front', 'right'], left: ['front'], right: ['right'] };
+function CubWalls({ cub, c, T, back = false }: { cub: Cubicle; c: Family; T: SceneTokens; back?: boolean }) {
+  const { x, y, w, d } = cub.box;
+  const sides = back
+    ? [{ id: 'left', gx: x, gy: y, w: WALL_T, d }, { id: 'back', gx: x, gy: y, w, d: WALL_T }]
+    : [{ id: 'front', gx: x, gy: y + d - WALL_T, w, d: WALL_T }, { id: 'right', gx: x + w - WALL_T, gy: y, w: WALL_T, d }];
+  return (
+    <g data-cub-walls={back ? 'back' : 'front'}>
+      {sides.filter((s) => !OPEN[cub.door].includes(s.id)).map((s) => (
+        <g key={s.id} data-wall={s.id}>
+          <Box gx={s.gx} gy={s.gy} w={s.w} d={s.d} h={WALL_H} z0={2} top={c.l} left={c.m} right={c.d} T={T} opacity={back ? 0.9 : 0.62} />
+        </g>
+      ))}
+    </g>
+  );
+}
 
 /** A department plate's word and width in stage px. Latin words are spaced
  *  capitals; spacing would break Arabic's joined letters, so it has none. */
@@ -359,11 +367,13 @@ export function plateSize(label: string): { word: string; w: number; spaced: boo
 /** The department plate, lying on the pad in the floor's plane (the plane of
  *  Michael's name plate), in the department's color. */
 function DeptPlate({ at: [x, y], word, w, spaced, c, dark }: { at: Pt; word: string; w: number; spaced: boolean; c: Family; dark: boolean }) {
+  // Drawn up to 2.4x so the word reads at the opening zoom (round dbm6: 1x was about 4 px tall); a long word shrinks to stay inside the front edge, clear of the corner label.
+  const s = Math.min(2.4, 150 / w);
   return (
-    <g transform={`matrix(1,0.5,-1,0.5,${x.toFixed(1)},${y.toFixed(1)})`}>
+    <g transform={`matrix(1,0.5,-1,0.5,${x.toFixed(1)},${y.toFixed(1)})`}><g transform={`scale(${s.toFixed(2)})`}>
       <rect x={-w / 2} y={-4.5} width={w} height={9} rx={2.2} fill={dark ? '#24222F' : '#FFFFFF'} fillOpacity={0.92} stroke={c.acc} strokeWidth={0.7} />
       <text x={0} y={2.1} textAnchor="middle" fontFamily="Sora, sans-serif" fontWeight={700} fontSize={5.8} letterSpacing={spaced ? 0.5 : 0} fill={c.acc}>{word}</text>
-    </g>
+    </g></g>
   );
 }
 

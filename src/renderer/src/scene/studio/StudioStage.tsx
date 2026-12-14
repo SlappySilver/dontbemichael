@@ -7,7 +7,7 @@ import { RESEARCH_ID } from '@shared/research';
  * type floor. Everything shown comes from real state: agent status and action,
  * the task ledger, the mailboxes in config, live hive messages.
  */
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { useStore, actionText, liveActivity, ACTION_CLOCKING_IN, ROSTER_BOOT_HOME, type Agent } from '@/store/store';
@@ -35,7 +35,8 @@ import { G, P, STAGE_H, STAGE_W, type Pt } from './iso';
 import { AUTHOR_MARK, AUTHOR_TITLE, AUTHOR_URL, PROGRAM_MARK, PROGRAM_TITLE, PROGRAM_URL } from '@shared/appName';
 
 import { family, sceneTokens, type Family } from './theme';
-import { HUB, HUB_CARD, POST_GY, cardRect, channelSpots, departmentOf, helperLayouts, planStudio, roleOf, type PodPlan } from './layout';
+import { FIT_K, FLOOR_A, HUB, HUB_CARD, POST_GY, cardRect, channelSpots, cubicles, departmentOf, planStudio, roleOf, withSpots, type FloorSpots, type PodPlan } from './layout';
+import { chipLook, clampView, dragTo, dropResult, hitCubicle, homeView, isTap, panBy, pinchTo, toGrid, toStage, zoomAt, type View } from './floorView';
 import { HelperDesk, HelperLabel } from './HelperDesks';
 import { useHelpers } from '@/store/helpers';
 import { FLIGHT_MS, bendFor, useStudioLife } from './life';
@@ -54,8 +55,6 @@ const DRAWN_FIELDS = ['id', 'name', 'character', 'status', 'action', 'isGod', 's
 function sameDrawnAgents(a: Agent[], b: Agent[]): boolean {
   return a === b || (a.length === b.length && a.every((x, i) => x === b[i] || DRAWN_FIELDS.every((k) => Object.is(x[k], b[i][k]))));
 }
-/** Space kept over the highest card above a pod (its department tab sits on top). */
-const CARD_ROOM = 18;
 /** Stage px from a pod's slot point up to the bottom of its chip: just over the monitors. */
 const CHIP_LIFT = 80;
 /** A card opened from a chip takes the chip's place: its top sits this far
@@ -64,6 +63,12 @@ const ROLL_TOP = 14;
 /** Invisible margin around a rolled card that keeps it open while the pointer
  *  crosses the spot where the chip was. */
 const ROLL_PAD = 24;
+
+/** One finger or mouse press on the floor: where it began, and whether it has become a drag or pan. */
+interface Gesture {
+  id: number; x0: number; y0: number; moved: boolean; view0: View;
+  spot?: string; origin?: { x: number; y: number }; g0?: Pt; live?: { x: number; y: number };
+}
 
 type Board = { todo: number; doing: number; waiting: number; blocked: number; done: number };
 
@@ -150,8 +155,10 @@ function deskState(a: Agent): DeskState {
  * light and tint reach under the panel; the scene still fits the space left
  * of it.
  */
-export const StudioStage = memo(function StudioStage({ config: initialConfig, bleed = 0, quietCards = false }: {
+export const StudioStage = memo(function StudioStage({ config: initialConfig, bleed = 0, quietCards = false, moveCubicle }: {
   config: HarnessConfig; bleed?: number;
+  /** Saves a dropped cubicle's spot (the phone passes its link; the desktop saves through window.cth). */
+  moveCubicle?: (spot: string, x: number, y: number) => Promise<{ ok?: boolean } | null | undefined>;
   /** Demo mode (tools/studio-lab; owner, 2026-10-01): every pod shows its chip,
    *  even while people work; a card pops up only on hover, or for a few
    *  seconds when a demo spotlights someone (`cth:demo-spotlight`). */
@@ -177,7 +184,20 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   const toYou = useNeedsYouCount();
   const { missions } = useMissions();
 
-  const plan = useMemo(() => planStudio(agents), [agents]);
+  const basePlan = useMemo(() => planStudio(agents), [agents]);
+  // Where the owner put each cubicle (saved spots), the one he is dragging right now, and a drop
+  // waiting for its saved copy to come back, so nothing jumps while the save travels.
+  const [drag, setDrag] = useState<{ spot: string; x: number; y: number } | null>(null);
+  const [kept, setKept] = useState<FloorSpots | null>(null);
+  const gest = useRef<Gesture | null>(null);
+  const saved = config.floorSpots;
+  useEffect(() => {
+    setKept((k) => (k && Object.entries(k).every(([s, v]) => saved?.[s]?.x === v.x && saved?.[s]?.y === v.y) ? null : k));
+  }, [saved]);
+  const spotsNow = useMemo<FloorSpots>(() => ({ ...saved, ...kept, ...(drag ? { [drag.spot]: { x: drag.x, y: drag.y } } : {}) }), [saved, kept, drag]);
+  const plan = useMemo(() => withSpots(basePlan, spotsNow), [basePlan, spotsNow]);
+  /** Each pod's walled cubicle section: desks, helper seats, plate, label (layout.ts). */
+  const cubs = useMemo(() => cubicles(basePlan, spotsNow), [basePlan, spotsNow]);
   const helpers = useHelpers((s) => s.helpers);
   const families = useMemo(() => {
     const out: Record<string, Family> = {};
@@ -198,17 +218,17 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   // The compact grid and the ring render different host elements: follow the
   // switch, or the stage stops tracking the window's size.
   }, [plan.compact]);
-  // Leave room for the floating bottom bar under the platform.
+  // The camera (floorView.ts): opens centred on Michael at the size 0.8.0 drew desks; the owner's
+  // wheel, pinch or drag replaces it. The floating bottom bar keeps 60 px under the picture.
   const fitW = Math.max(200, box.w - bleed);
-  // A card above its pod keeps its size while the stage scales, so on a short
-  // window it can rise past the top edge (Kelly's card under the top bar at
-  // 1440 x 900). Each one needs its top at least CARD_ROOM down: that pushes
-  // the stage down, and shrinks it when there is no room to push.
-  const lifted = plan.pods.filter((p) => p.slot.mode === 'above').map((p) => cardRect(p.slot, p.members.length));
-  const k = Math.min(fitW / STAGE_W, (box.h - 40) / STAGE_H, 1.25,
-    ...lifted.map((r) => (box.h - 40 - CARD_ROOM - r.h) / (STAGE_H - r.top - r.h)));
-  const ox = (fitW - STAGE_W * k) / 2;
-  const oy = Math.max(0, (box.h - 70 - STAGE_H * k) / 2, ...lifted.map((r) => CARD_ROOM + r.h - (r.top + r.h) * k));
+  const vp = { w: fitW, h: Math.max(200, box.h - 60) };
+  const [userView, setUserView] = useState<View | null>(null);
+  const cur = clampView(userView ?? homeView(vp), vp);
+  const k = cur.k;
+  const ox = vp.w / 2 - cur.cx * k;
+  const oy = vp.h / 2 - cur.cy * k;
+  // Cards and chips keep their screen size down to FIT_K and shrink to 60% below it.
+  const cs = Math.min(1, Math.max(0.6, k / FIT_K));
   const at = (x: number, y: number): CSSProperties => ({ position: 'absolute', left: ox + x * k, top: oy + y * k });
 
   // Opening or closing the right column changes `bleed` once. The scene is laid
@@ -253,10 +273,10 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
 
   // Where each agent sits, for tokens and the quote bubble.
   const seatOf = useMemo(() => {
-    const m = new Map<string, { pod: PodPlan<Agent>; index: number }>();
-    for (const pod of plan.pods) pod.members.forEach((a, index) => m.set(a.id, { pod, index }));
+    const m = new Map<string, { pod: PodPlan<Agent>; index: number; at: Pt }>();
+    plan.pods.forEach((pod, pi) => pod.members.forEach((a, index) => m.set(a.id, { pod, index, at: index === 0 ? cubs[pi].manager : cubs[pi].seats[index - 1] })));
     return m;
-  }, [plan]);
+  }, [plan, cubs]);
 
   // Channels at the front edge (docs/designs/floor-channel-posts.md): every
   // connected mailbox, and WhatsApp when it is connected, each with who watches
@@ -323,7 +343,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   // pointer can travel from the chip up to the card.
   const [peek, setPeek] = useState<string | null>(null);
   const closeTimer = useRef<number | undefined>(undefined);
-  const openPeek = (key: string) => { window.clearTimeout(closeTimer.current); setPeek(key); };
+  const openPeek = (key: string) => { window.clearTimeout(closeTimer.current); if (!gest.current?.moved) setPeek(key); };
   const closePeek = () => { window.clearTimeout(closeTimer.current); closeTimer.current = window.setTimeout(() => setPeek(null), 220); };
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   const podKey = (pod: PodPlan<Agent>) => `${pod.dept}-${pod.members[0].id}`;
@@ -357,32 +377,21 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     return { l: ox + (px - w / 2) * k, t: oy + (py - 6 - w / 4) * k, r: ox + (px + w / 2) * k, b: oy + (py + 6 + w / 4) * k };
   };
 
-  /** A pod shows its full card while someone in it is at work, or it is selected. */
-  /** Someone in the pod is at work: its card stays open at its slot, with a stem. */
-  const working = (pod: PodPlan<Agent>) => !quietCards && pod.members.some((a) => ACTIVE.has(a.status));
   const helpersOf = (pod: PodPlan<Agent>) => helpers.filter((h) => pod.members.some((a) => a.id === h.managerId));
-  const helperLay = helperLayouts(plan.pods.map((o) => ({ slot: o.slot, members: o.members.length, open: working(o) })), plan.pods.map((o) => helpersOf(o).length));
-  /** A quiet pod opened by hover, a spotlight or a selection: its card rolls
-   *  down from under the chip (owner, 2026-10-01). */
-  const rolled = (pod: PodPlan<Agent>) => !working(pod) && (peek === podKey(pod) || pod.members.some((a) => a.id === selected));
+  /** Every pod shows its chip; hover, a spotlight or a selection rolls its card down from under the chip
+   *  (owner, 2026-10-01). A busy pod's card used to stay open at its slot and covered the cubicles in front
+   *  of it once desks kept their size (dbm6 audit): its chip now says how much is in progress instead. */
+  const rolled = (pod: PodPlan<Agent>) => (peek === podKey(pod) || pod.members.some((a) => a.id === selected));
   /** Stage px of a pod's chip: centered on the pod, its bottom edge just over the monitors. */
   const chipAt = (pod: PodPlan<Agent>) => ({ x: ox + pod.slot.x * k, y: oy + (pod.slot.y - CHIP_LIFT) * k });
   /** Where a pod's open card is, or null when it shows only its chip. */
-  const openCard = (pod: PodPlan<Agent>): { l: number; t: number; r: number; b: number; down: boolean; bottomAt?: number } | null => {
+  const openCard = (pod: PodPlan<Agent>): { l: number; t: number; r: number; b: number; down: boolean; cx: number; w0: number } | null => {
     const r = cardRect(pod.slot, pod.members.length);
-    if (working(pod)) {
-      const l = ox + r.left * k;
-      // A card above its pod is anchored by its bottom edge, so a taller card
-      // (more people, a context bar) grows away from the pod, not onto it.
-      const above = pod.slot.mode === 'above';
-      const cy = oy + (above ? r.top + r.h : r.top) * k;
-      const t = above ? cy - r.h : cy;
-      return { l, t, r: l + r.w, b: t + r.h, down: false, bottomAt: above ? cy : undefined };
-    }
+    const w = r.w * cs; const h = r.h * cs;
     if (!rolled(pod)) return null;
     const c = chipAt(pod);
-    const l = Math.min(Math.max(c.x - r.w / 2, 8), fitW - r.w - 8);
-    return { l, t: c.y - ROLL_TOP, r: l + r.w, b: c.y - ROLL_TOP + r.h, down: true };
+    const l = Math.min(Math.max(c.x - w / 2, 8), fitW - w - 8);
+    return { l, t: c.y - ROLL_TOP, r: l + w, b: c.y - ROLL_TOP + h, down: true, cx: l + w / 2, w0: r.w };
   };
 
   // A demo can pop one person's card for a moment, the way a hover does.
@@ -413,6 +422,108 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     cards[(next + cards.length) % cards.length]?.focus();
   };
 
+  // ── Drag a cubicle, pan the floor, zoom (floorView.ts) ─────────────────────
+  // A press on a cubicle's floor or walls and then a move drags that cubicle; on empty floor it pans;
+  // two fingers pinch. A press that never moves does nothing here, so every click still lands where it did.
+  const ptrs = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; s0: Pt; view0: View } | null>(null);
+  const suppressClick = useRef(false);
+  const slide = useRef(0);
+  const live = useRef({ vp, cur });
+  live.current = { vp, cur };
+  useEffect(() => () => cancelAnimationFrame(slide.current), []);
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : 1) * (e.ctrlKey ? 0.01 : 0.0015));
+      setUserView(zoomAt(live.current.cur, live.current.vp, e.clientX - r.left, e.clientY - r.top, f));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [plan.compact]);
+  const rel = (e: { clientX: number; clientY: number }) => { const r = hostRef.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const slideBack = (spot: string, from: { x: number; y: number }, to: { x: number; y: number }) => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setDrag(null); return; }
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const u = Math.min(1, (now - t0) / 180); const e = 1 - (1 - u) ** 3;
+      if (u >= 1) { setDrag(null); return; }
+      setDrag({ spot, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
+      slide.current = requestAnimationFrame(step);
+    };
+    slide.current = requestAnimationFrame(step);
+  };
+  const finishDrop = (g: Gesture, cancelled: boolean) => {
+    if (!g.spot || !g.origin || !g.live) return;
+    const res = cancelled ? { back: true as const } : dropResult(cubs, g.spot, g.live.x, g.live.y);
+    if (!('save' in res)) { slideBack(g.spot, g.live, g.origin); return; }
+    const { spot } = g; const { x, y } = res.save;
+    setKept({ [spot]: { x, y } });
+    setDrag(null);
+    const fail = () => setKept(null);
+    (moveCubicle ?? window.cth.setFloorSpot)(spot, x, y).then((r) => { if (r && r.ok === false) fail(); }, fail);
+  };
+  const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const t = e.target as Element;
+    if (t !== hostRef.current && !t.closest('svg, [data-floor]')) return; // a card, chip or tag: its own click
+    cancelAnimationFrame(slide.current);
+    const p = rel(e);
+    ptrs.current.set(e.pointerId, p);
+    if (ptrs.current.size === 2) {
+      if (gest.current?.spot && gest.current.origin && gest.current.live) finishDrop(gest.current, true);
+      const [a, b] = [...ptrs.current.values()];
+      const s0 = toStage(cur, vp, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0, view0: cur };
+      gest.current = { id: -1, x0: 0, y0: 0, moved: true, view0: cur };
+      setPeek(null);
+      return;
+    }
+    const [sx, sy] = toStage(cur, vp, p.x, p.y);
+    const hit = hitCubicle(cubs, sx, sy);
+    gest.current = { id: e.pointerId, x0: p.x, y0: p.y, moved: false, view0: cur, spot: hit?.spot, origin: hit ? { x: hit.box.x, y: hit.box.y } : undefined, g0: toGrid(cur, vp, p.x, p.y) };
+  };
+  const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!ptrs.current.has(e.pointerId)) return;
+    const p = rel(e);
+    ptrs.current.set(e.pointerId, p);
+    if (pinch.current) {
+      const [a, b] = [...ptrs.current.values()];
+      if (b) setUserView(pinchTo(pinch.current.view0, vp, pinch.current.s0, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.d));
+      return;
+    }
+    const g = gest.current;
+    if (!g || g.id !== e.pointerId) return;
+    const dx = p.x - g.x0; const dy = p.y - g.y0;
+    if (!g.moved) {
+      if (isTap(dx, dy)) return;
+      g.moved = true;
+      try { hostRef.current?.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+      window.clearTimeout(closeTimer.current);
+      setPeek(null);
+    }
+    if (g.spot && g.origin && g.g0) {
+      g.live = dragTo(g.origin, g.g0, toGrid(g.view0, vp, p.x, p.y));
+      setDrag({ spot: g.spot, x: g.live.x, y: g.live.y });
+    } else setUserView(panBy(g.view0, vp, dx, dy));
+  };
+  const onPointerEnd = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!ptrs.current.delete(e.pointerId)) return;
+    const g = gest.current;
+    if (ptrs.current.size < 2) pinch.current = null;
+    if (!g) return;
+    if (g.id !== e.pointerId && ptrs.current.size > 0) return;
+    if (ptrs.current.size === 0) gest.current = null;
+    if (g.moved) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 60);
+      if (g.id === e.pointerId) finishDrop(g, e.type === 'pointercancel');
+    }
+  };
+
   if (plan.compact) {
     return (
       // The grid of cards does not run under the right column (only the ring
@@ -424,12 +535,15 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   }
 
   return (
-    <div ref={hostRef} className={`cth-studio${paused ? ' cth-studio-paused' : ''}`} onKeyDown={onKeyDown} style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: -bleed, overflow: 'hidden', background: 'var(--cth-bg)' }}>
+    <div ref={hostRef} className={`cth-studio${paused ? ' cth-studio-paused' : ''}`} onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}
+      onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); } }}
+      style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: -bleed, overflow: 'hidden', background: 'var(--cth-bg)', touchAction: 'none', cursor: drag ? 'grabbing' : undefined }}>
       {/* Eased to its new size when the right column opens or closes (FLIP,
           eng R3): laid out once at the new size, then the transform runs. */}
-      <div ref={flipRef} style={{ position: 'absolute', inset: 0, transformOrigin: '0 0' }}>
+      <div ref={flipRef} data-floor="" style={{ position: 'absolute', inset: 0, transformOrigin: '0 0' }}>
         {/* The stage's light (DESIGN.md 3.8) and a faint dot grid toward the edges. */}
-        <div aria-hidden="true" style={{
+        <div aria-hidden="true" data-floor="" style={{
           position: 'absolute', inset: 0,
           background: `radial-gradient(900px 520px at ${fitW / 2}px 48%, ${dark ? '#211F31' : '#FFFFFF'} 0%, transparent 70%)`
         }} />
@@ -487,7 +601,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
               node: (
                 <g key={`pod-${pod.dept}-${pod.members[0].id}`} style={dimStyle(dimmed(pod.members.map((a) => a.id)))}>
                 <Pod
-                  grid={pod.grid}
+                  cub={cubs[plan.pods.indexOf(pod)]}
                   // A person who has gone home at closing time has a dark desk (2A).
                   desks={pod.members.map((a) => ({ st: deskState(a), prop: a.character, away: away.has(a.id) || !!closing?.out.has(a.id) }))}
                   c={families[pod.dept]} famKey={pod.dept}
@@ -501,12 +615,12 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
               )
             })),
             // Each helper's desk sorts with the scene by its own place; the count line goes on top.
-            ...plan.pods.flatMap((pod, pi) => helpersOf(pod).slice(0, helperLay[pi].at.length).map((h, i) => {
-              const at = helperLay[pi].at[i];
-              const [gx, gy] = G(at[0], at[1]);
+            ...plan.pods.flatMap((pod, pi) => helpersOf(pod).slice(0, cubs[pi].helperSeats.length).map((h, i) => {
+              const at = cubs[pi].helperSeats[i];
+              const [gx, gy] = at;
               return { depth: gx + gy, node: <g key={`h-${h.toolUseId}`} style={dimStyle(dimmed(pod.members.map((a) => a.id)))}><HelperDesk at={at} h={h} famKey={pod.dept} c={families[pod.dept]} T={T} dark={dark} /></g> };
             })),
-            ...plan.pods.flatMap((pod, pi) => helpersOf(pod).length ? [{ depth: 1e6, node: <HelperLabel key={`hl-${pod.members[0].id}`} at={helperLay[pi].label} count={helpersOf(pod).length} /> }] : []),
+            ...plan.pods.flatMap((pod, pi) => helpersOf(pod).length ? [{ depth: 1e6, node: <HelperLabel key={`hl-${pod.members[0].id}`} at={P(cubs[pi].label[0], cubs[pi].label[1], 6)} count={helpersOf(pod).length} /> }] : []),
             { depth: 0, node: <g key="hub" style={dimStyle(dimmed(god ? [god.id] : []))}><Hub T={T} dark={dark} board={snap.board} busy={godBusy} name={god?.name} plateLit={!!god && (selected === god.id || peek === 'hub')} ringing={life.clockRinging} lightsOut={!!closing?.all || hubAway}
               stats={{ delegated, toYou, kept: snap.kept }} /></g> }
           ].sort((a, b) => a.depth - b.depth).map((o) => o.node)}
@@ -523,7 +637,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
         <svg viewBox={`0 0 ${STAGE_W} ${STAGE_H}`} width={STAGE_W * k} height={STAGE_H * k}
           style={{ position: 'absolute', left: ox, top: oy, overflow: 'visible', pointerEvents: 'none' }}>
           {(() => {
-            const [x, y] = P(5, 4.6, -13);
+            const [x, y] = P(FLOOR_A, FLOOR_A - 0.4, -13);
             return (
               <a href={PROGRAM_URL} target="_blank" rel="noreferrer" className="cth-st-mark"
                 style={{ pointerEvents: 'auto', ['--mark-op' as string]: T.markOp }}>
@@ -539,7 +653,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
               platform's left side, ending near the front corner so the two
               marks mirror each other across it, along the left side's slope. */}
           {(() => {
-            const [x, y] = P(4.6, 5, -13);
+            const [x, y] = P(FLOOR_A - 0.4, FLOOR_A, -13);
             return (
               <a href={AUTHOR_URL} target="_blank" rel="noreferrer" className="cth-st-mark"
                 style={{ pointerEvents: 'auto', ['--mark-op' as string]: T.markOp }}>
@@ -570,21 +684,6 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           </svg>
         )}
 
-        {/* Stems from each card to its pod. */}
-        <svg aria-hidden="true" width={box.w} height={box.h} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-          {plan.pods.map((pod) => {
-            if (!working(pod)) return null;
-            const r = cardRect(pod.slot, pod.members.length);
-            const x = ox + r.stem.x * k;
-            return (
-              <g key={`stem-${pod.members[0].id}`} style={dimStyle(dimmed(pod.members.map((a) => a.id)))}>
-                <line x1={x} y1={oy + r.stem.y1 * k} x2={x} y2={oy + r.stem.y2 * k} stroke={T.stem} strokeWidth={1} strokeDasharray="2 3" />
-                <circle cx={x} cy={oy + r.stem.y2 * k} r={2.2} fill={T.stem} />
-              </g>
-            );
-          })}
-        </svg>
-
         {/* Label cards. */}
         {plan.pods.map((pod) => {
           const key = podKey(pod);
@@ -604,6 +703,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           }
           if (present.length !== pod.members.length) pod = { ...pod, members: present };
           const { x: chipX, y: chipY } = chipAt(pod);
+          const look = chipLook(pod.members.length, k);
           const speaking = quote && pod.members.some((a) => a.id === quote.agentId) ? quote : null;
           const open = openCard(pod);
           // Opened from the chip, the card takes the chip's place and rolls down
@@ -614,35 +714,21 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
             return (
               <div key={`card-${pod.members[0].id}`} className="cth-st-roll"
                 onMouseEnter={() => openPeek(key)} onMouseLeave={closePeek}
-                style={{ position: 'absolute', left: open.l - ROLL_PAD, top: open.t - ROLL_PAD, padding: `${ROLL_PAD}px ${ROLL_PAD}px 0`, zIndex: 3 }}>
+                style={{ position: 'absolute', left: open.cx - open.w0 / 2 - ROLL_PAD, top: open.t - ROLL_PAD, padding: `${ROLL_PAD}px ${ROLL_PAD}px 0`, zIndex: 3, transform: cs < 1 ? `scale(${cs})` : undefined, transformOrigin: '50% 0' }}>
                 <PodCard
-                  style={{ position: 'relative', width: open.r - open.l }}
+                  style={{ position: 'relative', width: open.w0 }}
                   dept={pod.dept} members={pod.members} c={families[pod.dept]}
                   snap={snap} selected={selected} onSelect={select} missions={missions} godId={godId}
                 />
               </div>
             );
           }
-          // A pod at work shows its card at its slot, with a stem; a quiet pod
-          // its chip, just over its monitors (the right and front chips used to
-          // hang under the pod, on empty floor).
-          if (open) {
-            return (
-              <PodCard
-                key={`card-${pod.members[0].id}`}
-                // The selected person's card sits above any dimmed neighbour it overlaps.
-                style={{ position: 'absolute', left: open.l, top: open.bottomAt ?? open.t, width: open.r - open.l, transform: open.bottomAt !== undefined ? 'translateY(-100%)' : undefined, zIndex: selected && pod.members.some((a) => a.id === selected) ? 2 : undefined, ...dimStyle(dimmed(pod.members.map((a) => a.id))) }}
-                dept={pod.dept} members={pod.members} c={families[pod.dept]}
-                snap={snap} selected={selected} onSelect={select} missions={missions} godId={godId}
-              />
-            );
-          }
           return (
             <PodChip
               key={`chip-${pod.members[0].id}`}
-              style={{ position: 'absolute', left: chipX, top: chipY, transform: 'translate(-50%, -100%)', ...dimStyle(dimmed(pod.members.map((a) => a.id))) }}
+              style={{ position: 'absolute', left: chipX, top: chipY, transform: `translate(-50%, -100%)${look.scale < 1 ? ` scale(${look.scale.toFixed(3)})` : ''}`, transformOrigin: '50% 100%', ...dimStyle(dimmed(pod.members.map((a) => a.id))) }}
               dept={pod.dept} members={pod.members} c={families[pod.dept]} snap={snap}
-              onSelect={select} onEnter={() => openPeek(key)} onLeave={closePeek}
+              onSelect={select} onEnter={() => openPeek(key)} onLeave={closePeek} faces={look.faces}
               quote={speaking}
               quoteSpot={speaking ? quoteSpot(pod, chipX, chipY - 28) : 'up'}
             />
@@ -689,10 +775,12 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           const posts = items.map((i) => i.channel);
           const owner = posts[0].owner;
           const broken = posts.some((p) => p.broken);
+          // Zoomed out, the posts stand closer than a tag is wide: only a tag that needs a Fix stays; the rest show as their mailboxes.
+          if (k < 0.55 && !broken) return null;
           // Each tag is as wide as its words (owner, 2026-12-06), centered on its
           // spot; a coral one sits 16 px right, toward the open floor.
           return (
-            <ChannelTag key={posts[0].id} style={{ position: 'absolute', left: ox + x * k, top: oy + (y + 20) * k, transform: `translateX(${broken ? 'calc(-50% + 16px)' : '-50%'})`, width: 'max-content', maxWidth: 230, ...dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id))) }}
+            <ChannelTag key={posts[0].id} style={{ position: 'absolute', left: ox + x * k, top: oy + (y + 20) * k, transform: `translateX(${broken ? 'calc(-50% + 16px)' : '-50%'})${cs < 1 ? ` scale(${cs})` : ''}`, transformOrigin: '50% 0', width: 'max-content', maxWidth: 230, ...dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id))) }}
               posts={posts} acc={owner ? families[departmentOf(owner)].acc : T.req} />
           );
         })}
@@ -816,8 +904,10 @@ function MemberRow({ a, c, divider, onSelect, missions, godId }: {
  *  that person's panel. */
 type QuoteSpot = 'up' | 'up-end' | 'down';
 
-function PodChip({ style, dept, members, c, snap, onSelect, onEnter, onLeave, quote, quoteSpot }: {
+function PodChip({ style, dept, members, c, snap, onSelect, onEnter, onLeave, quote, quoteSpot, faces = false }: {
   style: CSSProperties; dept: DepartmentName; members: Agent[]; c: Family; snap: TaskSnapshot;
+  /** Zoomed out: faces and badges only, so the chip stays over its own cubicle (a tap still opens the card). */
+  faces?: boolean;
   onSelect: (id: string) => void; onEnter: () => void; onLeave: () => void;
   /** An idle line someone in this pod is saying, or one thrown to them (DESIGN.md 8.8). */
   quote: Quote | null;
@@ -825,6 +915,7 @@ function PodChip({ style, dept, members, c, snap, onSelect, onEnter, onLeave, qu
 }) {
   const { t } = useTranslation();
   const forYou = members.reduce((n, a) => n + (snap.forYouBy[a.id] ?? 0), 0);
+  const doing = members.reduce((n, a) => n + (snap.doingBy[a.id] ?? 0), 0);
   const names = members.map((a) => a.name).join(', ');
   const speakerAt = quote ? members.findIndex((a) => a.id === quote.agentId) : -1;
   const speaker = speakerAt >= 0 ? members[speakerAt] : null;
@@ -868,7 +959,9 @@ function PodChip({ style, dept, members, c, snap, onSelect, onEnter, onLeave, qu
             style={{ marginInlineStart: i ? -6 : 0, position: 'relative', zIndex: i === speakerAt ? 1 : undefined }} />
         ))}
       </span>
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)' }}>{names}</span>
+      {/* Three or more: the first name and "+N", capped, so a four-person chip stays over its own cubicle (dbm6); the button's label keeps every name. */}
+      {!faces && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)', maxWidth: 76, overflow: 'hidden', textOverflow: 'ellipsis' }}>{members.length > 2 ? `${members[0].name} +${members.length - 1}` : names}</span>}
+      {doing > 0 && <span title={t('studio.doing', { count: doing })} style={{ ...sticky, cursor: 'inherit' }}>{doing}</span>}
       {forYou > 0 && (
         <span style={forYouBadge}><i style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--cth-coral-base)', display: 'block' }} />{t('studio.forYou', { count: forYou })}</span>
       )}

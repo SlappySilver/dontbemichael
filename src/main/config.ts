@@ -4,6 +4,7 @@ import type { MailboxRecord, AgentCapabilities } from '../shared/mailboxes';
 import type { WhatsAppAccount } from '../shared/whatsapp';
 import type { GoogleAccount } from '../shared/google';
 import type { CompanyProfile } from '../shared/companyProfile';
+import type { FloorSpots } from '../shared/floorSpots';
 import { cleanProjects, type OfficePurpose, type Project } from '../shared/projects';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
@@ -277,6 +278,8 @@ export interface HarnessConfig {
   research?: ResearchConfig;
   /** Phone view (src/main/phone): the owner turned it on; it starts with the app. */
   phoneView?: boolean;
+  /** Where the owner dragged each cubicle to, per office (src/shared/floorSpots.ts). Missing = default spots. */
+  floorSpots?: FloorSpots;
   /** The owner's data classes that differ from the seeded defaults
    *  (shared/dataClasses.ts): what the team may send to Research. */
   dataClasses?: Partial<Record<DataClassId, DataClassSetting>>;

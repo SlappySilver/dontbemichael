@@ -5,7 +5,8 @@ import { dirname, extname, join, normalize, sep } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { homeProof, pairedKey, roomOf, ticketOf } from '../../shared/relayCrypto';
 import { spawnSync } from 'node:child_process';
-import { PHONE_API, type PairedPhone, type PhoneAnswerRequest, type PhoneAlert, type PhoneAnswerResponse, type PhoneSayRequest, type PhoneSayResponse, type PhoneSnapshot } from '../../shared/phoneApi';
+import { cleanFloorSpot } from '../../shared/floorSpots';
+import { PHONE_API, type PairedPhone, type PhoneAnswerRequest, type PhoneAlert, type PhoneAnswerResponse, type PhoneFloorRequest, type PhoneFloorResponse, type PhoneSayRequest, type PhoneSayResponse, type PhoneSnapshot } from '../../shared/phoneApi';
 
 /**
  * The Phone view server: the office on the owner's phone, over the home network
@@ -56,6 +57,8 @@ export interface PhoneServerDeps {
   snapshot: () => PhoneSnapshot;
   say: (req: PhoneSayRequest) => Promise<PhoneSayResponse>;
   answer: (req: PhoneAnswerRequest) => Promise<PhoneAnswerResponse>;
+  /** Save one cubicle move (shape already checked here; the PC checks the rest). */
+  moveCubicle?: (req: PhoneFloorRequest) => Promise<PhoneFloorResponse>;
   /** Told when the first phone connects or the last leaves, so the app only watches while one is there. */
   watching?: (on: boolean) => void;
   /** The alerts (phoneAlerts.ts): what a phone missed, and each new one as it is made. */
@@ -394,6 +397,14 @@ export class PhoneServer {
         if (typeof o.questionId !== 'string' || !/^[^#]{1,80}#\d{1,4}#[0-9a-f]{8}$/.test(o.questionId)) return this.send(res, 400, { ok: false, error: 'which question?' });
         void this.deps.answer({ questionId: o.questionId, ...(typeof o.pick === 'number' ? { pick: o.pick } : {}), ...(Array.isArray(o.parts) ? { parts: o.parts.slice(0, 40) } : {}), ...(typeof o.note === 'string' ? { note: o.note.slice(0, 4000) } : {}) })
           .then((r) => this.send(res, 200, r), () => this.send(res, 500, { ok: false, error: 'could not save the answer' }));
+      });
+    }
+    if (url === PHONE_API.floor && m === 'POST') {
+      return this.body(req, res, (j) => {
+        const o = (j ?? {}) as Partial<PhoneFloorRequest>;
+        const c = cleanFloorSpot(o.spot, o.x, o.y);
+        if (!c || !this.deps.moveCubicle) return this.send(res, 400, { ok: false, error: 'that is not a place on the floor' });
+        void this.deps.moveCubicle({ spot: c.spot, x: c.x, y: c.y }).then((r) => this.send(res, r.ok ? 200 : 400, r), () => this.send(res, 500, { ok: false, error: 'could not move the cubicle' }));
       });
     }
     this.send(res, 404, { error: 'no such call' });

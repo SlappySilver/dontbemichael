@@ -1,5 +1,5 @@
 /** The phone's link to the desktop app: pairing, live state through a fetch stream, and sending. Plain TypeScript, no React. */
-import { PHONE_API, type PhoneAnswerRequest, type PhoneAnswerResponse, type PhonePairResponse, type PhoneSayResponse, type PhoneSnapshot } from '@shared/phoneApi';
+import { PHONE_API, type PhoneAnswerRequest, type PhoneAnswerResponse, type PhoneFloorResponse, type PhonePairResponse, type PhoneSayResponse, type PhoneSnapshot } from '@shared/phoneApi';
 
 const TOKEN_KEY = 'dbm.phone.token';
 const SILENT_MS = 45_000;
@@ -231,6 +231,13 @@ export class PhoneLink {
 
   async answer(req: PhoneAnswerRequest): Promise<PhoneAnswerResponse> {
     const r = await this.post<PhoneAnswerResponse>(PHONE_API.answer, req);
+    void this.refresh();
+    return r;
+  }
+
+  /** Ask the PC to move one cubicle (spot = its layout key, x/y = box top-left in grid units). ok:false = the PC refused; the floor then redraws from the snapshot. */
+  async moveCubicle(spot: string, x: number, y: number): Promise<PhoneFloorResponse> {
+    const r = await this.post<PhoneFloorResponse>(PHONE_API.floor, { spot, x, y });
     void this.refresh();
     return r;
   }
