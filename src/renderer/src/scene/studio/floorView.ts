@@ -15,6 +15,9 @@ export const MAX_K = 1.6;
 export const minK = (vp: Viewport): number => Math.min(vp.w / FLOOR_EXTENT.w, vp.h / FLOOR_EXTENT.h);
 /** A press that moves less than this many screen px is a tap, not a drag. */
 export const TAP_PX = 5;
+/** A cubicle is picked up only after the press is held this long without moving (owner, 2026-12-13:
+ *  "click/tap and hold to drag them"); moving sooner pans the view instead. */
+export const HOLD_MS = 450;
 
 /** Opening view: centred on Michael, at the size 0.8.0 drew desks (its stage was 1060 x 816, fit to the window: about 1.0 at 1440 x 900); 0.75, the low end, so more of the ring shows at once. Never below 0.55, so a phone still shows desks and name chips you can read (dbm6 audit: 0.36 showed more of the ring, but a full office's chips then had to shrink to about 6 px text to stay off the next cubicle); pinch out for the rest. */
 export function homeView(vp: Viewport): View {

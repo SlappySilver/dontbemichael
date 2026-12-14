@@ -36,7 +36,7 @@ import { AUTHOR_MARK, AUTHOR_TITLE, AUTHOR_URL, PROGRAM_MARK, PROGRAM_TITLE, PRO
 
 import { family, sceneTokens, type Family } from './theme';
 import { FIT_K, FLOOR_A, HUB, HUB_CARD, POST_GY, cardRect, channelSpots, cubicles, departmentOf, planStudio, roleOf, withSpots, type FloorSpots, type PodPlan } from './layout';
-import { chipLook, clampView, dragTo, dropResult, hitCubicle, homeView, isTap, panBy, pinchTo, toGrid, toStage, zoomAt, type View } from './floorView';
+import { chipLook, clampView, dragTo, dropResult, hitCubicle, HOLD_MS, homeView, isTap, panBy, pinchTo, toGrid, toStage, zoomAt, type View } from './floorView';
 import { HelperDesk, HelperLabel } from './HelperDesks';
 import { useHelpers } from '@/store/helpers';
 import { FLIGHT_MS, bendFor, useStudioLife } from './life';
@@ -68,6 +68,8 @@ const ROLL_PAD = 24;
 interface Gesture {
   id: number; x0: number; y0: number; moved: boolean; view0: View;
   spot?: string; origin?: { x: number; y: number }; g0?: Pt; live?: { x: number; y: number };
+  /** The hold timer has run out: the cubicle is picked up and follows the pointer. */
+  held?: boolean;
 }
 
 type Board = { todo: number; doing: number; waiting: number; blocked: number; done: number };
@@ -429,6 +431,8 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   const pinch = useRef<{ d: number; s0: Pt; view0: View } | null>(null);
   const suppressClick = useRef(false);
   const slide = useRef(0);
+  const holdTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
   const live = useRef({ vp, cur });
   live.current = { vp, cur };
   useEffect(() => () => cancelAnimationFrame(slide.current), []);
@@ -458,6 +462,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   };
   const finishDrop = (g: Gesture, cancelled: boolean) => {
     if (!g.spot || !g.origin || !g.live) return;
+    if (g.live.x === g.origin.x && g.live.y === g.origin.y) { setDrag(null); return; } // picked up and put back
     const res = cancelled ? { back: true as const } : dropResult(cubs, g.spot, g.live.x, g.live.y);
     if (!('save' in res)) { slideBack(g.spot, g.live, g.origin); return; }
     const { spot } = g; const { x, y } = res.save;
@@ -484,7 +489,21 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     }
     const [sx, sy] = toStage(cur, vp, p.x, p.y);
     const hit = hitCubicle(cubs, sx, sy);
-    gest.current = { id: e.pointerId, x0: p.x, y0: p.y, moved: false, view0: cur, spot: hit?.spot, origin: hit ? { x: hit.box.x, y: hit.box.y } : undefined, g0: toGrid(cur, vp, p.x, p.y) };
+    const g: Gesture = { id: e.pointerId, x0: p.x, y0: p.y, moved: false, view0: cur, spot: hit?.spot, origin: hit ? { x: hit.box.x, y: hit.box.y } : undefined, g0: toGrid(cur, vp, p.x, p.y) };
+    gest.current = g;
+    window.clearTimeout(holdTimer.current);
+    if (g.spot && g.origin) {
+      const { pointerId } = e;
+      holdTimer.current = window.setTimeout(() => {
+        if (gest.current !== g || g.moved || !g.origin) return;
+        g.held = true; g.moved = true; g.live = { ...g.origin };
+        try { hostRef.current?.setPointerCapture(pointerId); } catch { /* the pointer is already gone */ }
+        window.clearTimeout(closeTimer.current);
+        setPeek(null);
+        setDrag({ spot: g.spot!, x: g.origin.x, y: g.origin.y });
+        navigator.vibrate?.(15);
+      }, HOLD_MS);
+    }
   };
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
     if (!ptrs.current.has(e.pointerId)) return;
@@ -500,18 +519,21 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     const dx = p.x - g.x0; const dy = p.y - g.y0;
     if (!g.moved) {
       if (isTap(dx, dy)) return;
+      // Moved before the hold ran out: this press pans, it never picks the cubicle up.
+      window.clearTimeout(holdTimer.current);
       g.moved = true;
       try { hostRef.current?.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
       window.clearTimeout(closeTimer.current);
       setPeek(null);
     }
-    if (g.spot && g.origin && g.g0) {
+    if (g.held && g.spot && g.origin && g.g0) {
       g.live = dragTo(g.origin, g.g0, toGrid(g.view0, vp, p.x, p.y));
       setDrag({ spot: g.spot, x: g.live.x, y: g.live.y });
     } else setUserView(panBy(g.view0, vp, dx, dy));
   };
   const onPointerEnd = (e: RPointerEvent<HTMLDivElement>) => {
     if (!ptrs.current.delete(e.pointerId)) return;
+    window.clearTimeout(holdTimer.current);
     const g = gest.current;
     if (ptrs.current.size < 2) pinch.current = null;
     if (!g) return;
@@ -520,7 +542,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     if (g.moved) {
       suppressClick.current = true;
       window.setTimeout(() => { suppressClick.current = false; }, 60);
-      if (g.id === e.pointerId) finishDrop(g, e.type === 'pointercancel');
+      if (g.id === e.pointerId && g.held) finishDrop(g, e.type === 'pointercancel');
     }
   };
 
@@ -538,6 +560,8 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     <div ref={hostRef} className={`cth-studio${paused ? ' cth-studio-paused' : ''}`} onKeyDown={onKeyDown}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); } }}
+      // After a hold the browser starts its own drag of the floor drawing and cancels the pointer; the cubicle drag is ours.
+      onDragStart={(e) => e.preventDefault()}
       style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: -bleed, overflow: 'hidden', background: 'var(--cth-bg)', touchAction: 'none', cursor: drag ? 'grabbing' : undefined }}>
       {/* Eased to its new size when the right column opens or closes (FLIP,
           eng R3): laid out once at the new size, then the transform runs. */}
@@ -599,7 +623,9 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
             ...plan.pods.map((pod) => ({
               depth: pod.grid[0] + pod.grid[1],
               node: (
-                <g key={`pod-${pod.dept}-${pod.members[0].id}`} style={dimStyle(dimmed(pod.members.map((a) => a.id)))}>
+                <g key={`pod-${pod.dept}-${pod.members[0].id}`} style={{ ...dimStyle(dimmed(pod.members.map((a) => a.id))),
+                  // Picked up: the cubicle lifts off the floor with a shadow under it.
+                  ...(drag?.spot === cubs[plan.pods.indexOf(pod)]?.spot ? { transform: 'translateY(-8px)', filter: 'drop-shadow(0 10px 8px rgba(20,16,40,.28))' } : {}) }}>
                 <Pod
                   cub={cubs[plan.pods.indexOf(pod)]}
                   // A person who has gone home at closing time has a dark desk (2A).

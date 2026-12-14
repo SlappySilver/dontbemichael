@@ -106,12 +106,29 @@ test('StudioStage: draws from saved spots, drags with pointer capture, keeps cli
   assert.match(src, /addEventListener\('wheel', onWheel, \{ passive: false \}\)/);
   assert.match(src, /touchAction: 'none'/);
   // capture only after the press moved, so a tap's click is the browser's own
-  assert.match(src, /if \(isTap\(dx, dy\)\) return;\s*g\.moved = true;\s*try \{ hostRef\.current\?\.setPointerCapture/);
+  assert.match(src, /if \(isTap\(dx, dy\)\) return;[\s\S]{0,160}window\.clearTimeout\(holdTimer\.current\);\s*g\.moved = true;\s*try \{ hostRef\.current\?\.setPointerCapture/);
   assert.match(src, /onClickCapture=\{\(e\) => \{ if \(suppressClick\.current\)/);
   assert.match(src, /if \(!gest\.current\?\.moved\) setPeek\(key\)/);
   assert.match(src, /dropResult\(cubs, g\.spot, g\.live\.x, g\.live\.y\)/);
   assert.match(src, /\(moveCubicle \?\? window\.cth\.setFloorSpot\)\(spot, x, y\)/);
   assert.match(src, /slideBack\(g\.spot, g\.live, g\.origin\)/);
+});
+
+test('a cubicle is picked up only by press and hold (owner, 2026-12-13); moving sooner pans; a hold put back saves nothing', () => {
+  const src = read('src/renderer/src/scene/studio/StudioStage.tsx');
+  assert.ok(V.HOLD_MS >= 300 && V.HOLD_MS <= 700, 'about half a second');
+  // the timer starts on a press over a cubicle and sets held, lifts it at its own spot
+  assert.match(src, /holdTimer\.current = window\.setTimeout\(\(\) => \{[\s\S]{0,120}g\.held = true;[\s\S]{0,400}setDrag\(\{ spot: g\.spot!, x: g\.origin\.x, y: g\.origin\.y \}\)[\s\S]{0,80}\}, HOLD_MS\)/);
+  // only a held press moves the cubicle; any other moving press pans
+  assert.match(src, /if \(g\.held && g\.spot && g\.origin && g\.g0\) \{[\s\S]{0,200}\} else setUserView\(panBy/);
+  // only a held press drops (saves); release cancels the timer
+  assert.match(src, /if \(g\.id === e\.pointerId && g\.held\) finishDrop/);
+  assert.match(src, /delete\(e\.pointerId\)\) return;\s*window\.clearTimeout\(holdTimer\.current\)/);
+  assert.match(src, /g\.live\.x === g\.origin\.x && g\.live\.y === g\.origin\.y\) \{ setDrag\(null\); return; \}/);
+  // a mouse hold must not turn into the browser's own drag (it cancels the pointer: found driving it, 2026-12-13)
+  assert.match(src, /onDragStart=\{\(e\) => e\.preventDefault\(\)\}/);
+  // the lift: the picked-up cubicle rises with a shadow
+  assert.match(src, /drag\?\.spot === cubs\[plan\.pods\.indexOf\(pod\)\]\?\.spot \? \{ transform: 'translateY\(-8px\)'/);
 });
 
 test('phone: the office redraws from useOfficeConfig, zooms and pans in place, no sideways strip', () => {

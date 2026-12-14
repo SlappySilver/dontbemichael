@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.9.1] (2026-12-13)
+
+### Changed
+- **Hold to pick up a cubicle.** Press and hold a cubicle for about half a second (mouse or finger) and it lifts; then drag it where you want it. Pressing and moving straight away moves the view instead, and a quick click or tap still opens things as before.
+
+### Fixed
+- **Dragging a cubicle with the mouse could stop halfway**, because the window started its own drag of the picture. It no longer does.
+
 ## [0.9.0] (2026-12-13)
 
 ### Added
