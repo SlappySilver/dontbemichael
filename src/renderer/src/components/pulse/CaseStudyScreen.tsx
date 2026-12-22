@@ -20,7 +20,7 @@ import { useStore } from '@/store/store';
 import { Panel, hint } from '../fieldText';
 import { InfoTip } from '../InfoTip';
 import { PixelButton } from '../PixelButton';
-import { APP_NAME } from '@shared/appName';
+import { CASE_STUDY_PUBLISHER } from '@shared/caseStudy';
 
 /** The landing page is drawn at its layout width and scaled to the well (D28). */
 const PREVIEW_MIN_H = 900;
@@ -245,7 +245,7 @@ export function CaseStudyScreen() {
           </div>
           <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 12, fontSize: 12, lineHeight: '17px', cursor: 'pointer' }}>
             <input type="checkbox" checked={permission} onChange={(e) => setPermission(e.target.checked)} style={{ marginTop: 2 }} />
-            <span>{t('caseStudy.permission', { app: APP_NAME })}</span>
+            <span>{t('caseStudy.permission', { app: CASE_STUDY_PUBLISHER })}</span>
           </label>
         </Panel>
 
@@ -259,7 +259,7 @@ export function CaseStudyScreen() {
         <div style={{ marginTop: 'auto', position: 'sticky', bottom: -16, background: 'var(--cth-card)', borderTop: '1px solid var(--cth-line)', padding: '14px 0 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {anySender ? (
             <PixelButton size="lg" fullWidth disabled={!ready || !permission || !mailbox || busy || send.state === 'sent'} onClick={() => void doSend()}>
-              {send.state === 'sending' ? t('caseStudy.sending') : t('caseStudy.send', { app: APP_NAME })}
+              {send.state === 'sending' ? t('caseStudy.sending') : t('caseStudy.send', { app: CASE_STUDY_PUBLISHER })}
             </PixelButton>
           ) : (
             <PixelButton size="lg" fullWidth disabled={!ready || !permission || busy} onClick={() => void doSave(true)}>{t('caseStudy.saveAndMail')}</PixelButton>

@@ -128,7 +128,7 @@ function draftFromRecord(r: IntegrationRecordView): Draft {
 }
 
 /**
- * One line in Don't Be Michael connections (AppConnections): GitHub, or Other
+ * One line in Virtual Office connections (AppConnections): GitHub, or Other
  * services. Each shows only its own integrations and templates.
  */
 export function IntegrationsRegistry({ scope, focus, onRecords }: {

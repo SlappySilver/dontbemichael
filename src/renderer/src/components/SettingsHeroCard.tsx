@@ -63,7 +63,7 @@ export function SettingsHeroCard() {
           <div style={{ flex: 1, minWidth: 220 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <h3 style={groupName}>
-                Don&apos;t Be Michael
+                Virtual Office
               </h3>
               <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 13, fontWeight: 600, color: 'var(--cth-ink-2)' }}>v{__APP_VERSION__}</span>
               <span style={{

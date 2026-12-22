@@ -81,8 +81,8 @@ test('only the app\'s own frames survive, with no home folder, on every OS', () 
   // Value: protects=no user name or path reaches a public issue; fails_when=the bundle prefix check loosens; why_new=no scrubber existed; seam=none; no_claim=real crash stacks (fixtures stand in)
   const mac = [
     'TypeError: boom at /Users/jane.smith/secret',
-    '    at Hive.routeOnce (/Applications/Don\'t Be Michael.app/Contents/Resources/app.asar/out/main/index.js:3644:11)',
-    '    at Timeout._onTimeout (/Applications/Don\'t Be Michael.app/Contents/Resources/app.asar/out/main/index.js:3641:30)',
+    '    at Hive.routeOnce (/Applications/Virtual Office.app/Contents/Resources/app.asar/out/main/index.js:3644:11)',
+    '    at Timeout._onTimeout (/Applications/Virtual Office.app/Contents/Resources/app.asar/out/main/index.js:3641:30)',
     '    at listOnTimeout (node:internal/timers:573:17)',
     '    at /Users/jane.smith/HarnessAgents/node_modules/x/y.js:1:1'
   ].join('\n');

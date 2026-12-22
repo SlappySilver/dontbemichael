@@ -400,7 +400,7 @@ export class HookServer {
       // Without this channel agents run unwatched, or, on Windows, a pipe taken
       // by something else would hear them (S1): no agent starts until a restart.
       const inUse = code === 'EADDRINUSE' || (code === 'EACCES' && process.platform === 'win32');
-      this.listenError = `The office can't start its team: its private channel on this computer ${inUse ? 'is in use' : 'could not open'} (${code ?? 'error'}). Quit Don't Be Michael and open it again.`;
+      this.listenError = `The office can't start its team: its private channel on this computer ${inUse ? 'is in use' : 'could not open'} (${code ?? 'error'}). Quit Virtual Office and open it again.`;
     });
     server.on('listening', () => { this.listenError = null; });
     // Settles when the channel opens or fails, so a spawn that races the

@@ -46,7 +46,7 @@ test('the release workflow signs from its own keychain, never CSC_LINK', () => {
 test('RELEASE.md advertises the Mac DMG, and Windows only inside its strippable section', () => {
   const md = read('RELEASE.md');
   const outside = md.replace(/<!-- windows -->[\s\S]*?<!-- \/windows -->/g, '');
-  const assets = [...outside.matchAll(/`(Dont-Be-Michael-[^`]+)`/g)].map((m) => m[1]);
+  const assets = [...outside.matchAll(/`(Virtual-Office-[^`]+)`/g)].map((m) => m[1]);
   assert.ok(assets.length > 0);
   for (const a of assets) assert.match(a, /-mac-universal\.dmg$/);
   // Every release since v0.2.6 is signed and notarized: the Mac steps say click Open, never Open Anyway.
@@ -59,7 +59,7 @@ test('RELEASE.md advertises the Mac DMG, and Windows only inside its strippable 
     assert.match(text, /signed with an Apple Developer ID and notarized by Apple/, `${name} says the app is notarized`);
   }
   const win = (md.match(/<!-- windows -->([\s\S]*?)<!-- \/windows -->/) ?? [])[1] ?? '';
-  assert.match(win, /`Dont-Be-Michael-[^`]+-win-x64-setup\.exe`\]\(https:\/\/github\.com\/agentvivekkumar\/dontbemichael\/releases\/download\/v/, 'tag pinned');
+  assert.match(win, /`Virtual-Office-[^`]+-win-x64-setup\.exe`\]\(https:\/\/github\.com\/agentvivekkumar\/dontbemichael\/releases\/download\/v/, 'tag pinned');
   assert.match(win, /More info\*\*, then \*\*Run anyway/);
   assert.match(win, /ARM PCs aren't supported/);
 });

@@ -97,7 +97,7 @@ test('Back to office keeps it as Setup not finished, and finishing goes on from 
 
 test('the wizard over the floor: the open office runs until Open the office, then the switch', () => {
   const wiz = read('src/renderer/src/components/OnboardingWizard.tsx');
-  const finish = wiz.slice(wiz.indexOf('if (add) {\n        // The new business'), wiz.indexOf('const next = await window.cth.updateConfig(patch);'));
+  const finish = wiz.slice(wiz.indexOf('// The new business\'s own entry'), wiz.indexOf("console.error('[onboarding] finish failed:'"));
   assert.ok(finish.length > 0, 'add mode has its own finish');
   const saved = finish.indexOf('window.cth.addBusiness(');
   const sw = finish.indexOf("window.cth.changeHome(harnessHome, 'fresh')");
@@ -106,16 +106,15 @@ test('the wizard over the floor: the open office runs until Open the office, the
   assert.match(finish, /settings: \{ \.\.\.patch, claudeLogin \}/);
   // Back to office keeps a draft; adding never takes over the open office's folder.
   assert.match(wiz, /const id = await window\.cth\.saveBusinessDraft\(\{/);
-  assert.match(wiz, /\/\/ Adding a business never takes over the open office's folder\.\n\s*if \(add\) return;/);
   // A free folder from the start; named after the business once it has a name.
-  assert.match(wiz, /if \(add\) \{\s*void firstFreeHome\(\)\.then/);
+  assert.match(wiz, /if \(home\) return;\s*(?:\/\/[^\n]*\s*)*void firstFreeHome\(\)\.then/);
   // The Ready step: the account choice, and no sign in wait for a different account.
-  assert.match(wiz, /\{step === 'ready' && add && \(\n\s*<ClaudeAccountChoice/);
-  assert.match(wiz, /\{step === 'ready' && !\(add && claudeLogin === 'own'\) && <GetMichaelReady/);
+  assert.match(wiz, /\{step === 'ready' && !preview && \(\n\s*<ClaudeAccountChoice/);
+  assert.match(wiz, /\{step === 'ready' && claudeLogin !== 'own' && <GetMichaelReady/);
   assert.match(wiz, /role="radiogroup"/);
 
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /\{addBusiness && \(\n\s*<OnboardingWizard\n\s*onComplete=\{\(\) => setAddBusiness\(null\)\}\n\s*add=\{\{/, 'over the floor, which stays mounted');
+  assert.match(app, /\{addBusiness && \(\n\s*<OnboardingWizard\n\s*add=\{\{/, 'over the floor, which stays mounted');
   assert.match(app, /window\.addEventListener\('cth:add-business', onAdd\);/);
   assert.match(read('src/renderer/src/shell/BusinessMenu.tsx'), /if \(action === 'resume'\) \{ close\(false\); openAddBusiness\(row\.id\); return; \}/);
   assert.match(read('src/renderer/src/components/YourBusinesses.tsx'), /onClick=\{\(\) => openAddBusiness\(row\.id\)\}/);

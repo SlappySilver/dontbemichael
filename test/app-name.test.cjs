@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The app is "Don't Be Michael" everywhere people see its name (owner,
+ * The app is "Virtual Office" everywhere people see its name (owner,
  * 2026-09-24): the macOS menu and its About / Hide / Quit items, window titles,
  * the packaged app, and the privacy prompts macOS shows. Its data folder is
  * pinned to its own name, so a later rename never moves it.
@@ -19,11 +19,11 @@ const builder = read('electron-builder.yml');
 const main = read('src/main/index.ts');
 
 test('the name', () => {
-  assert.equal(APP_NAME, "Don't Be Michael");
+  assert.equal(APP_NAME, "Virtual Office");
 });
 
 test('the packaged app carries the same name', () => {
-  assert.match(builder, /^productName: "Don't Be Michael"$/m);
+  assert.match(builder, /^productName: "Virtual Office"$/m);
 });
 
 test('the packaged app ships LICENSE, keeping the original MIT notice beside the owner\'s', () => {
@@ -57,7 +57,7 @@ test('the privacy prompts macOS shows say the new name, with no dashes', () => {
 });
 
 /**
- * Quit reads "Close Office" (owner, 2026-09-24): "Quit Don't Be Michael" put
+ * Quit reads "Close Office" (owner, 2026-09-24): "Quit Virtual Office" put
  * "Quit" and "Don't" together. It stays the quit role, so Cmd+Q and the quit
  * guard are unchanged.
  */

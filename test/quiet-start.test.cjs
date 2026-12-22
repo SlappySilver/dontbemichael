@@ -139,7 +139,7 @@ test('a --settings of the owner\'s own in a start command gets both keys, in a c
 test('the Windows login entry is removed at boot by its own name, and nothing can set one', () => {
   const main = read('src/main/index.ts');
   assert.deepEqual(main.match(/app\.setLoginItemSettings\([^)]*\)/g), ['app.setLoginItemSettings({ openAtLogin: false, name: `electron.app.${APP_NAME}` })']);
-  assert.equal(`electron.app.${loadTs('src/shared/appName.ts').APP_NAME}`, "electron.app.Don't Be Michael");
+  assert.equal(`electron.app.${loadTs('src/shared/appName.ts').APP_NAME}`, "electron.app.Virtual Office");
   for (const f of ['src/preload/index.ts', 'src/renderer/src/components/OnboardingWizard.tsx', 'src/main/index.ts']) assert.doesNotMatch(read(f), /setLoginItem\b/, f);
 });
 

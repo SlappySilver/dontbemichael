@@ -56,14 +56,14 @@ test("a member's figure is their largest kind, Michael's is routed, none when no
 test('a drafted part with a number is refused, the rest are kept', () => {
   const f = facts();
   const reply = 'Here you go:\n' + JSON.stringify({
-    subtitle: "A bakery and its Don't Be Michael team",
+    subtitle: "A bakery and its Virtual Office team",
     about: 'Saves 10 hours a week on email',
     why: 'Dozens of small tasks get done',
     headlines: { email: "Harbor Bakery's AI office handled {n} emails in a month", task: 'Finished {n} tasks and {n} more', away: 'Worked {n} hours, about 20 a day' },
     team: { pam: 'Answers order questions and sorts the morning inbox', god: 'Routes 5 requests an hour' }
   });
   const d = cs.parseDraft(reply, f);
-  assert.equal(d.subtitle, "A bakery and its Don't Be Michael team");
+  assert.equal(d.subtitle, "A bakery and its Virtual Office team");
   assert.equal(d.about, undefined);
   assert.equal(d.why, undefined, 'a quantity word is a number');
   assert.deepEqual(d.headlines.email, { before: "Harbor Bakery's AI office handled", after: 'emails in a month' });
@@ -82,10 +82,10 @@ test('a fresh screen starts from the draft, built in headline words and role des
   const f = facts();
   const e = cs.startingEdits(f, { headlines: {}, team: {} });
   assert.equal(e.headline.figure, 'email');
-  assert.equal(e.headline.before, "The Don't Be Michael team at Harbor Bakery handled");
+  assert.equal(e.headline.before, "The Virtual Office team at Harbor Bakery handled");
   assert.equal(e.headline.after, 'emails', 'no day count: every number on the page is a Pulse figure');
-  assert.match(e.subtitle, /^Harbor Bakery runs its office with Don't Be Michael\.$/, 'built in subtitle names the product (D25)');
-  assert.match(e.why, /Don't Be Michael/);
+  assert.match(e.subtitle, /^Harbor Bakery runs its office with Virtual Office\.$/, 'built in subtitle names the product (D25)');
+  assert.match(e.why, /Virtual Office/);
   assert.equal(e.team.pam, 'Answers the inbox and sorts mail', 'a missing team line starts from the role description');
   assert.equal(e.team.god, '');
   assert.equal(cs.startingEdits(f, { headlines: {}, team: {} }, 'away').headline.figure, 'away');
@@ -118,7 +118,7 @@ test('with the name switch off the page hides the name, logo and website (D8)', 
   const f = facts({ showName: false, logo: 'data:image/png;base64,AAAA', palette: { hero: '#6B3F1D', tint: '#F6EEE6', line: '#E8D9CA', away: '#C9782F' } });
   const html = page(f, edits(f, { quote: 'The team keeps up with the mail' }));
   assert.doesNotMatch(html, /Harbor Bakery|harborbakery|<img/);
-  assert.match(html, /The Don&#39;t Be Michael team at a bakery in Austin handled|The Don't Be Michael team at a bakery in Austin handled/);
+  assert.match(html, /The Virtual Office team at a bakery in Austin handled|The Virtual Office team at a bakery in Austin handled/);
   assert.match(html, /Bakery in Austin/);
   assert.match(html, /--hero:#1E1B2E/, 'our ink when the name, and so the logo, is hidden');
   assert.match(html, /<figcaption><div class="av">[^<]*<\/div><span>The owner<\/span><\/figcaption>/);
@@ -154,7 +154,7 @@ test('the team chart shows how the office is set up: owner, Michael, then each m
   assert.match(org, /<i>Email<\/i><i>QuickBooks<\/i>/);
   assert.match(org, /<span>emails<\/span><b>640<\/b>/);
   assert.match(html, /<dt>Connected<\/dt><dd><span class="pills"><i>Email<\/i><i>QuickBooks<\/i><\/span><\/dd>/, 'the snapshot lists what the team is connected to');
-  assert.match(html, /<dt>Don't Be Michael team<\/dt><dd>2 members<\/dd>/);
+  assert.match(html, /<dt>Virtual Office team<\/dt><dd>2 members<\/dd>/);
   assert.match(html, new RegExp(`href="${cs.SITE_URL}"`), 'the call to action goes to our site');
 });
 
@@ -223,19 +223,19 @@ test('the email to us carries the take down promise (D10, D11)', () => {
   assert.equal(cs.CASE_STUDY_TO, 'hello@dontbemichael.com');
 });
 
-test("the subtitle and the closing must name Don't Be Michael; every built in headline is free of typed numbers (D25)", () => {
+test("the subtitle and the closing must name Virtual Office; every built in headline is free of typed numbers (D25)", () => {
   const f = facts();
   const d = cs.parseDraft(JSON.stringify({ subtitle: 'A bakery and its AI team', why: 'An AI team frees the owner', headlines: {}, team: {} }), f);
   assert.equal(d.subtitle, undefined, 'a generic AI team is refused');
   assert.equal(d.why, undefined);
   assert.ok(cs.missingParts(d, f).includes('subtitle'));
-  assert.equal(cs.parseDraft(JSON.stringify({ subtitle: 'Runs on Don\u2019t Be Michael' }), f).subtitle, 'Runs on Don\u2019t Be Michael', 'a curly apostrophe counts');
+  assert.equal(cs.parseDraft(JSON.stringify({ subtitle: 'Runs on virtual office' }), f).subtitle, 'Runs on virtual office', 'any capitals count');
   for (const k of cs.HEADLINE_FIGURES) {
     const h = cs.builtInHeadline(f, k);
     assert.equal(cs.hasNumber(h.before + ' ' + h.after), false, k);
-    assert.match(h.before, /Don't Be Michael/);
+    assert.match(h.before, /Virtual Office/);
   }
-  assert.match(cs.builtInSubtitle(f), /Don't Be Michael/);
-  assert.match(cs.builtInWhy(f), /Don't Be Michael/);
-  assert.match(page(f), /Don't Be Michael case study|Don&#39;t Be Michael case study/, 'the label above the headline names the product');
+  assert.match(cs.builtInSubtitle(f), /Virtual Office/);
+  assert.match(cs.builtInWhy(f), /Virtual Office/);
+  assert.match(page(f), /Virtual Office case study|Virtual Office case study/, 'the label above the headline names the product');
 });

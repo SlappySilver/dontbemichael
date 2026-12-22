@@ -1,6 +1,6 @@
 {
   "name": "dontbemichael",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "description": "An AI office for small business owners: Michael, your office manager, runs a team of AI agents on your own computer.",
   "main": "out/main/index.js",

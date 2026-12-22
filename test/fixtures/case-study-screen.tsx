@@ -15,7 +15,7 @@ const facts = {
   days: [{ day: '2026-10-04', ms: 9 * H, awayMs: 6 * H }], range: { from: '2026-10-04', to: '2026-11-02', days: 30 }, appVersion: '0.3.5'
 };
 const input = { period: 'last-30', showName: true };
-const draft = { subtitle: "A bakery that runs its office with Don't Be Michael", about: 'Bakes bread for cafes', why: "Don't Be Michael frees the owner", headlines: { email: { before: 'The AI office at Harbor Bakery handled', after: 'emails' } }, team: { pam: 'Sorts the inbox' } };
+const draft = { subtitle: "A bakery that runs its office with Virtual Office", about: 'Bakes bread for cafes', why: "Virtual Office frees the owner", headlines: { email: { before: 'The AI office at Harbor Bakery handled', after: 'emails' } }, team: { pam: 'Sorts the inbox' } };
 const ready = { state: 'ready', input, draft, logo: { ok: false, reason: 'no-site' }, hasWork: true };
 const calls: string[] = [];
 const slow = <T,>(v: T, name = ''): Promise<T> => { calls.push(name); return new Promise((r) => setTimeout(() => { calls.push(name + ':done'); r(v); }, 30)); };

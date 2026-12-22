@@ -51,7 +51,7 @@ const html = `<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-256.png">
-<title>Don't Be Michael</title>
+<title>Virtual Office</title>
 <style>${css}</style>
 </head>
 <body>

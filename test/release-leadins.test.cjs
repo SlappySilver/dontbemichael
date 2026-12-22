@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { leadInProblems } = require('../tools/check-release-leadins.cjs');
 
-const wrap = (items) => `# Don't Be Michael v0.2.4\n\n## What's new in 0.2.4\n\n${items}\n\nEvery feature, release by release\n\n## Download\n- **Not a lead in** here`;
+const wrap = (items) => `# Virtual Office v0.2.4\n\n## What's new in 0.2.4\n\n${items}\n\nEvery feature, release by release\n\n## Download\n- **Not a lead in** here`;
 
 test('the 0.2.4 notes as first published fail on the colon and the stopless lead in', () => {
   const problems = leadInProblems(wrap([

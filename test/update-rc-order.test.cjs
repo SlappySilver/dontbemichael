@@ -130,7 +130,7 @@ test('an rc build is offered the clean release through releases/latest; rc to rc
   const asset = (name) => ({ name, browser_download_url: `https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.1.1/${name}` });
   latestRelease = {
     tag_name: 'v0.1.1', html_url: 'https://github.com/agentvivekkumar/dontbemichael/releases/tag/v0.1.1',
-    assets: ['Dont-Be-Michael-0.1.1-mac-universal.dmg', 'Dont-Be-Michael-0.1.1-win-x64-setup.exe', 'Dont-Be-Michael-0.1.1-linux-x86_64.AppImage'].map(asset)
+    assets: ['Virtual-Office-0.1.1-mac-universal.dmg', 'Virtual-Office-0.1.1-win-x64-setup.exe', 'Virtual-Office-0.1.1-linux-x86_64.AppImage'].map(asset)
   };
   // A clean build that is up to date does not poll.
   fakeApp.version = '0.1.0';

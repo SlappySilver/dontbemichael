@@ -39,7 +39,7 @@ test('named after the business, no spaces or special characters, numbered when t
 test('the wizard names an added business\'s folder once it has a name, and only its own suggestion', () => {
   const wiz = read('src/renderer/src/components/OnboardingWizard.tsx');
   assert.match(wiz, /return \(await firstFreeOf\(businessHomeCandidates\(businessName, NEW_OFFICE_SUGGESTIONS\)\)\) \|\| firstFreeHome\(\);/);
-  assert.match(wiz, /if \(!add \|\| !name \|\| step === 'business'\) return;\s*if \(home && home !== autoHome\.current\) return;/, 'a picked folder stays');
+  assert.match(wiz, /if \(!name \|\| step === 'business'\) return;\s*if \(home && home !== autoHome\.current\) return;/, 'a picked folder stays');
   assert.match(wiz, /if \(h && h !== autoHome\.current\) return h;\s*autoHome\.current = named;/);
   assert.match(wiz, /const where = home\.trim\(\) \|\| await freeHomeFor\(officeName\.trim\(\)\);/, 'Back to office too');
   assert.match(wiz, /return firstFreeOf\(numberedHomes\(NEW_OFFICE_SUGGESTIONS\)\);/, 'the numbered ones carry no space either');

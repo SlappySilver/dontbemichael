@@ -17,7 +17,7 @@ import { APP_NAME } from '@shared/appName';
 const MINE: ReadonlySet<PlaceGroup> = new Set<PlaceGroup>(['mailboxes', 'google', 'github', 'whatsapp', 'other-services']);
 
 /**
- * Settings > Connections > Don't Be Michael connections
+ * Settings > Connections > Virtual Office connections
  * (docs/designs/connections-grouped-mockup.html, owner 2026-12-09). The
  * connections this app signs in and keeps itself, as one group beside Claude
  * connectors: one line each, with its own screen folded in place. Open by

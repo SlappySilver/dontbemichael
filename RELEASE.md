@@ -1,4 +1,4 @@
-# Don't Be Michael v0.5.8
+# Virtual Office v0.5.8
 
 **An AI office for your small business.** Pick your kind of business, pick your team, and Michael, your office manager, runs the floor while you run the business.
 
@@ -14,10 +14,10 @@ Every feature, release by release: [docs/FEATURES.md](https://github.com/agentvi
 
 | Platform | Download |
 |---|---|
-| Mac (Apple Silicon and Intel) | [`Dont-Be-Michael-0.5.8-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Dont-Be-Michael-0.5.8-mac-universal.dmg) |
+| Mac (Apple Silicon and Intel) | [`Virtual-Office-0.5.8-mac-universal.dmg`](https://github.com/agentvivekkumar/dontbemichael/releases/latest/download/Virtual-Office-0.5.8-mac-universal.dmg) |
 
 <!-- windows -->
-**Windows 11 (x64):** [`Dont-Be-Michael-0.5.8-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.5.8/Dont-Be-Michael-0.5.8-win-x64-setup.exe). ARM PCs aren't supported. This build is not yet signed with a Microsoft certificate: when Windows says **Windows protected your PC**, click **More info**, then **Run anyway**.
+**Windows 11 (x64):** [`Virtual-Office-0.5.8-win-x64-setup.exe`](https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.5.8/Virtual-Office-0.5.8-win-x64-setup.exe). ARM PCs aren't supported. This build is not yet signed with a Microsoft certificate: when Windows says **Windows protected your PC**, click **More info**, then **Run anyway**.
 <!-- /windows -->
 
 Linux will follow.
@@ -26,7 +26,7 @@ Linux will follow.
 
 ## Installing on your Mac
 
-1. Open the downloaded `.dmg` and drag **Don't Be Michael** into your Applications folder.
+1. Open the downloaded `.dmg` and drag **Virtual Office** into your Applications folder.
 2. Open it from Applications. The first time, macOS asks if you're sure you want to open an app downloaded from the internet. Click **Open**.
 
 You only do this once. The app is signed with an Apple Developer ID and notarized by Apple.

@@ -1,13 +1,12 @@
 import { useResearchName } from '@/shell/research';
-import { DEFAULT_HOME, businessHomeCandidates, numberedHomes } from '@shared/officeHome';
+import { businessHomeCandidates, numberedHomes } from '@shared/officeHome';
 import { CompanyProfileFields, localCurrency, localTimeZone } from './CompanyProfileFields';
 import { cityLine, cleanCompanyProfile, missingProfileFields, prefillLegalName, type CompanyProfile, type RequiredProfileField } from '@shared/companyProfile';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { OnboardingStudio } from '@/scene/studio/OnboardingStudio';
 import { PersonAvatar } from '@/scene/office/props';
-import lockupLight from '@brandkit/logo/lockup/dbm-lockup-horizontal-light.svg?url';
-import lockupDark from '@brandkit/logo/lockup/dbm-lockup-horizontal-dark.svg?url';
+import { AppLockup } from './AppLockup';
 import { PixelButton } from './PixelButton';
 import { Icon, type IconName } from './Icon';
 import { InfoTip } from './InfoTip';
@@ -34,8 +33,6 @@ import { ProjectFields, EMPTY_PROJECT, type ProjectDraft } from './ProjectsEdito
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import { teamPlanFromRecord, type OfficeRecord } from '@shared/officeRecord';
 import { fieldLabel, groupName, requiredMark } from './fieldText';
-import { BackupRestore } from './BackupRestore';
-import { useStore } from '@/store/store';
 
 /** Add a business (docs/designs/separate-businesses.md, DT3, D19): the wizard
  *  runs over the open business, which keeps working, and its answers go to the
@@ -50,9 +47,7 @@ export interface AddBusinessMode {
 }
 
 export interface OnboardingWizardProps {
-  onComplete: (config: HarnessConfig) => void;
-  /** Set for Add a business; absent for the first setup. */
-  add?: AddBusinessMode;
+  add: AddBusinessMode;
   /** Open on a later step with the first answers filled in. Only for the
    *  reference screens (tools/studio-lab/reference.tsx); the app never sets it. */
   preview?: { step: 'business' | 'team' | 'ready'; businessType: string; businessName: string };
@@ -88,12 +83,12 @@ const PROVIDER_BLURB_KEYS: Partial<Record<AgentProvider, string>> = {
   codex: 'onboarding.providerBlurb.codex'
 };
 
-export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardProps) {
+export function OnboardingWizard({ preview, add }: OnboardingWizardProps) {
   const { t } = useTranslation();
   // Onboarding runs before god exists in the store, so read the persisted name.
   const godName = useResolvedGodName();
   // A draft left by Back to office goes on where it stopped (D19).
-  const draft = add?.draft ?? null;
+  const draft = add.draft;
   const draftSettings = (draft?.settings ?? {}) as { businessType?: string; businessName?: string; companyProfile?: CompanyProfile; officePurpose?: OfficePurpose; projects?: ProjectDraft[] };
   const [step, setStep] = useState<Step>(preview?.step ?? (draft && DRAFT_STEPS.includes(draft.step as Step) ? draft.step as Step : 'business'));
   // Add a business: this business's own Claude login, or the open one's (D4, E6).
@@ -122,15 +117,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // Step 2's legal name starts as the step 1 business name, and follows a
   // rename on step 1 until the owner types a legal name of their own.
   const legalNameFilled = useRef<string | undefined>(undefined);
-  // A settings file that could not be read is why setup starts again: say so,
-  // and where its copy is kept (issue 98).
-  const [damagedCopy, setDamagedCopy] = useState<string | null>(null);
-  useEffect(() => {
-    if (preview) return;
-    let alive = true;
-    void window.cth.damagedConfigCopy?.().then((p) => { if (alive) setDamagedCopy(p); }).catch(() => {});
-    return () => { alive = false; };
-  }, [preview]);
   useEffect(() => {
     if (step !== 'details') return;
     const next = prefillLegalName(profile, businessName, legalNameFilled.current);
@@ -345,28 +331,11 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     stayAwakeOs === 'windows' ? 'ms-settings:powersleep' :
     null;
 
-  // Default-suggest a sensible harness home on first render.
-  //
-  // This used to read `window.process.env.HOME`, which is ALWAYS undefined here:
-  // the window runs with `contextIsolation: true` / `nodeIntegration: false` and
-  // the preload bridges exactly one object (`cth`), so the renderer's main world
-  // has no `process`. The suggestion therefore always collapsed to '' and the
-  // field rendered empty — leaving the copy above promising a default the user
-  // could not accept, and Finish failing with "Pick a harness home folder first."
-  //
-  // Suggest the literal `~/HarnessAgents` instead. That is exactly the string
-  // #140's normalizeHiveHome()/expandTilde() were built to absorb: it is expanded
-  // at the config-write boundary AND at ensureHarnessHome's mkdir, so every
-  // downstream reader still sees one absolute path. No new IPC surface.
   useEffect(() => {
     if (home) return;
     // Add a business: the open office is most likely in the default folder, so
     // the new one is suggested the first free "~/HarnessAgents_N" (as Start new).
-    if (add) {
-      void firstFreeHome().then((free) => setHome((h) => { if (h) return h; autoHome.current = free; return free; }));
-      return;
-    }
-    setHome(DEFAULT_HOME);
+    void firstFreeHome().then((free) => setHome((h) => { if (h) return h; autoHome.current = free; return free; }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -376,7 +345,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   // app's suggestion: one the owner picked is never renamed.
   useEffect(() => {
     const name = officeName.trim();
-    if (!add || !name || step === 'business') return;
+    if (!name || step === 'business') return;
     if (home && home !== autoHome.current) return;
     let alive = true;
     void freeHomeFor(name).then((named) => {
@@ -391,29 +360,11 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
-  // An office already in the suggested home folder (a reinstall, or a new data
-  // folder): offer to continue it exactly as it is, by folder. Continuing never
-  // depends on the business name typed this time (officeRecord.ts).
+  // An office already in the folder the owner picked: offer to continue it
+  // exactly as it is, by folder (officeRecord.ts).
   const [found, setFound] = useState<{ path: string; record: OfficeRecord } | null>(null);
   const [resuming, setResuming] = useState(false);
   const foundPlan = found ? teamPlanFromRecord(found.record) : null;
-  useEffect(() => {
-    // Adding a business never takes over the open office's folder.
-    if (add) return;
-    let alive = true;
-    void window.cth.officeFind(DEFAULT_HOME)
-      .then((f) => {
-        // Offer it only when it can really be continued: a team, and folders
-        // for all of it (an older office whose folders share nothing would
-        // otherwise fail at Finish with no way forward).
-        if (!alive || !f.hasOffice || !f.path || !f.record || !teamPlanFromRecord(f.record).ok) return;
-        setFound({ path: f.path, record: f.record });
-        // Only take over the first screen if the owner has not started on it yet.
-        setStep((s) => (s === 'business' ? 'resume' : s));
-      })
-      .catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
   const continueOffice = () => {
     if (!found) return;
     const r = found.record;
@@ -440,7 +391,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
   };
 
   const backToOffice = async (): Promise<void> => {
-    if (!add) return;
     if (officeName.trim() || businessType) {
       const where = home.trim() || await freeHomeFor(officeName.trim());
       if (where) {
@@ -505,6 +455,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
       const config = await window.cth.getConfig();
       const patch: Partial<HarnessConfig> = {
         onboardingComplete: true,
+        owner: config.owner, // the same person owns the new business
         // Its first launch shows the setup card and the tour, once
         // (first-launch-setup.md, Section 9): only an office set up here
         // has this, so an existing office never sees them.
@@ -537,30 +488,22 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         godModel,
         ...teamDefaultsFromMichael(config, godProvider, godModel)
       };
-      if (add) {
-        // The new business's own entry, never the open one's; then the switch,
-        // which closes the open office first (closing time, D10, D19).
-        const saved = await window.cth.addBusiness({ id: draftId, home: harnessHome, settings: { ...patch, claudeLogin }, install: patch });
-        if (!saved.ok) {
-          setError(saved.error === 'exists' ? t('addBusiness.exists') : saved.error === 'isOpen' ? t('addBusiness.isOpen') : t('onboarding.errSaveSetup'));
-          setBusy(false);
-          if (saved.error === 'exists' || saved.error === 'isOpen') setStep('home');
-          return;
-        }
-        setDraftId(saved.id);
-        const sw = await window.cth.changeHome(harnessHome, 'fresh').catch((e) => ({ ok: false, error: String(e) }));
+      // The new business's own entry, never the open one's; then the switch,
+      // which closes the open office first (closing time, D10, D19).
+      const saved = await window.cth.addBusiness({ id: draftId, home: harnessHome, settings: { ...patch, claudeLogin }, install: patch });
+      if (!saved.ok) {
+        setError(saved.error === 'exists' ? t('addBusiness.exists') : saved.error === 'isOpen' ? t('addBusiness.isOpen') : t('onboarding.errSaveSetup'));
         setBusy(false);
-        // Saved either way: a switch that could not start leaves it in the
-        // business menu to open later.
-        if (!sw.ok) { setError(sw.error ?? t('businessMenu.couldNotSwitch')); return; }
-        add.onClose();
+        if (saved.error === 'exists' || saved.error === 'isOpen') setStep('home');
         return;
       }
-      const next = await window.cth.updateConfig(patch);
+      setDraftId(saved.id);
+      const sw = await window.cth.changeHome(harnessHome, 'fresh').catch((e) => ({ ok: false, error: String(e) }));
       setBusy(false);
-      // The owner's own finish click starts Michael: nothing else does at open.
-      useStore.getState().requestMichaelStart();
-      onComplete(next);
+      // Saved either way: a switch that could not start leaves it in the
+      // business menu to open later.
+      if (!sw.ok) { setError(sw.error ?? t('businessMenu.couldNotSwitch')); return; }
+      add.onClose();
     } catch (e) {
       // Plain words for the owner; the raw IPC error is for the log.
       console.error('[onboarding] finish failed:', e);
@@ -603,15 +546,14 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
         flexShrink: 0, height: 72, display: 'flex', alignItems: 'center', gap: 20,
         paddingInlineStart: 88, paddingInlineEnd: 28
       }}>
-        <img className="cth-lockup-light" src={lockupLight} alt="Don't Be Michael" style={{ height: 24, width: 'auto' }} />
-        <img className="cth-lockup-dark" src={lockupDark} alt="Don't Be Michael" style={{ height: 24, width: 'auto' }} />
+        <AppLockup height={24} />
         {stepIndex >= 0 && <StepIndicator steps={steps} current={stepIndex} noBusiness={noBusiness} />}
         {stepIndex >= 0 && (
           <span style={{ marginInlineStart: 'auto', fontSize: 14, color: 'var(--cth-ink-3)' }}>
             {t('onboarding.stepOf', { n: stepIndex + 1, total: steps.length })}
           </span>
         )}
-        {add && (
+        {!preview && (
           // The open business never stopped; going back keeps what was typed
           // as Setup not finished, to go on from the business menu (D19).
           <span className="cth-titlebar-nodrag" style={{ marginInlineStart: stepIndex >= 0 ? 12 : 'auto' }}>
@@ -644,25 +586,6 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
             </h1>
           </div>
           <div style={{ padding: '14px 22px 22px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-            {/* A new computer: bring the office over from a backup instead of
-                setting it up (docs/designs/backup-restore.md). */}
-            {!add && !preview && step === 'business' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 13, color: 'var(--cth-ink-2)' }}>{t('backup.moving')}</span>
-                <BackupRestore restoreOnly hasOffice={false} />
-              </div>
-            )}
-            {!add && damagedCopy && (step === 'business' || step === 'resume') && (
-              <div role="status" data-damaged-config style={{
-                borderRadius: 'var(--cth-r-md)', padding: '8px 10px',
-                background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)',
-                fontSize: 14, lineHeight: '20px'
-              }}>
-                {t('onboarding.damagedConfig')}{' '}
-                <span dir="ltr" style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 14, wordBreak: 'break-all' }}>{damagedCopy}</span>
-              </div>
-            )}
 
             {step === 'resume' && found && (
               <>
@@ -1172,7 +1095,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
               </>
             )}
 
-            {step === 'ready' && add && (
+            {step === 'ready' && !preview && (
               <ClaudeAccountChoice
                 newName={officeName.trim() || t('addBusiness.thisBusiness')}
                 openName={add.openBusinessName || t('addBusiness.openBusiness')}
@@ -1181,7 +1104,7 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
               />
             )}
             {/* Its own account is signed in when it opens, in its own Claude folder. */}
-            {step === 'ready' && !(add && claudeLogin === 'own') && <GetMichaelReady provider={godProvider} onReadyChange={setEngineReady} />}
+            {step === 'ready' && claudeLogin !== 'own' && <GetMichaelReady provider={godProvider} onReadyChange={setEngineReady} />}
 
             {step === 'permissions' && (
               <>
@@ -1390,13 +1313,13 @@ export function OnboardingWizard({ onComplete, preview, add }: OnboardingWizardP
                     {busy ? t('common.saving') : t('common.finish')}
                   </PixelButton>
                 )}
-                {step === 'ready' && !engineReady && !(add && claudeLogin === 'own') && (
+                {step === 'ready' && !engineReady && claudeLogin !== 'own' && (
                   <PixelButton variant="ghost" size="md" onClick={finish} disabled={busy}>
                     {t('engineSetup.setUpLater')}
                   </PixelButton>
                 )}
                 {step === 'ready' && (
-                  <PixelButton variant="primary" size="md" onClick={finish} disabled={busy || (!engineReady && !(add && claudeLogin === 'own'))}>
+                  <PixelButton variant="primary" size="md" onClick={finish} disabled={busy || (!engineReady && claudeLogin !== 'own')}>
                     {busy ? t('common.saving') : t('engineSetup.openOffice')}
                   </PixelButton>
                 )}
@@ -1663,7 +1586,7 @@ function Dots({ step, steps }: { step: Step; steps: readonly Step[] }) {
 const DRAFT_STEPS: readonly Step[] = ['business', 'details', 'team', 'home', 'orchestrator', 'permissions', 'ready'];
 
 /** The first free "~/HarnessAgents_N", or '' when none is (the folder step asks). */
-async function firstFreeHome(): Promise<string> {
+export async function firstFreeHome(): Promise<string> {
   return firstFreeOf(numberedHomes(NEW_OFFICE_SUGGESTIONS));
 }
 

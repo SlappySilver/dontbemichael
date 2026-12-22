@@ -514,7 +514,7 @@ function EndCard() {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 9500, display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, var(--cth-bg) 55%, transparent)', backdropFilter: 'blur(3px)', animation: 'demo-fade 700ms ease-out' }}>
       <div style={{ textAlign: 'center', padding: '34px 48px', borderRadius: 24, background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-md)', fontFamily: 'var(--cth-font-ui)' }}>
-        <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--cth-ink)' }}>Don't Be Michael</div>
+        <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--cth-ink)' }}>Virtual Office</div>
         <div style={{ marginTop: 8, fontSize: 17, color: 'var(--cth-ink-2)' }}>An AI office for your small business.</div>
         <div style={{ marginTop: 18, fontSize: 13, color: 'var(--cth-ink-3)', fontFamily: 'var(--cth-font-mono)', letterSpacing: '.06em' }}>DONTBEMICHAEL.COM</div>
       </div>
@@ -620,7 +620,7 @@ function Demo() {
   }, []);
   return (
     <>
-      {phase === 'setup' ? <OnboardingWizard onComplete={() => {}} /> : <Shell />}
+      {phase === 'setup' ? <OnboardingWizard add={{ draft: null, openBusinessName: '', onClose: () => {} }} preview={{ step: 'business', businessType: '', businessName: '' }} /> : <Shell />}
       <TrafficLights />
       <Pointer />
       <Caption />

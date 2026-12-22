@@ -6,7 +6,7 @@ export const W = {
   notPaired: {
     title: 'Connect this phone',
     steps: [
-      'On your PC, open Don’t Be Michael and go to Settings, then Phone view.',
+      'On your PC, open Virtual Office and go to Settings, then Phone view.',
       'Turn on Phone view, press Pair a phone, and scan the code with this phone’s camera.',
       'For this step your phone and your PC must be on the same Wi-Fi.'
     ]
@@ -16,12 +16,12 @@ export const W = {
   gone: 'This phone is no longer connected to your PC. On your PC, make a new code in Settings, then Phone view.',
   unreachable: (t: string) => `PC not reachable, last seen ${t}`,
   unreachableNever: 'PC not reachable',
-  unreachableWhy: 'Is your PC on, with Don’t Be Michael open, and does this phone have a connection? This page keeps trying by itself.',
-  unreachableHome: 'Is your PC on, with Don’t Be Michael open, and is this phone on your home Wi-Fi? This phone is paired for home only. This page keeps trying by itself.',
+  unreachableWhy: 'Is your PC on, with Virtual Office open, and does this phone have a connection? This page keeps trying by itself.',
+  unreachableHome: 'Is your PC on, with Virtual Office open, and is this phone on your home Wi-Fi? This phone is paired for home only. This page keeps trying by itself.',
   loading: 'Loading the office…',
   empty: { tasks: 'No cards yet.', questions: 'Nothing is waiting for you.', messages: 'No messages yet. Write to Michael below.', members: 'Nobody is in the office yet.' },
   michaelAway: 'Michael is asleep. He wakes up when you message him.',
-  windowClosed: 'Don’t Be Michael’s window is closed on your PC. Open it there to message Michael.',
+  windowClosed: 'Virtual Office’s window is closed on your PC. Open it there to message Michael.',
   allAway: 'Nobody is working right now.',
   wake: 'Message Michael',
   say: { label: 'Message to Michael', placeholder: 'Write to Michael', send: 'Send', sending: 'Sending…', sent: 'Sent', failed: 'Not sent', noLine: 'Your PC did not answer.', retry: 'Try again' },

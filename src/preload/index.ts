@@ -292,6 +292,7 @@ export interface HarnessConfig {
   recentHives?: string[];
   registeredRepos: string[];
   officePurpose?: 'projects' | 'business' | 'both';
+  owner?: { name?: string; kind?: string; uses?: string[] };
   projects?: Array<{ id: string; name: string; folder: string; goal: string; members?: string[] }>;
   autoMode: boolean;
   defaultCommand: string;

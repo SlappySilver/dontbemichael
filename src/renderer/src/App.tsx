@@ -21,6 +21,7 @@ import { FirstDayCard } from '@/components/FirstDayCard';
 import { FirstDayTour } from '@/components/FirstDayTour';
 import { setupCardOn, tourOn } from '@shared/firstDay';
 import { OnboardingWizard, type AddBusinessMode } from '@/components/OnboardingWizard';
+import { MichaelSetup } from '@/components/MichaelSetup';
 import { OfficeFolderMissing } from '@/components/OfficeFolderMissing';
 import { ClosingTimeBar, type ClosingTimeState } from '@/components/ClosingTimeBar';
 import { setCloseAndReopen } from '@/components/CliUpdateNotice';
@@ -50,6 +51,9 @@ import { afterLeave } from '@/store/leaveGuard';
 
 // Injected at build time from package.json (see electron.vite.config.ts).
 declare const __APP_VERSION__: string;
+
+/** Set by a finished setup across its one reload (this window only). */
+const START_MICHAEL = 'cth.startMichael';
 
 export function App() {
   // Point every {{godName}} string at the orchestrator's real, renameable name.
@@ -422,6 +426,13 @@ export function App() {
     return () => clearTimeout(timer);
   }, [exiting]);
 
+  // Setup just finished and the page reloaded onto its office: start Michael.
+  useEffect(() => {
+    if (!window.sessionStorage.getItem(START_MICHAEL)) return;
+    window.sessionStorage.removeItem(START_MICHAEL);
+    useStore.getState().requestMichaelStart();
+  }, []);
+
   // Track viewport width for splitter clamping
   useEffect(() => {
     const onResize = () => setVpWidth(window.innerWidth);
@@ -438,9 +449,12 @@ export function App() {
     // If setup chose an office the store was not built for, reload first so the
     // floor reads that office's roster instead of saving an empty one over it
     // (rosterSource.ts, rosterNeedsReload).
-    return <OnboardingWizard onComplete={(next) => {
-      if (rosterNeedsReload(ROSTER_BOOT_HOME, next.harnessHome)) { window.location.reload(); return; }
+    // The owner's own click starts Michael: nothing else does at open. Asked for
+    // once, by the window that stays: asked in both, a slow reload starts him twice.
+    return <MichaelSetup onComplete={(next) => {
+      if (rosterNeedsReload(ROSTER_BOOT_HOME, next.harnessHome)) { window.sessionStorage.setItem(START_MICHAEL, '1'); window.location.reload(); return; }
       setConfig(next); setHomeState('ok');
+      useStore.getState().requestMichaelStart();
     }} />;
   }
 
@@ -578,7 +592,6 @@ export function App() {
           )}
           {addBusiness && (
             <OnboardingWizard
-              onComplete={() => setAddBusiness(null)}
               add={{ draft: addBusiness.draft, openBusinessName: config.businessName ?? '', onClose: () => setAddBusiness(null) }}
             />
           )}

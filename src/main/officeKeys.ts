@@ -13,7 +13,7 @@ import { isOfficeId } from '../shared/officeRecord';
  *  and budget (plan, T3). */
 export const BUSINESS_KEYS = [
   // who the business is
-  'businessType', 'businessName', 'businessCity', 'companyProfile', 'businessFolder', 'officeFolder', 'registeredRepos', 'officePurpose', 'projects',
+  'businessType', 'businessName', 'businessCity', 'companyProfile', 'businessFolder', 'officeFolder', 'registeredRepos', 'officePurpose', 'projects', 'owner',
   // setup and team
   'onboardingComplete', 'businessTeam', 'businessTeamStarted', 'businessTeamRetry', 'instructionsRewritten',
   'firstTasksRemoved', 'firstDay', 'workStyleUpdatesDecided', 'agentCapabilities', 'agentTokenCaps', 'autoDeliveryPausedAgents',

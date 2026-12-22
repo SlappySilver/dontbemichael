@@ -43,6 +43,7 @@ import { FileTabView } from '@/components/FileTabView';
 import { BoardsView } from '@/components/BoardsView';
 import { useHelpers } from '@/store/helpers';
 import { OnboardingWizard } from '@/components/OnboardingWizard';
+import { MichaelSetup } from '@/components/MichaelSetup';
 import { AddAgentModal } from '@/components/AddAgentModal';
 import { SettingsModal } from '@/components/SettingsModal';
 import { renderIndex } from '@shared/memoryIndex';
@@ -288,8 +289,8 @@ class Boundary extends Component<{ children: ReactNode }, { error: unknown }> {
 
 createRoot(document.getElementById('root')!).render(
   <Boundary>
-    {ONBOARDING[shot]
-      ? <OnboardingWizard onComplete={() => {}} preview={{ step: ONBOARDING[shot], businessType: pro.businessType, businessName: 'Harbor & Pine Consulting' }} />
+    {shot === 'first-launch' ? <MichaelSetup onComplete={() => {}} /> : ONBOARDING[shot]
+      ? <OnboardingWizard add={{ draft: null, openBusinessName: '', onClose: () => {} }} preview={{ step: ONBOARDING[shot], businessType: pro.businessType, businessName: 'Harbor & Pine Consulting' }} />
       : <Shell />}
     <TrafficLights />
   </Boundary>

@@ -12,12 +12,13 @@ const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 
 test('the header uses the brand kit lockup, one per theme', () => {
   // Design v2: the top bar is its own component (branding/DESIGN.md 7.1).
-  const app = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(app, /import lockupLight from '@brandkit\/logo\/lockup\/dbm-lockup-horizontal-light\.svg\?url';/);
-  assert.match(app, /import lockupDark from '@brandkit\/logo\/lockup\/dbm-lockup-horizontal-dark\.svg\?url';/);
-  assert.doesNotMatch(app, /@brand\/logo\.png/);
+  const app = read('src/renderer/src/components/AppLockup.tsx');
+  assert.match(app, /import markLight from '@brandkit\/logo\/mark\/struck-m-light\.svg\?url';/);
+  assert.match(app, /import markDark from '@brandkit\/logo\/mark\/struck-m-dark\.svg\?url';/);
+  assert.match(app, /\{APP_NAME\}/, 'the name is text, so a rename reaches it');
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /<AppLockup height=\{22\} \/>/);
   for (const f of ['light', 'dark']) {
-    assert.ok(fs.existsSync(path.resolve(__dirname, `../branding/logo/lockup/dbm-lockup-horizontal-${f}.svg`)), f);
+    assert.ok(fs.existsSync(path.resolve(__dirname, `../branding/logo/mark/struck-m-${f}.svg`)), f);
   }
   const css = read('src/renderer/src/design/tokens.css');
   assert.match(css, /:root\[data-cth-theme='dark'\] \.cth-lockup-light \{ display: none; \}/);

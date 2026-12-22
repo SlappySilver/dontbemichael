@@ -127,7 +127,10 @@ The original, without the phone app: [Download for Mac](https://github.com/agent
 
 ## What it is
 
-Don't Be Michael is a desktop app that runs a small office of AI team members for your business.
+**Virtual Office** is a modified version of [Don't Be Michael](https://dontbemichael.com) by Vivek Kumar.
+The screenshots and downloads below are from the original.
+
+It is a desktop app that runs a small office of AI team members for your business.
 
 Each team member is a [Claude Code](https://claude.com/claude-code) agent with a specific role
 (finance, customer support, sales, marketing, and more). Michael is the office manager. You talk

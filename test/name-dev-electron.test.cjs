@@ -22,7 +22,7 @@ test('the dev build is named My Office after install and before dev', () => {
   assert.match(pkg.scripts.postinstall, /node tools\/name-dev-electron\.cjs$/);
   assert.equal(pkg.scripts.predev, 'node tools/name-dev-electron.cjs');
   // The installed app is not renamed.
-  assert.match(builder, /^productName: "Don't Be Michael"$/m);
+  assert.match(builder, /^productName: "Virtual Office"$/m);
 });
 
 test('it renames a bundle once, and leaves a missing one alone', { skip: process.platform !== 'darwin' }, () => {

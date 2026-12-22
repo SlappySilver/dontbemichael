@@ -44,7 +44,7 @@ const fileId = (st: Stats): string => `${st.dev}:${st.ino}:${st.birthtimeMs}`;
  *  no mark is still not executable and is still never opened by the app. */
 export function markFromOutside(path: string): void {
   if (process.platform === 'darwin') {
-    const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Don't Be Michael;`;
+    const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Virtual Office;`;
     execFile('xattr', ['-w', 'com.apple.quarantine', value, path], (e) => { if (e) console.warn('[mail] attachment mark:', e.message); });
   } else if (process.platform === 'win32') {
     try { writeFileSync(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n'); } catch (e) { console.warn('[mail] attachment mark:', e); }
@@ -56,7 +56,7 @@ export function markFromOutside(path: string): void {
  *  outside (Office's Protected View, Gatekeeper) from the first moment. */
 export function markFromOutsideNow(path: string): void {
   if (process.platform === 'darwin') {
-    const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Don't Be Michael;`;
+    const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Virtual Office;`;
     try { execFileSync('xattr', ['-w', 'com.apple.quarantine', value, path]); } catch (e) { console.warn('[mail] attachment mark:', e instanceof Error ? e.message : e); }
   } else markFromOutside(path);
 }

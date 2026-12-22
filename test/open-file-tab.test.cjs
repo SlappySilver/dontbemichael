@@ -251,8 +251,8 @@ test('the files checked for chips are the files drawn as chips, from the same pa
   // A link to a path with spaces and no angle brackets: the renderer brackets
   // it and draws a chip, so the check must see it too, or chips stay off and
   // the link does nothing (owner, 2026-12-07).
-  const deck = "Open the [deck](/Users/me/Don't Be Michael/Slides/Info deck.pptx). On a phone: [each slide](/Users/me/Don't Be Michael/Slides/Info pictures.pdf).";
-  assert.deepEqual(chipPaths(deck), ["/Users/me/Don't Be Michael/Slides/Info deck.pptx", "/Users/me/Don't Be Michael/Slides/Info pictures.pdf"]);
+  const deck = "Open the [deck](/Users/me/Virtual Office/Slides/Info deck.pptx). On a phone: [each slide](/Users/me/Virtual Office/Slides/Info pictures.pdf).";
+  assert.deepEqual(chipPaths(deck), ["/Users/me/Virtual Office/Slides/Info deck.pptx", "/Users/me/Virtual Office/Slides/Info pictures.pdf"]);
   const chip = fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/components/FileChip.tsx'), 'utf8');
   assert.match(chip, /for \(const p of chipPaths\(e\.q\)\)/, 'Ask me cards');
   assert.match(chip, /const paths = useMemo\(\(\) => chipPaths\(shown\), \[shown\]\);/, 'agent text');

@@ -77,7 +77,7 @@ test('a download that fails stops showing as downloading, and the manual downloa
   const manual = {
     state: 'available-manual', version: '0.3.7', reason: 'net::ERR_CONNECTION_RESET',
     url: 'https://github.com/agentvivekkumar/dontbemichael/releases/tag/v0.3.7',
-    downloadUrl: 'https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.3.7/Dont-Be-Michael-0.3.7-mac-universal.dmg'
+    downloadUrl: 'https://github.com/agentvivekkumar/dontbemichael/releases/download/v0.3.7/Virtual-Office-0.3.7-mac-universal.dmg'
   };
   // Mid-download, the updater emits the error and then the fallback's offer.
   let s = reduceStatus({ state: 'available', version: '0.3.7' }, { state: 'downloading', version: '0.3.7', percent: 37 });

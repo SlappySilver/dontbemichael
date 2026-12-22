@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 /**
- * One line in Settings > Connections > Don't Be Michael connections
+ * One line in Settings > Connections > Virtual Office connections
  * (docs/designs/connections-grouped-mockup.html): a connection's name, state,
  * a short summary and its main button, with its own screen folded below.
  * The group (AppConnections) draws the white list and the lines between.

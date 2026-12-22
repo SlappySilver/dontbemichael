@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto';
 import { businessKeySet, installKeySet, officeIdIn, officesWith, pick, settingsIn, type OfficeEntry, type OfficeSettings } from './officeKeys';
 import { ensureOfficeId, readOfficeId } from './officeFile';
 import type { FirstDayRecord } from '../shared/firstDay';
+import type { OwnerAnswers } from '../shared/ownerAnswers';
 import { homeFolderStatus } from './homeFolder';
 import { claudeJsonFile, claudeSettingsDir } from './claudeHome';
 
@@ -311,6 +312,8 @@ export interface HarnessConfig {
   registeredRepos: string[];
   /** What the office is for, chosen in setup. Unset (an office from before) means a business. */
   officePurpose?: OfficePurpose;
+  /** What the owner told Michael at setup (shared/ownerAnswers.ts). */
+  owner?: OwnerAnswers;
   /** Projects the office works on: a name, a folder and a goal each. Removing one never deletes its folder. */
   projects?: Project[];
   /** When true, new agents are spawned with --permission-mode bypassPermissions. */

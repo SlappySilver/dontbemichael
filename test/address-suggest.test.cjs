@@ -77,7 +77,7 @@ test('main asks with a short wait, at most every 300 ms, names only the app, and
   const h = main.slice(main.indexOf("ipcMain.handle('address:suggest'"), main.indexOf("/** The business menu and Settings' Your businesses"));
   assert.match(h, /if \(now - addressLastAt < 300\) return \{ ok: false \};/);
   assert.match(h, /signal: AbortSignal\.timeout\(4000\)/);
-  assert.match(h, /'User-Agent': `DontBeMichael\/\$\{app\.getVersion\(\)\} \(open source desktop app\)`/, 'the app, never the owner');
+  assert.match(h, /'User-Agent': `VirtualOffice\/\$\{app\.getVersion\(\)\} \(open source desktop app\)`/, 'the app, never the owner');
   assert.match(h, /\} catch \{\n\s*return \{ ok: false \};/);
 });
 

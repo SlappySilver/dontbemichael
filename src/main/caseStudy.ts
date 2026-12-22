@@ -17,7 +17,7 @@
  * in as deps, so the rules here test as a node module.
  */
 import {
-  CASE_STUDY_TO, caseStudyEmail, caseWhen, draftPrompt, fontFaceCss, hasWork, heroPalette, memberFigure, mergeDrafts, missingParts, pageHtml, parseDraft, startingEdits,
+  CASE_STUDY_PUBLISHER, CASE_STUDY_TO, caseStudyEmail, caseWhen, draftPrompt, fontFaceCss, hasWork, heroPalette, memberFigure, mergeDrafts, missingParts, pageHtml, parseDraft, startingEdits,
   type CaseDraft, type CaseDraftResult, type CaseFont, type CasePrep, type CaseInput, type CaseLogo, type CaseMember, type CaseOpen, type CasePeriod,
   type CaseSendOutcome, type CaseStudyFacts, type Paper
 } from '../shared/caseStudy';
@@ -320,7 +320,7 @@ export class CaseStudyService {
     }
     // The owner's own line in the office log; never 'mail-sent', which Pulse
     // counts as a member's work (index.ts logObserver, pulseBackfill.ts).
-    this.d.log({ kind: 'case-study-sent', mailbox: box.id, to: CASE_STUDY_TO, text: "You sent a case study to Don't Be Michael" });
+    this.d.log({ kind: 'case-study-sent', mailbox: box.id, to: CASE_STUDY_TO, text: `You sent a case study to ${CASE_STUDY_PUBLISHER}` });
     this.d.inviteDone();
     // Sent: the next Get featured prepares a fresh one. The draft it sent stays
     // for a Save from the same screen, so the saved page matches what went out

@@ -22,7 +22,7 @@ import { ChevronGlyph } from './TopBar';
  * gone opens Settings to find it, and never starts closing time.
  */
 /** The app's name, as the window title has it (index.html). */
-const APP_TITLE = "Don't Be Michael";
+const APP_TITLE = "Virtual Office";
 
 export function BusinessMenu() {
   const { t } = useTranslation();

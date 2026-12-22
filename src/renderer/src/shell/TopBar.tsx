@@ -11,8 +11,7 @@ import { OfficeBreakChip } from '@/components/OfficeBreakNotice';
 import { pillState, useNeedsYou, useNeedsYouCount } from './useNeedsYou';
 import { NEEDS_YOU_PILL_ID, pillHidden } from './rightColumn';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
-import lockupLight from '@brandkit/logo/lockup/dbm-lockup-horizontal-light.svg?url';
-import lockupDark from '@brandkit/logo/lockup/dbm-lockup-horizontal-dark.svg?url';
+import { AppLockup } from '@/components/AppLockup';
 import { BusinessMenu } from './BusinessMenu';
 
 /**
@@ -47,8 +46,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         userSelect: 'none'
       }}
     >
-      <img className="cth-lockup-light" src={lockupLight} alt="Don't Be Michael" style={{ height: 22, width: 'auto', flexShrink: 0 }} />
-      <img className="cth-lockup-dark" src={lockupDark} alt="Don't Be Michael" style={{ height: 22, width: 'auto', flexShrink: 0 }} />
+      <AppLockup height={22} />
       {/* The open business, and switching (separate-businesses.md, DT1). Shown
           only once each business keeps its own settings. */}
       <BusinessMenu />

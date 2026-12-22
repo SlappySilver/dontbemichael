@@ -39,11 +39,11 @@ export type ReportResult =
 
 const two = (n: number) => String(n).padStart(2, '0');
 
-/** "Don't Be Michael report 2026-10-26 20.15.png", " 2" and on when taken.
+/** "Virtual Office report 2026-10-26 20.15.png", " 2" and on when taken.
  *  Local time; no colons, which Windows refuses in a file name. */
 export function pictureName(d: Date, n = 1): string {
   const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}`;
-  return `Don't Be Michael report ${stamp}${n > 1 ? ` ${n}` : ''}.png`;
+  return `Virtual Office report ${stamp}${n > 1 ? ` ${n}` : ''}.png`;
 }
 
 export function createReporter<W>(deps: ReporterDeps<W>) {

@@ -46,7 +46,7 @@ const mailbox = (id, address) => ({ id, address, label: address });
 test('every config field has one home: the business or the install', () => {
   const business = new Set(settings.BUSINESS_KEYS);
   const install = new Set(settings.INSTALL_KEYS);
-  assert.equal(settings.BUSINESS_KEYS.length, 53, 'the 44 business fields of the plan (T3), plus setupNoticePending (E2), claudeLogin (E6), researchPublic (always allowed, 2026-11-20), whatsapp (whatsapp-channel.md), firstDay (first-launch-setup.md, E1) google (google-workspace.md), and officePurpose and projects (makers, 2026-12), floorSpots (dragged cubicles, dbm6)');
+  assert.equal(settings.BUSINESS_KEYS.length, 54, 'owner (setup answers, 2026-12-21), the 44 business fields of the plan (T3), plus setupNoticePending (E2), claudeLogin (E6), researchPublic (always allowed, 2026-11-20), whatsapp (whatsapp-channel.md), firstDay (first-launch-setup.md, E1) google (google-workspace.md), and officePurpose and projects (makers, 2026-12), floorSpots (dragged cubicles, dbm6)');
   for (const k of business) assert.ok(!install.has(k), `${k} has two homes`);
   for (const k of Object.keys(config.configDefaults())) {
     assert.ok(business.has(k) || install.has(k), `${k} has no home`);

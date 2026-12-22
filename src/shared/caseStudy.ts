@@ -23,6 +23,9 @@ import { normalizeWeekly } from './weeklySchedule';
 
 /** Where case studies go (D9). Main fixes the recipient; nothing else can set it. */
 export const CASE_STUDY_TO = 'hello@dontbemichael.com';
+/** Who reads that mailbox and may publish the page: the original app's makers,
+ *  so consent names them and not this fork. */
+export const CASE_STUDY_PUBLISHER = "Don't Be Michael";
 
 export type Paper = 'letter' | 'a4';
 
@@ -339,7 +342,7 @@ const WORDS: Words = {
   result: 'The result', awayLegend: 'while the owner was away', aroundLegend: 'with the owner around',
   ofHours: (a, b) => `<b>${a}</b> of <b>${b}</b> hours`,
   source: (f, t) => `Counted by the app, ${f} to ${t}. Spend is everything the team cost in that period.`,
-  made: "Made with Don't Be Michael", version: 'version', more: (n) => `and ${n} more`,
+  made: "Made with Virtual Office", version: 'version', more: (n) => `and ${n} more`,
   band: { email: 'emails organized', task: 'tasks finished', away: 'hours of work while the owner was away', sent: 'emails sent', check: 'scheduled checks' },
   spend: (d) => `for the whole team, all ${d} days`,
   member: { email: 'emails', sent: 'sent', task: 'tasks', check: 'checks', routed: 'routed' },
@@ -404,7 +407,7 @@ export function builtInWhy(facts: CaseStudyFacts): string {
 
 /** The product's name in a drafted part (any apostrophe). */
 export function namesProduct(text: string): boolean {
-  return /don['\u2019]?t be michael/i.test(text);
+  return text.toLowerCase().includes(APP_NAME.toLowerCase());
 }
 
 function lowerFirst(s: string, article: boolean): string {
@@ -824,6 +827,6 @@ export function caseStudyEmail(facts: CaseStudyFacts): { subject: string; body: 
   const who = subjectOf(facts);
   return {
     subject: `Case study: ${who}`,
-    body: `Attached is the case study for ${who}, made with Don't Be Michael: the web page to publish (case-study.html) and a PDF copy.\n\nDon't Be Michael may publish this on its website, and will take it down if I ask. A reply to this email asking for removal is enough.`
+    body: `Attached is the case study for ${who}, made with Virtual Office: the web page to publish (case-study.html) and a PDF copy.\n\n${CASE_STUDY_PUBLISHER} may publish this on its website, and will take it down if I ask. A reply to this email asking for removal is enough.`
   };
 }

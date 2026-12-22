@@ -289,11 +289,11 @@ test('the launch backfill skips an office whose registry holds a different team'
 });
 
 test('setup opens on the office it found, and continuing uses the recorded team and folders', () => {
+  const setup = read('src/renderer/src/components/MichaelSetup.tsx');
+  assert.match(setup, /window\.cth\.officeFind\(DEFAULT_HOME\)/);
   const wiz = read('src/renderer/src/components/OnboardingWizard.tsx');
-  assert.match(wiz, /window\.cth\.officeFind\(DEFAULT_HOME\)/);
-  assert.match(wiz, /setStep\(\(s\) => \(s === 'business' \? 'resume' : s\)\)/);
   // Offered only when the office can really be continued, so Finish can't dead-end.
-  assert.match(wiz, /!f\.record \|\| !teamPlanFromRecord\(f\.record\)\.ok\) return;/);
+  assert.match(setup, /f\.hasOffice && f\.path && f\.record && teamPlanFromRecord\(f\.record\)\.ok \?/);
   assert.match(wiz, /const finishPlan = resuming && foundPlan \? foundPlan : plan;/);
   // The owner sees the folders before continuing.
   assert.match(wiz, /foundPlan\?\.ok && foundPlan\.folders\.map/);

@@ -72,7 +72,7 @@ export async function buildLab(out = DEFAULT_OUT, { entry = 'lab.tsx', title = '
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Don't Be Michael · ${title}</title>
+<title>Virtual Office · ${title}</title>
 <style>${css}</style>
 </head>
 <body>

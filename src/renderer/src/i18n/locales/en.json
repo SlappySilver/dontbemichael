@@ -756,7 +756,7 @@
       "openBatteryMac": "open Battery settings",
       "openBatteryWindows": "open Power settings"
     },
-    "errPickHome": "Pick a harness home folder first.",
+    "errPickHome": "Pick a folder for your office first.",
     "errCreateHome": "Couldn't create the folder for your office. Pick another place and try again.",
     "errEngineNotInstalled": "{{label}} is not installed. Install it, then press \"check again\".",
     "business": {
@@ -846,7 +846,55 @@
     "studio": {
       "yourBusiness": "Your business",
       "yourOffice": "Your office",
+      "justMichael": "Just {{godName}} for now",
       "notPicked": "{{names}}, not picked"
+    },
+    "michael": {
+      "title": "Setting up with {{godName}}",
+      "ask": {
+        "found": "Hi, I'm {{godName}}. There's already an office on this computer: {{business}}. Want to carry on with it? You keep your team, their folders, their memory and their work. A new office gets its own folder and leaves that one as it is.",
+        "name": "Hi, I'm {{godName}}. I run this office, and right now it's just me. Let me get to know you a little, then we can start.\n\nWhat should I call you?",
+        "nameAfterFound": "A fresh start, then. What should I call you?",
+        "kind": "Good to meet you, {{name}}. What kind of user are you?",
+        "kindNoName": "No problem. What kind of user are you?",
+        "uses": "What do you want to use this place for? Pick as many as you like.",
+        "businessName": "What's your business called?",
+        "businessType": "And what kind of business is it?",
+        "freedom": "When we work, should we just get on with it, or check with you before we change files or run commands? You can change this later in Settings.",
+        "freedomResuming": "Welcome back. Should we just get on with work, or check with you before we change files or run commands?",
+        "claude": "Last thing. I run on Claude Code, with your own Claude account. If it isn't on this computer I'm installing it now. Working all day uses a lot of your plan, so a Max plan suits it best.\n\nOnce this is ready, open the office. I'll be the only one there, and I'll bring people in when you have work for them.",
+        "claudeResuming": "I run on Claude Code, with your own Claude account. If it isn't on this computer I'm installing it now. Once this is ready, open the office and your team comes back in with me."
+      },
+      "kinds": {
+        "business": "I run a business",
+        "coder": "I write code",
+        "creator": "I make things",
+        "student": "I'm a student",
+        "personal": "Just me, for everyday things"
+      },
+      "uses": {
+        "app": "Build apps",
+        "website": "Make websites",
+        "design": "Design things",
+        "game": "Make games or mods",
+        "automate": "Automate things",
+        "business": "Run my business",
+        "research": "Research and writing"
+      },
+      "freedom": {
+        "auto": "Just get on with it",
+        "ask": "Check with me first"
+      },
+      "namePlaceholder": "Your name",
+      "ownWords": "Or say it in your own words",
+      "otherUse": "Anything else?",
+      "otherBusiness": "Something else? Tell me",
+      "skip": "Skip",
+      "skipped": "Skip that one",
+      "noNameYet": "No name yet",
+      "chooseFolder": "Choose a folder",
+      "change": "{{answer}}. Change this answer",
+      "changeTip": "Change this answer"
     }
   },
   "office": {
@@ -1354,9 +1402,21 @@
     "plan": {
       "goal": "Plan: {{goal}}",
       "nobody": "no one yet",
-      "state": { "waiting": "waits for an earlier step", "todo": "to do", "working": "working", "checking": "being checked", "sent-back": "sent back", "done": "done" }
+      "state": {
+        "waiting": "waits for an earlier step",
+        "todo": "to do",
+        "working": "working",
+        "checking": "being checked",
+        "sent-back": "sent back",
+        "done": "done"
+      }
     },
-    "audit": { "title": "Check", "checking": "Being checked", "passed": "Checked, passed", "sent-back": "Sent back" },
+    "audit": {
+      "title": "Check",
+      "checking": "Being checked",
+      "passed": "Checked, passed",
+      "sent-back": "Sent back"
+    },
     "nothingAsked": "Nothing asked",
     "nothingAskedTitle": "Blocked, but nothing on it waits on you. {{godName}} is told to ask you or move it.",
     "showingFiltered": "Showing {{count}} of {{total}} tasks",
@@ -1958,7 +2018,11 @@
     "summary": "{{count}} people in the office",
     "helpers_one": "{{count}} helper",
     "helpers_other": "{{count}} helpers",
-    "helperKind": { "scout": "Scout", "builder": "Builder", "helper": "Helper" },
+    "helperKind": {
+      "scout": "Scout",
+      "builder": "Builder",
+      "helper": "Helper"
+    },
     "officeManager": "Office Manager",
     "runningTheOffice": "Running the office",
     "delegated": "delegated",

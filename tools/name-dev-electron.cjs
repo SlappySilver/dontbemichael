@@ -12,7 +12,7 @@
  * Electron's download is itself signed ad hoc, so nothing is lost).
  *
  * The installed app is untouched: it is named by electron-builder
- * (productName), and keeps "Don't Be Michael".
+ * (productName), and keeps "Virtual Office".
  *
  * Runs from postinstall and predev. It does nothing off macOS or when the name
  * is already set, and never fails an install: a dev build that says

@@ -428,7 +428,7 @@ test('a breaker trip is reported with what the breaker knew', () => {
 test('a main crash or rejection with no app frame says where it came from and what it was (issue 675)', () => {
   // Value: protects=frame-less main failures can be told apart, with nothing from the owner's folders; fails_when=origin or reason is dropped, a path outside the bundle names a package, or the handlers stop sending it; why_new=issue 675 grouped every such failure under one fingerprint with nothing to trace; seam=none
   const F = loadTs('src/shared/failureReport.ts');
-  const asar = '/Applications/Don\'t Be Michael.app/Contents/Resources/app.asar';
+  const asar = '/Applications/Virtual Office.app/Contents/Resources/app.asar';
   const at = (p) => `Error: boom\n    at ${p}`;
   assert.equal(F.errorOrigin(at('process.processTicksAndRejections (node:internal/process/task_queues:95:5)')), 'node');
   assert.equal(F.errorOrigin(at('Object.<anonymous> (node:electron/js2c/browser_init:2:113)')), 'electron');

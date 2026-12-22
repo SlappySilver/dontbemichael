@@ -1,6 +1,6 @@
 # Reverse DNS of this project's own home (was the upstream project's domain).
 appId: io.github.agentvivekkumar.dontbemichael
-productName: "Don't Be Michael"
+productName: "Virtual Office"
 copyright: Copyright © 2026 Vivek Kumar
 
 # This fork: no update address goes into the package, so the
@@ -34,7 +34,7 @@ afterSign: build/notarize.cjs
 # Register the dontbemichael:// URL scheme (shareable-hires deep link) in the
 # packaged app: CFBundleURLTypes on macOS, registry entries via NSIS on Windows.
 protocols:
-  - name: "Don't Be Michael"
+  - name: "Virtual Office"
     schemes:
       - dontbemichael
 
@@ -108,11 +108,11 @@ mac:
   # the privacy prompt and, for a signed app, remembers the grant — so the user
   # is asked ONCE instead of on every agent action.
   extendInfo:
-    NSDocumentsFolderUsageDescription: "Don't Be Michael runs your AI team, which reads and writes files in the folders you give it."
-    NSDesktopFolderUsageDescription: "Your team in Don't Be Michael may work with files on your Desktop."
-    NSDownloadsFolderUsageDescription: "Your team in Don't Be Michael may work with files in your Downloads."
-    NSRemovableVolumesUsageDescription: "Your team in Don't Be Michael may work with files on external drives."
-    NSNetworkVolumesUsageDescription: "Your team in Don't Be Michael may work with files on network drives."
+    NSDocumentsFolderUsageDescription: "Virtual Office runs your AI team, which reads and writes files in the folders you give it."
+    NSDesktopFolderUsageDescription: "Your team in Virtual Office may work with files on your Desktop."
+    NSDownloadsFolderUsageDescription: "Your team in Virtual Office may work with files in your Downloads."
+    NSRemovableVolumesUsageDescription: "Your team in Virtual Office may work with files on external drives."
+    NSNetworkVolumesUsageDescription: "Your team in Virtual Office may work with files on network drives."
   # Hardened runtime + entitlements so the spawned `claude` agents inherit this
   # app's TCC responsibility (one grant covers them all) and node-pty can load.
   hardenedRuntime: true
@@ -140,10 +140,10 @@ mac:
       arch: [universal]
     - target: zip
       arch: [universal]
-  artifactName: Dont-Be-Michael-${version}-mac-${arch}.${ext}
+  artifactName: Virtual-Office-${version}-mac-${arch}.${ext}
 
 dmg:
-  title: "Don't Be Michael ${version}"
+  title: "Virtual Office ${version}"
 
 # ---- Windows ----
 win:
@@ -156,8 +156,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  artifactName: Dont-Be-Michael-${version}-win-x64-setup.exe
-  shortcutName: "Don't Be Michael"
+  artifactName: Virtual-Office-${version}-win-x64-setup.exe
+  shortcutName: "Virtual Office"
 
 # No portable exe (R2, docs/designs/windows-11-installer.md): it never updates
 # itself and does not register dontbemichael:// links.
@@ -169,4 +169,4 @@ linux:
   target:
     - target: AppImage
       arch: [x64]
-  artifactName: Dont-Be-Michael-${version}-linux-x86_64.AppImage
+  artifactName: Virtual-Office-${version}-linux-x86_64.AppImage

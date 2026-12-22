@@ -215,7 +215,8 @@ export function officeRecordFromRegistry(
  * share.
  */
 export function teamPlanFromRecord(rec: OfficeRecord | null | undefined): TeamPlan {
-  if (!rec || rec.team.length === 0) return { ok: false };
+  // An office with only Michael is continued too, once its folder is recorded.
+  if (!rec || (rec.team.length === 0 && !rec.businessFolder)) return { ok: false };
   const business = rec.businessFolder ?? commonParent(rec.team.map((m) => m.folder));
   if (!business) return { ok: false };
   const folders = [business];

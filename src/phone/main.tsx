@@ -80,7 +80,7 @@ function App() {
   return (
     <div className="pv-app">
       <header className="pv-top">
-        <h1 className="pv-title-bar">{snap?.officeName ?? "Don't Be Michael"}</h1>
+        <h1 className="pv-title-bar">{snap?.officeName ?? "Virtual Office"}</h1>
         {tab === 'office' && alertsBridge() && <button className="pv-bell" onClick={() => setTab('notifications')} aria-label={W.bell}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4" /></svg></button>}
       </header>
       {!l.reachable && (

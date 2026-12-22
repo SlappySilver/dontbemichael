@@ -4,7 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Don't Be Michael keeps its own version line, starting at 0.0.1.
+Virtual Office (called Don't Be Michael until 0.10.0) keeps its own version line, starting at 0.0.1.
+
+## [0.10.0] (2026-12-21)
+
+### Added
+- **Michael sets the office up with you.** The first launch is a conversation: he asks your name, what kind of user you are and what you want to use the office for, then gets Claude ready. Click any answer to change it. What you tell him is known to everyone who joins later.
+
+### Changed
+- **The app is called Virtual Office.** Your data, folders and settings stay where they were.
+- **A new office opens with only Michael in it.** He brings people in when there is work for them. The team picker stays in Add a business.
+
+### Fixed
+- **Michael stayed asleep after setup**, because the page reload at the end dropped his start. He now starts as the office opens.
 
 ## [0.9.1] (2026-12-13)
 

@@ -48,9 +48,9 @@ export const REPO_URL = `https://github.com/${REPO}`;
  *  are universal, so the Mac name never carries the machine's arch. */
 export function installerUrl(version: string, platform: string, _arch: string): string {
   const v = version.replace(/^v/, '');
-  const file = platform === 'darwin' ? `Dont-Be-Michael-${v}-mac-universal.dmg`
-    : platform === 'win32' ? `Dont-Be-Michael-${v}-win-x64-setup.exe`
-    : `Dont-Be-Michael-${v}-linux-x86_64.AppImage`;
+  const file = platform === 'darwin' ? `Virtual-Office-${v}-mac-universal.dmg`
+    : platform === 'win32' ? `Virtual-Office-${v}-win-x64-setup.exe`
+    : `Virtual-Office-${v}-linux-x86_64.AppImage`;
   return `https://github.com/${REPO}/releases/download/v${v}/${file}`;
 }
 
@@ -368,7 +368,7 @@ export function describeUpdateSettings(
     case 'downloaded':
       return {
         headline: `v${status.version} is ready to install`,
-        detail: `Restart Don't Be Michael to finish updating from v${v}.`,
+        detail: `Restart Virtual Office to finish updating from v${v}.`,
         button: 'Restart to update', action: 'restart', busy: false, tone: 'ready'
       };
     case 'available-manual':
@@ -415,7 +415,7 @@ export function manualInstallSteps(platform: string): { os: string; steps: strin
     return {
       os: 'macOS',
       steps: [
-        "Open the .dmg and drag Don't Be Michael onto Applications. Choose Replace when asked.",
+        "Open the .dmg and drag Virtual Office onto Applications. Choose Replace when asked.",
         'Quit this app, then open the new one from Applications. Your team and files are still there.'
       ]
     };
@@ -425,7 +425,7 @@ export function manualInstallSteps(platform: string): { os: string; steps: strin
       os: 'Windows',
       steps: [
         'Quit this app, then run the downloaded setup .exe. It replaces the installed version.',
-        "Open Don't Be Michael again. Your team and files are still there."
+        "Open Virtual Office again. Your team and files are still there."
       ]
     };
   }

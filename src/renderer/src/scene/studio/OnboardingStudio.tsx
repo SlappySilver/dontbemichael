@@ -8,6 +8,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/design/theme';
+import { useResolvedGodName } from '@/hooks/useResolvedGodName';
 import type { DepartmentName } from '@/design/tokens';
 import { CX, CY, P, S, STAGE_H, STAGE_W, pts } from './iso';
 import { family, sceneTokens, type Family } from './theme';
@@ -18,6 +19,7 @@ export function OnboardingStudio({ picked, unpicked, businessName }: {
   picked: Seatable[]; unpicked: Seatable[]; businessName?: string;
 }) {
   const { t } = useTranslation();
+  const godName = useResolvedGodName();
   const dark = useAppTheme() === 'dark';
   const T = sceneTokens(dark);
   const pickedIds = useMemo(() => new Set(picked.map((a) => a.id)), [picked]);
@@ -44,16 +46,19 @@ export function OnboardingStudio({ picked, unpicked, businessName }: {
     return () => ro.disconnect();
   }, []);
   // The platform's diamond (FLOOR_A cells out each way), plus the hub and walls above its back corner.
-  const cropX = CX - 2 * FLOOR_A * S - 5; const cropY = CY - FLOOR_A * S - 25; const cropW = 4 * FLOOR_A * S + 10; const cropH = 2 * FLOOR_A * S + 110;
+  // With nobody but Michael (the first launch) the view comes in close on his office.
+  const alone = plan.pods.length === 0;
+  const half = alone ? 1.6 : FLOOR_A;
+  const cropX = CX - 2 * half * S - 5; const cropY = CY - half * S - (alone ? 85 : 25); const cropW = 4 * half * S + 10; const cropH = 2 * half * S + 110;
   const k = Math.min(box.w / cropW, (box.h - 70) / cropH);
   const ox = (box.w - cropW * k) / 2 - cropX * k;
   const oy = 70 + Math.max(0, (box.h - 70 - cropH * k) / 2) - cropY * k;
 
   return (
-    <div ref={hostRef} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, textAlign: 'center' }}>
+    <div ref={hostRef} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', borderRadius: alone ? 'var(--cth-r-2xl)' : undefined }}>
+      <div style={{ position: 'absolute', zIndex: 1, top: alone ? 20 : 0, left: 0, right: 0, textAlign: 'center' }}>
         <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)' }}>{businessName || t('onboarding.studio.yourBusiness')}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--cth-ink-3)', marginTop: 2 }}>{t('onboarding.studio.yourOffice')}</div>
+        <div style={{ fontSize: 12.5, color: 'var(--cth-ink-3)', marginTop: 2 }}>{alone ? t('onboarding.studio.justMichael', { godName }) : t('onboarding.studio.yourOffice')}</div>
       </div>
       <svg aria-hidden="true" viewBox={`0 0 ${STAGE_W} ${STAGE_H}`} width={STAGE_W * k} height={STAGE_H * k} style={{ position: 'absolute', left: ox, top: oy, overflow: 'visible' }}>
         <StudioDefs T={T} families={families} />

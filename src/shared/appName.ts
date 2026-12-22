@@ -3,7 +3,7 @@
  * Quit items), window titles, and the packaged app. Keep electron-builder.yml's
  * `productName` equal to this; `test/app-name.test.cjs` holds them together.
  */
-export const APP_NAME = "Don't Be Michael";
+export const APP_NAME = "Virtual Office";
 
 /** The program the app is part of: the Greater Austin Asian Chamber of
  *  Commerce open source AI Lab. Written on the office floor in every install

@@ -7,12 +7,12 @@ const loadTs = require('./load-ts.cjs');
 const { pickDownloadAsset } = loadTs('src/main/updater.ts');
 
 const assets = [
-  { name: 'Dont-Be-Michael-0.5.0-mac-arm64.dmg', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-mac-arm64.dmg' },
-  { name: 'Dont-Be-Michael-0.5.0-mac-arm64.zip', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-mac-arm64.zip' },
-  { name: 'Dont-Be-Michael-0.5.0-mac-x64.dmg', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-mac-x64.dmg' },
-  { name: 'Dont-Be-Michael-0.5.0-win-x64-setup.exe', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-win-x64-setup.exe' },
-  { name: 'Dont-Be-Michael-0.5.0-win-x64-portable.exe', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-win-x64-portable.exe' },
-  { name: 'Dont-Be-Michael-0.5.0-linux-x86_64.AppImage', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Dont-Be-Michael-0.5.0-linux-x86_64.AppImage' },
+  { name: 'Virtual-Office-0.5.0-mac-arm64.dmg', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Virtual-Office-0.5.0-mac-arm64.dmg' },
+  { name: 'Virtual-Office-0.5.0-mac-arm64.zip', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Virtual-Office-0.5.0-mac-arm64.zip' },
+  { name: 'Virtual-Office-0.5.0-mac-x64.dmg', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Virtual-Office-0.5.0-mac-x64.dmg' },
+  { name: 'Virtual-Office-0.5.0-win-x64-setup.exe', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Virtual-Office-0.5.0-win-x64-setup.exe' },
+  { name: 'Virtual-Office-0.5.0-win-x64-portable.exe', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Virtual-Office-0.5.0-win-x64-portable.exe' },
+  { name: 'Virtual-Office-0.5.0-linux-x86_64.AppImage', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/Virtual-Office-0.5.0-linux-x86_64.AppImage' },
   { name: 'latest-mac.yml', browser_download_url: 'https://github.com/x/y/releases/download/v0.5.0/latest-mac.yml' }
 ];
 
@@ -34,7 +34,7 @@ test('null when nothing matches, so the button falls back to the releases page',
 
 test('a universal Mac dmg serves both chips when no per-arch dmg exists', () => {
   // Value: protects=Mac users are offered the release they can install; fails_when=only -mac-<arch>.dmg matches, so the shipped universal dmg is never picked; why_new=releases ship mac-universal.dmg (RELEASE.md); seam=none
-  const universal = [{ name: 'Dont-Be-Michael-0.1.1-mac-universal.dmg', browser_download_url: 'https://github.com/x/y/releases/download/v0.1.1/Dont-Be-Michael-0.1.1-mac-universal.dmg' }];
+  const universal = [{ name: 'Virtual-Office-0.1.1-mac-universal.dmg', browser_download_url: 'https://github.com/x/y/releases/download/v0.1.1/Virtual-Office-0.1.1-mac-universal.dmg' }];
   assert.match(pickDownloadAsset(universal, 'darwin', 'arm64'), /mac-universal\.dmg$/);
   assert.match(pickDownloadAsset(universal, 'darwin', 'x64'), /mac-universal\.dmg$/);
   assert.match(pickDownloadAsset([...assets, ...universal], 'darwin', 'arm64'), /mac-arm64\.dmg$/, 'a per-arch dmg still wins');

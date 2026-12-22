@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net,
 import { ownerLedger } from '../shared/taskLedger';
 import { cutText } from '../shared/cutText';
 import { officeHasBusiness } from '../shared/projects';
+import { ownerAnswersContext } from '../shared/ownerAnswers';
 import { MAX_NAMES } from '../shared/askFiles';
 import { withNoRemoteControl } from './noRemoteControl';
 import { copyableLink, DEFAULT_COPY_LINK_LABEL, menuLabel } from '../shared/linkMenu';
@@ -679,7 +680,8 @@ const memory = new MemoryManager(
   // Company knowledge, indexed into the palace for searching by meaning.
   () => knowledge.meaningMirror()
 );
-/** The company profile as every agent reads it (src/shared/companyProfile.ts).
+/** The owner's setup answers and the company profile as every agent reads them
+ *  (src/shared/ownerAnswers.ts, src/shared/companyProfile.ts).
  *  The industry is the owner's own words when no business type fit, else the
  *  business type's name. Read fresh on each hook, so an edit in Settings
  *  reaches running agents on their next message. */
@@ -710,7 +712,10 @@ function hireCards(businessType: string): string[] {
 function companyProfileForAgents(): string | null {
   const cfg = readConfig();
   const industry = businessPackInfo(cfg.businessType).displayName;
-  return companyProfileContext({ name: cfg.businessName, industry }, cleanCompanyProfile(cfg.companyProfile));
+  return [
+    ownerAnswersContext(cfg.owner),
+    companyProfileContext({ name: cfg.businessName, industry }, cleanCompanyProfile(cfg.companyProfile))
+  ].filter(Boolean).join('\n\n') || null;
 }
 
 /** MemPalace, for agents to search company knowledge by meaning: only when it's
@@ -3538,7 +3543,7 @@ function createWindow(): BrowserWindow {
 /** The quit item's label in the app menu (and File on Windows and Linux). */
 const QUIT_LABEL = 'Close Office';
 /** The hide item's label in the Mac app menu, for the same reason as Quit:
- *  "Hide Don't Be Michael" read as a double negative (owner, 2026-09-24). */
+ *  "Hide Virtual Office" read as a double negative (owner, 2026-09-24). */
 const HIDE_LABEL = 'Hide Office';
 
 /** Report a problem (docs/designs/report-problem-top-bar.md): one reporter for
@@ -4863,7 +4868,7 @@ ipcMain.handle('address:suggest', async (_evt, typed: unknown, lang: unknown) =>
   if (now - addressLastAt < 300) return { ok: false };
   addressLastAt = now;
   try {
-    const res = await net.fetch(url, { headers: { 'User-Agent': `DontBeMichael/${app.getVersion()} (open source desktop app)` }, signal: AbortSignal.timeout(4000) });
+    const res = await net.fetch(url, { headers: { 'User-Agent': `VirtualOffice/${app.getVersion()} (open source desktop app)` }, signal: AbortSignal.timeout(4000) });
     if (!res.ok) return { ok: false };
     const suggestions = readPhoton(await res.json());
     addressCache.set(url, suggestions);

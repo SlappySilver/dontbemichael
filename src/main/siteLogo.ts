@@ -234,7 +234,7 @@ export function defaultGet(url: URL, maxBytes: number, deadline: number, lookup:
     let hard: ReturnType<typeof setTimeout> | undefined;
     const req = request(url, {
       method: 'GET', agent: false, lookup: lookup as never, timeout: left,
-      headers: { 'user-agent': "Don't Be Michael case study logo", accept: 'text/html,image/png,image/jpeg,image/webp,image/svg+xml;q=0.9,*/*;q=0.1' }
+      headers: { 'user-agent': "Virtual Office case study logo", accept: 'text/html,image/png,image/jpeg,image/webp,image/svg+xml;q=0.9,*/*;q=0.1' }
     }, (res) => {
       const chunks: Buffer[] = [];
       let size = 0;

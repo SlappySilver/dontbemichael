@@ -439,7 +439,7 @@ export class PhoneServer {
       res.end(html);
       return;
     }
-    res.writeHead(200, { ...HEADERS, 'content-type': type, ...(rel === '/app.apk' ? { 'content-disposition': 'attachment; filename="DontBeMichael.apk"' } : {}) });
+    res.writeHead(200, { ...HEADERS, 'content-type': type, ...(rel === '/app.apk' ? { 'content-disposition': 'attachment; filename="VirtualOffice.apk"' } : {}) });
     createReadStream(file).on('error', () => res.destroy()).pipe(res);
   }
 

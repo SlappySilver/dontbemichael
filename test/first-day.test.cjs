@@ -195,7 +195,7 @@ test('the first day is per office, written by setup, and main sends from the app
   // Value: protects=E1 (a second business has its own first day), Section 9 (existing offices never see it), E4 (sender system), R8 (a Report card, not the dock); fails_when=firstDay is saved install wide, setup stops writing started, or the request is sent as the owner; why_new=ET1, ET2, DT3; seam=source pins
   const keys = loadTs('src/main/officeKeys.ts');
   assert.ok(keys.BUSINESS_KEYS.includes('firstDay'));
-  assert.match(read('src/renderer/src/components/OnboardingWizard.tsx'), /onboardingComplete: true,[\s\S]{0,300}firstDay: \{ started: true \},/);
+  assert.match(read('src/renderer/src/components/MichaelSetup.tsx'), /onboardingComplete: true,[\s\S]{0,300}firstDay: \{ started: true \},/);
   const idx = read('src/main/index.ts');
   const h = idx.slice(idx.indexOf("ipcMain.handle('firstDay:step'"), idx.indexOf('/** The digest an answer is recorded by'));
   assert.match(h, /if \(!isFirstDayStep\(step\)\) return \{ ok: false \};/);

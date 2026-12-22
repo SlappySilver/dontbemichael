@@ -63,7 +63,7 @@ test('the profile reaches every agent through the hook, once per session and aga
   const hooks = read('src/main/hooks.ts');
   assert.match(hooks, /this\.deliveredProfileByAgent\.set\(agentId, \{ sessionId, text \}\);/);
   assert.match(hooks, /if \(fresh \|\| delivered\.text !== text\) \{/);
-  assert.match(read('src/main/index.ts'), /return companyProfileContext\(\{ name: cfg\.businessName, industry \}, cleanCompanyProfile\(cfg\.companyProfile\)\);/);
+  assert.match(read('src/main/index.ts'), /companyProfileContext\(\{ name: cfg\.businessName, industry \}, cleanCompanyProfile\(cfg\.companyProfile\)\)\n/);
 });
 
 test('setup asks for it in two steps, and Settings has a page with a pointer to Memory & Knowledge', () => {

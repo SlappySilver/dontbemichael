@@ -127,7 +127,7 @@ test('no reload when the store already reads this office, or no office was chose
 
 test('finishing setup checks the office before showing the floor', () => {
   const app = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '..', 'src/renderer/src/App.tsx'), 'utf8');
-  const at = app.indexOf('<OnboardingWizard onComplete=');
+  const at = app.indexOf('<MichaelSetup onComplete=');
   assert.ok(at > 0, 'onboarding is still mounted from App');
   const handler = app.slice(at, app.indexOf('/>', at));
   const reload = handler.indexOf('rosterNeedsReload(ROSTER_BOOT_HOME, next.harnessHome)');

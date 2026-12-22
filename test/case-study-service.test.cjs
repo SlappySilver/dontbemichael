@@ -42,7 +42,7 @@ function deps(over = {}) {
     ],
     tools: (id) => (id === 'pam' ? ['Email', 'QuickBooks'] : []),
     figures: () => ({ snapshot: snapshot(), days: Array.from({ length: 30 }, (_, i) => ({ day: `d${i}`, ms: 0, awayMs: 0 })) }),
-    runModel: async () => { calls.model++; return { ok: true, text: JSON.stringify({ subtitle: "A bakery and its Don't Be Michael team", about: 'Bakes bread', why: "Don't Be Michael frees the owner", headlines: { email: 'Harbor Bakery handled {n} emails' }, team: { pam: 'Sorts the inbox', god: 'Routes the work' } }) }; },
+    runModel: async () => { calls.model++; return { ok: true, text: JSON.stringify({ subtitle: "A bakery and its Virtual Office team", about: 'Bakes bread', why: "Virtual Office frees the owner", headlines: { email: 'Harbor Bakery handled {n} emails' }, team: { pam: 'Sorts the inbox', god: 'Routes the work' } }) }; },
     readLogo: () => null, writeLogo: () => {}, fetchLogo: async () => ({ ok: false, reason: 'no-site' }), decodeLogo: () => null, readFile: () => null,
     makePdf: async () => { calls.pdf++; return { ok: true, pdf: Buffer.from('%PDF') }; },
     mailSend: async (mailbox, input) => { calls.sends.push({ mailbox, input }); return { sent: true }; },
@@ -96,10 +96,10 @@ test('no measured work: no draft call, and Save and Send refuse (D19)', async ()
 
 test('the draft runs a second time only for parts the first left out', async () => {
   let n = 0;
-  const { svc } = deps({ runModel: async () => ({ ok: true, text: n++ === 0 ? JSON.stringify({ subtitle: "First words with Don't Be Michael", about: 'Saves 10 hours' }) : JSON.stringify({ subtitle: "Later words with Don't Be Michael", about: 'Bakes bread' }) }) });
+  const { svc } = deps({ runModel: async () => ({ ok: true, text: n++ === 0 ? JSON.stringify({ subtitle: "First words with Virtual Office", about: 'Saves 10 hours' }) : JSON.stringify({ subtitle: "Later words with Virtual Office", about: 'Bakes bread' }) }) });
   const r = await svc.draft(input);
   assert.equal(n, 2);
-  assert.equal(r.draft.subtitle, "First words with Don't Be Michael", 'the first draft wins where it gave a part');
+  assert.equal(r.draft.subtitle, "First words with Virtual Office", 'the first draft wins where it gave a part');
   assert.equal(r.draft.about, 'Bakes bread');
   const failed = deps({ runModel: async () => ({ ok: false, error: 'engine unavailable' }) });
   assert.deepEqual(await failed.svc.draft(input), { ok: false, reason: 'failed' });
@@ -151,7 +151,7 @@ test('the case study is prepared in the background and opens complete; asking ag
   let release;
   const gate = new Promise((r) => { release = r; });
   const { svc, calls } = deps({
-    runModel: async () => { calls.model++; await gate; return { ok: true, text: JSON.stringify({ subtitle: "A bakery on Don't Be Michael", about: 'Bakes bread', why: "Don't Be Michael frees the owner", headlines: { email: 'Harbor Bakery handled {n} emails', task: 'Harbor Bakery finished {n} tasks', away: 'Harbor Bakery worked {n} hours while the owner was away' }, team: { pam: 'Sorts the inbox', god: 'Routes the work' } }) }; },
+    runModel: async () => { calls.model++; await gate; return { ok: true, text: JSON.stringify({ subtitle: "A bakery on Virtual Office", about: 'Bakes bread', why: "Virtual Office frees the owner", headlines: { email: 'Harbor Bakery handled {n} emails', task: 'Harbor Bakery finished {n} tasks', away: 'Harbor Bakery worked {n} hours while the owner was away' }, team: { pam: 'Sorts the inbox', god: 'Routes the work' } }) }; },
     readLogo: () => ({ png: Buffer.from('PNG'), colour: '#8C5A2B' })
   });
   assert.deepEqual(svc.prepare(input), { state: 'preparing', input }, 'returns at once');
@@ -163,7 +163,7 @@ test('the case study is prepared in the background and opens complete; asking ag
   const p = svc.status();
   assert.equal(p.state, 'ready');
   assert.equal(calls.ready, 1, 'main is told once');
-  assert.equal(p.draft.subtitle, "A bakery on Don't Be Michael");
+  assert.equal(p.draft.subtitle, "A bakery on Virtual Office");
   assert.equal(p.logo.ok, true);
   assert.equal(calls.model, 1, 'one draft for both clicks');
   assert.equal(svc.prepare(input).state, 'ready', 'asking again returns the prepared one');
@@ -195,7 +195,7 @@ test('the page is the app\'s own draft: the first headline choice and the drafte
   // Value: protects=the owner can't change the page; fails_when=main prints any words but its own draft or built in ones, or a later headline choice; why_new=owner 2026-11-04 (replaces D24's pick); seam=fake model and PDF
   let page = '';
   const { svc } = deps({
-    runModel: async () => ({ ok: true, text: JSON.stringify({ subtitle: "A bakery on Don't Be Michael", about: 'Bakes bread', why: "Don't Be Michael frees the owner", headlines: { email: 'Harbor Bakery handled {n} emails', task: 'Harbor Bakery finished {n} tasks', away: 'Harbor Bakery worked {n} hours while the owner was away' }, team: { pam: 'Sorts the inbox', god: 'Routes the work' } }) }),
+    runModel: async () => ({ ok: true, text: JSON.stringify({ subtitle: "A bakery on Virtual Office", about: 'Bakes bread', why: "Virtual Office frees the owner", headlines: { email: 'Harbor Bakery handled {n} emails', task: 'Harbor Bakery finished {n} tasks', away: 'Harbor Bakery worked {n} hours while the owner was away' }, team: { pam: 'Sorts the inbox', god: 'Routes the work' } }) }),
     makePdf: async (html) => { page = html; return { ok: true, pdf: Buffer.from('%PDF') }; }
   });
   svc.prepare(input);
@@ -204,7 +204,7 @@ test('the page is the app\'s own draft: the first headline choice and the drafte
   assert.equal(svc.send.length, 3, 'send takes the input, the mailbox and the tick: no words');
   assert.deepEqual(await svc.send(input, 'ceo', true), { ok: true });
   assert.match(page, /<span>Harbor Bakery handled<\/span> <span class="lock"[^>]*>1,284<\/span> <span>emails<\/span>/, 'the first headline choice, in the drafted words');
-  assert.match(page, /A bakery on Don(&#39;|')t Be Michael/);
+  assert.match(page, /A bakery on Virtual Office/);
   assert.match(page, /Sorts the inbox/);
   // Save after Send, from the same screen, prints what went out, never the
   // built in words (ship review, 2026-11-05).
@@ -216,7 +216,7 @@ test('the page is the app\'s own draft: the first headline choice and the drafte
   let plain = '';
   const bare = deps({ makePdf: async (html) => { plain = html; return { ok: true, pdf: Buffer.from('%PDF') }; } });
   assert.equal((await bare.svc.pdf(input)).ok, true);
-  assert.match(plain, /Don(&#39;|')t Be Michael/);
+  assert.match(plain, /Virtual Office/);
 });
 
 test('Save writes the PDF as .pdf and never replaces a file beside it with the page (ship review)', () => {

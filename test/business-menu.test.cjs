@@ -118,7 +118,7 @@ test('the menu is a real menu for keyboard and screen reader (D21), beside the l
   assert.match(menu, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); close\(true\); return; \}/, 'Esc closes and returns focus');
   assert.match(menu, /if \(!list\?\.perOffice\) return null;/, 'not shown before settings are per office');
   assert.match(menu, /document\.title = list\?\.perOffice && many \? t\('businessMenu\.windowTitle', \{ name, app: APP_TITLE \}\) : APP_TITLE;/, 'the window title (D22)');
-  assert.match(menu, /const APP_TITLE = "Don't Be Michael";/);
+  assert.match(menu, /const APP_TITLE = "Virtual Office";/);
   // Find it opens Settings and never switches.
   const findIt = menu.slice(menu.indexOf("if (action === 'findIt')"), menu.indexOf('void switchTo(row.home);'));
   assert.doesNotMatch(findIt, /changeHome/);

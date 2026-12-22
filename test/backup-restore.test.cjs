@@ -190,7 +190,7 @@ test('main checks the password before it stops anything, and the app offers both
   assert.match(main, /ipcMain\.handle\('backup:create'/);
   assert.match(main, /dbSnapshot: async \(dest\) => \{ const db = persist\.database\(\); if \(!db\) return false; await db\.backup\(dest\); return true; \}/, 'a consistent database snapshot');
   assert.match(read('src/renderer/src/components/SettingsModal.tsx'), /<BackupRestore hasOffice=\{!!config\.onboardingComplete\} \/>/);
-  assert.match(read('src/renderer/src/components/OnboardingWizard.tsx'), /\{!add && !preview && step === 'business' && \(/);
+  assert.match(read('src/renderer/src/components/MichaelSetup.tsx'), /at === 0 && \([\s\S]{0,400}<BackupRestore restoreOnly hasOffice=\{false\} \/>/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).backup;
   for (const [k, v] of Object.entries(en)) assert.doesNotMatch(v, /[\u2013\u2014]| - |Michael/, k);
 });

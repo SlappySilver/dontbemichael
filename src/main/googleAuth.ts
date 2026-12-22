@@ -161,14 +161,14 @@ export interface SignInDeps extends AuthDeps {
   authBase?: string;
 }
 
-const DONE_PAGE = (ok: boolean): string => `<!doctype html><meta charset="utf-8"><title>Don't Be Michael</title>
+const DONE_PAGE = (ok: boolean): string => `<!doctype html><meta charset="utf-8"><title>Virtual Office</title>
 <body style="font:16px system-ui;margin:4em auto;max-width:28em;text-align:center">
-<p>${ok ? 'You are signed in. You can close this tab and go back to Don\'t Be Michael.' : 'Sign in did not finish. Go back to Don\'t Be Michael and try again.'}</p></body>`;
+<p>${ok ? 'You are signed in. You can close this tab and go back to Virtual Office.' : 'Sign in did not finish. Go back to Virtual Office and try again.'}</p></body>`;
 
 /** Words for an `error` Google sent back to the listener. */
 function callbackError(code: string): { reason: string; cancelled?: boolean } {
   if (code === 'access_denied') return { reason: 'Sign in was cancelled on Google\'s page.', cancelled: true };
-  if (code === 'admin_policy_enforced') return { reason: 'This account\'s Google Workspace admin has not allowed Don\'t Be Michael. Ask the admin to trust it in the Google Admin console, under Security, API controls.' };
+  if (code === 'admin_policy_enforced') return { reason: 'This account\'s Google Workspace admin has not allowed Virtual Office. Ask the admin to trust it in the Google Admin console, under Security, API controls.' };
   return { reason: 'Google did not finish the sign in. Try again.' };
 }
 

@@ -14,7 +14,7 @@ const { pathToFileURL } = require('node:url');
 test('the studio lab builds into one self-contained HTML file', { timeout: 120_000 }, async () => {
   const { buildLab } = await import(pathToFileURL(path.resolve(__dirname, '../tools/studio-lab/build.mjs')).href);
   const html = await buildLab(null);
-  assert.match(html, /<title>Don't Be Michael · Studio lab<\/title>/);
+  assert.match(html, /<title>Virtual Office · Studio lab<\/title>/);
   assert.match(html, /Studio lab/);
   // Nothing loads from the network: no external scripts, styles or fonts.
   assert.doesNotMatch(html, /<script[^>]+src=/i);
@@ -29,7 +29,7 @@ test('the committed docs/demo/studio-lab.html is the built lab: self-contained, 
   // Value: protects=the shipped demo page loads nothing from the network and holds no real office; fails_when=a rebuild commits a page with external scripts or reference office data; why_new=the build test checks a fresh build, not the committed file; seam=none; no_claim=that the committed page matches the current source
   const fs = require('node:fs');
   const html = fs.readFileSync(path.resolve(__dirname, '../docs/demo/studio-lab.html'), 'utf8');
-  assert.match(html, /<title>Don't Be Michael · Studio lab<\/title>/);
+  assert.match(html, /<title>Virtual Office · Studio lab<\/title>/);
   assert.doesNotMatch(html, /<script[^>]+src=/i);
   assert.doesNotMatch(html, /<link[^>]+href=["']?https?:/i);
   assert.doesNotMatch(html, /moblize/i);
@@ -72,7 +72,7 @@ test('the office demo builds into one self-contained HTML file, a fictional offi
   const fs = require('node:fs');
   const { buildDemo } = await import(pathToFileURL(path.resolve(__dirname, '../tools/studio-lab/build.mjs')).href);
   for (const html of [await buildDemo(null), fs.readFileSync(path.resolve(__dirname, '../docs/demo/office-demo.html'), 'utf8')]) {
-    assert.match(html, /<title>Don't Be Michael · Office demo<\/title>/);
+    assert.match(html, /<title>Virtual Office · Office demo<\/title>/);
     assert.match(html, /Juniper Financial Planners/);
     assert.doesNotMatch(html, /<script[^>]+src=/i);
     assert.doesNotMatch(html, /<link[^>]+href=["']?https?:/i);
