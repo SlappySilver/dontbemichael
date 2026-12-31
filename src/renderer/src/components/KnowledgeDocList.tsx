@@ -54,7 +54,7 @@ export function KnowledgeDocList({ refreshKey }: { refreshKey: number }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                 <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--cth-ink-900)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.title}</span>
                 {readOnly(d) && (
-                  <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-500)' }}>
+                  <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-500)' }}>
                     {t('settings.memory.docs.readOnly')}<InfoTip text={t('settings.memory.docs.readOnlyTip')} />
                   </span>
                 )}

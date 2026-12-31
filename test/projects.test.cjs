@@ -157,8 +157,8 @@ test('adding projects to a business office only adds the projects block to its p
   for (const who of ['michael', 'pam']) assert.equal(strip(after[who]).replace(projects.projectsBlock([site]) + '\n', ''), strip(before[who]), who);
 });
 
-test('an existing office keeps its six hand-made members and their config; crews count them as already there', () => {
-  const { crewPlan, CREWS, skillAllowed } = loadTs('src/shared/makerCrews.ts');
+test('an existing office keeps its six hand-made members and their config', () => {
+  const { skillAllowed } = loadTs('src/shared/makerCrews.ts');
   const team = [['jim', 'Web Builder'], ['angela', 'Sheets Builder'], ['erin', 'Designer'], ['darryl', 'Automator'],
     ['mccool', 'Software Engineer and build team lead'], ['creed', 'Quality Control']];
   const keys = { businessType: 'restaurant-food', businessName: 'Harbor Pizza', businessCity: 'Austin', onboardingComplete: true, businessTeam: team.map(([agentId]) => ({ agentId, folder: path.join(userData, 'Biz', agentId) })) };
@@ -166,8 +166,6 @@ test('an existing office keeps its six hand-made members and their config; crews
   const c = config.readConfig();
   for (const k of Object.keys(keys)) assert.deepEqual(c[k], keys[k], k);
   assert.equal(projects.officeHasBusiness(c), true);
-  const left = (id) => crewPlan(CREWS.find((x) => x.id === id), team.map(([, title]) => ({ title }))).filter((r) => !r.covered).map((r) => r.role);
-  assert.deepEqual(CREWS.map((x) => left(x.id)), [[], [], [], [], ['gamebuilder']]);
   assert.equal(skillAllowed('check-a-website', undefined, 'Sheets Builder'), false);
   assert.equal(skillAllowed('check-a-website', undefined, 'Web Builder'), true);
 });

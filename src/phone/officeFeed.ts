@@ -3,6 +3,7 @@
  * tools/studio-lab does for its fictional team: the store holds the agents, and a
  * stand-in for the desktop bridge (window.cth) answers the few calls the picture makes.
  */
+import { TOOLS } from '@shared/tools';
 import type { PhoneLive, PhoneSnapshot } from '@shared/phoneApi';
 import { useStore } from '@/store/store';
 import { useSyncExternalStore } from 'react';
@@ -14,6 +15,7 @@ w.cth = new Proxy({
   hiveTasks: async () => ({ tasks }),
   hiveLog: async () => [],
   listScheduleRequests: async () => [],
+  listHireRequests: async () => [],
   listMissions: async () => [],
   listMailProposals: async () => [],
   packsList: async () => ({ packs: [], core: null }),
@@ -48,6 +50,7 @@ export function feedOffice(s: PhoneSnapshot) {
       accent: 'sky', project: '', cwd: '', progress: 3, isGod: !!m.boss
     })) as never,
     floorView: 'office',
+    tools: [...TOOLS],
     godStatus: s.michaelRunning ? 'ready' : 'booting'
   } as never);
 }

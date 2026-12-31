@@ -6,6 +6,8 @@ import { clipUnits } from './cutText';
 export type OfficeAction = 'start' | 'stop' | 'pause' | 'resume' | 'hire';
 /** For a hire, `member` is the new name (may be empty: the app picks one) and role, job and card say what he does. */
 export interface OfficeControlRequest { action: OfficeAction; member: string; reason: string; role?: string; job?: string; card?: string }
+/** A hire Michael asked for, waiting for the owner on Needs you. */
+export interface HireRequest { id: string; member: string; role: string; job: string; card?: string; reason: string; createdAt: number }
 export type OfficeControlBy = 'owner' | 'michael' | 'phone';
 export type OfficeControlResult = { ok: true; status: 'done'; message: string } | { ok: false; status: 'refused' | 'failed'; message: string };
 

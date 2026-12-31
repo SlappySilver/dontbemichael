@@ -19,18 +19,16 @@ const { createMailboxNotes, newlyHeld, mailboxAddedNote, grantNote, GRANT_NOTE_F
 const { unheldMailboxesLine } = loadTs('src/shared/agentAccess.ts');
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 
-test('Michael\'s No fit card links: a member\'s job and Add agent with a card', () => {
+test('Michael\'s No fit card links: a member\'s job, and no link to hire', () => {
   // Value: protects=the card links the owner chose (CEO review D6, eng E3); fails_when=a form stops parsing, round tripping, or drops out of Michael's link rule; why_new=new forms 2026-11-07; seam=none; no_claim=the renderer opening the screen
   assert.deepEqual(parsePlace('dbm:member/oscar/job'), { kind: 'member', agentId: 'oscar', card: 'job' });
-  assert.deepEqual(parsePlace('dbm:hire'), { kind: 'hire' });
-  assert.deepEqual(parsePlace('dbm:hire/oscar'), { kind: 'hire', card: 'oscar' });
-  for (const bad of ['dbm:hire/Oscar', 'dbm:hire/../x', 'dbm:hire/oscar/now', 'dbm:member/oscar/jobs', 'dbm:member/../x/job'])
+  for (const bad of ['dbm:hire', 'dbm:hire/oscar', 'dbm:member/oscar/jobs', 'dbm:member/../x/job'])
     assert.equal(parsePlace(bad), null, bad);
-  for (const href of ['dbm:member/oscar/job', 'dbm:hire', 'dbm:hire/dwight'])
+  for (const href of ['dbm:member/oscar/job'])
     assert.equal(placeHref(parsePlace(href)), href, 'round trip');
   const rule = placeLinkRule();
   assert.match(rule, /dbm:member\/<their id>\/job/);
-  assert.match(rule, /dbm:hire\/<card>/);
+  assert.doesNotMatch(rule, /dbm:hire/, 'Michael asks to hire on Needs you (owner, 2026-12-31)');
 });
 
 test('a dbm: link names only our own places; anything else is words', () => {

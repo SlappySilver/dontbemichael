@@ -4,6 +4,7 @@ import { useStore, ACTION_CLOCKING_IN } from '@/store/store';
 import { firstSeen, useClockingIn } from '@/hooks/useClockingIn';
 import { restoreInFlight } from '@/hooks/useRestoreTeam';
 import { DONE_SHOWN_MS, SHORT_SHOWN_MS, lockEnd, namesShown, nextOpening, openingClock, slowestOut, stillOut, waitNote } from '@/shell/clockingIn';
+import { planStudio } from '@/scene/studio/layout';
 import { OpeningCard } from './OpeningCard';
 
 /** How long the end card takes to fade, inside its shown time. */
@@ -79,7 +80,8 @@ export function TeamClockingIn({ show }: { show: boolean }) {
 
   // A stopped Michael's own card says what happened instead (MichaelStopped).
   // Nothing is known yet at open: say nothing rather than "clocking in".
-  if (!show || michaelStopped || godStatus === 'checking') return null;
+  // Over the card grid of a very big team it would hide people; the top bar says the same.
+  if (!show || michaelStopped || godStatus === 'checking' || planStudio(agents).compact) return null;
   const joined = (names: string[]) => names.join(t('office.opening.nameSep'));
 
   if (opening.kind === 'opening') {

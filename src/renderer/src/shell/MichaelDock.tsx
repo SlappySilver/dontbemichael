@@ -275,7 +275,7 @@ export function MichaelDock({ dock, refresh, godId, onFillComposer, onReply, com
         {items.map((it) => {
           const key = keyOf.get(it) ?? `${it.kind}:${it.id}`;
           const day = dayLabel(it.at, t);
-          const divider = day !== lastDay ? <div key={`d-${key}`} style={{ textAlign: 'center', fontSize: 11, color: 'var(--cth-ink-3)' }}>{day}</div> : null;
+          const divider = day !== lastDay ? <div key={`d-${key}`} style={{ textAlign: 'center', fontSize: 12, color: 'var(--cth-ink-3)' }}>{day}</div> : null;
           lastDay = day;
           if (it.kind === 'owner') {
             prevQuestion = it.id;
@@ -328,7 +328,7 @@ function OwnerBubble({ dataKey, q, wide, ahead, onCancel, onRetry, onNudge, onAs
         padding: wide ? '9px 13px' : '8px 11px', fontSize: wide ? 14 : 12.5, lineHeight: wide ? '22px' : '18px', color: 'var(--cth-ink)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
         opacity: q.status === 'withdrawn' ? 0.6 : 1
       }}>{q.text}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: STATUS_COLOR[q.status], fontWeight: q.status === 'waiting-for-you' ? 600 : 400 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: STATUS_COLOR[q.status], fontWeight: q.status === 'waiting-for-you' ? 600 : 400 }}>
         <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', flexShrink: 0 }} />
         {onAnswer ? <button onClick={onAnswer} style={{ ...linkBtn, marginInlineStart: 0, fontSize: 'inherit' }}>{label}</button> : label}
         {q.status === 'late' && <button onClick={onNudge} style={linkBtn}>{t('dock.nudge')}</button>}
@@ -393,7 +393,7 @@ function ReplyBubble({ dataKey, r, wide, godId, godName, quote, expanded, onMore
         minWidth: 0, background: 'var(--dock-reply-bg)', boxShadow: 'inset 0 0 0 1px var(--cth-line)',
         borderRadius: 'var(--cth-r-lg)', borderStartStartRadius: 4, padding: wide ? '10px 14px' : '8px 11px', color: r.notes ? 'var(--cth-ink-2)' : 'var(--cth-ink)'
       }}>
-        {r.notes && <div style={{ fontSize: 11, color: 'var(--cth-ink-3)', marginBottom: 3 }}>{t('dock.notes', { godName })}</div>}
+        {r.notes && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginBottom: 3 }}>{t('dock.notes', { godName })}</div>}
         {quote && (
           <button onClick={onQuote} style={{ ...linkBtn, display: 'block', textDecoration: 'none', color: 'var(--cth-ink-3)', fontWeight: 400, marginBottom: 4, paddingInlineStart: 8, borderInlineStart: '2px solid var(--cth-line-2)', textAlign: 'start' }}>
             <span dir="auto">{firstSentence(quote.text)}</span>
@@ -437,8 +437,8 @@ const dockWideStyle: CSSProperties = {
   fontFamily: 'var(--cth-font-ui)', pointerEvents: 'auto'
 };
 const quietBtn: CSSProperties = { border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontFamily: 'var(--cth-font-ui)', fontSize: 12, padding: 2 };
-const linkBtn: CSSProperties = { border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, marginInlineStart: 4, color: 'inherit', fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2 };
-const chipBtn: CSSProperties = { height: 28, padding: '0 10px', borderRadius: 'var(--cth-r-md)', border: 'none', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', background: 'var(--cth-card)', color: 'var(--cth-ink)', fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' };
+const linkBtn: CSSProperties = { border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, marginInlineStart: 4, color: 'inherit', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2 };
+const chipBtn: CSSProperties = { height: 28, padding: '0 10px', borderRadius: 'var(--cth-r-md)', border: 'none', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', background: 'var(--cth-card)', color: 'var(--cth-ink)', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
 const jumpBtn: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 'var(--cth-space-2)', height: 'var(--cth-space-6)', padding: '0 var(--cth-space-3)',
   border: 'none', borderRadius: 'var(--cth-r-md)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', background: 'var(--cth-card)',

@@ -1,3 +1,6 @@
+import { Toggle } from './triggers/ui';
+import { TOOLS } from '@shared/tools';
+import { openTools, setTools, useTool } from '@/shell/useTools';
 import { ResearchPrivacySettings } from './ResearchPrivacySettings';
 import { PhoneViewSettings } from './PhoneViewSettings';
 import { cleanDataClassOverrides } from '../../../shared/dataClasses';
@@ -74,6 +77,8 @@ const group: CSSProperties = { ...panelStyle, gap: 10 };
 // Agents & Models and Autonomy & Budgets are one Agents tab (owner, 2026-10-01):
 // the model agents run on, how much they do alone and the limits that stop them.
 export type Section = 'General' | 'Projects' | 'Company profile' | 'Prerequisites' | 'Agents' | 'Connections' | 'Research & privacy' | 'Memory & Knowledge' | 'Phone view';
+/** What a new owner needs; the rest is behind More settings (shared/tools.ts). */
+const FIRST_SECTIONS: Section[] = ['General', 'Projects', 'Agents'];
 const VISIBLE_SECTIONS: Section[] = ['General', 'Projects', 'Company profile', 'Prerequisites', 'Agents', 'Connections', 'Research & privacy', 'Memory & Knowledge', 'Phone view'];
 /** i18n key for each nav section's label — the Section values themselves stay
  *  as stable identifiers (tab state, deep links). */
@@ -91,6 +96,8 @@ const NAV_SECTION_KEYS: Record<Section, string> = {
 
 export function SettingsModal({ config, onClose, initialSection, place }: SettingsModalProps) {
   const { t } = useTranslation();
+  const everything = useTool('settings');
+  const allTools = useStore((s) => s.tools.length === TOOLS.length);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   // Esc and the focus trap (DESIGN.md 7.23). The close it runs is set below,
   // once requestClose exists, so unsaved changes still ask first.
@@ -529,7 +536,8 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
         aria-label={modalTitle}
         tabIndex={-1}
         style={{
-          width: 880, maxWidth: '92vw', maxHeight: '88vh',
+          // A golden rectangle, with its list and its page split the same way.
+          width: 987, height: 610, maxWidth: '92vw', maxHeight: '88vh',
           display: 'flex', flexDirection: 'column', overflow: 'hidden', outline: 'none',
           background: 'var(--cth-card)', borderRadius: 'var(--cth-r-2xl)',
           boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-lg)'
@@ -692,7 +700,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
 
                 {/* Left nav */}
                 <div style={{
-                  width: 190, flexShrink: 0,
+                  width: 233, flexShrink: 0,
                   display: 'flex', flexDirection: 'column', gap: 2,
                   borderInlineEnd: '1px solid var(--cth-line)',
                   padding: 10,
@@ -701,6 +709,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                   {/* Research & privacy is in every office (owner, ship 2 D16). */}
                   {VISIBLE_SECTIONS.map((section) => {
                     if (section === 'Company profile' && !officeHasBusiness(config)) return null;
+                    if (!everything && !FIRST_SECTIONS.includes(section) && section !== activeSection) return null;
                     const active = activeSection === section;
                     return (
                       <button
@@ -723,6 +732,12 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                       </button>
                     );
                   })}
+                  {!everything && (
+                    <button type="button" onClick={() => openTools('settings')} style={{
+                      height: 34, padding: '0 12px', border: 'none', borderRadius: 'var(--cth-r-md)', background: 'transparent', textAlign: 'start', cursor: 'pointer',
+                      fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 500, color: 'var(--cth-ink-3)'
+                    }}>{t('settings.more')}</button>
+                  )}
                 </div>
 
                 {/* Right scrollable content pane. minWidth:0 lets this flex child
@@ -743,6 +758,11 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                           I on the latest?" is the question people open Settings
                           with, and the toolbar chip says nothing when it is yes. */}
                       <SettingsHeroCard />
+
+                      <div style={{ ...group, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <h3 style={{ ...groupName, display: 'inline-flex', alignItems: 'center', gap: 6 }}>{t('settings.showEverything')}<InfoTip text={t('settings.showEverythingTip')} /></h3>
+                        <Toggle on={allTools} onClick={() => setTools(allTools ? [] : [...TOOLS])} label={t('settings.showEverything')} />
+                      </div>
 
 
                       {/* Home folder */}
@@ -967,7 +987,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                                 placeholder={t('settings.autonomy.budgetPlaceholder')}
                                 className="cth-input" style={{ ...fieldInputStyle, width: 180 }}
                               />
-                              <span style={{ fontSize: 11, color: 'var(--cth-ink-500)', textTransform: 'none', letterSpacing: 0 }}>
+                              <span style={{ fontSize: 12, color: 'var(--cth-ink-500)', textTransform: 'none', letterSpacing: 0 }}>
                                 {fmtBudgetTokens(agentBudget) ? t('settings.autonomy.budgetEquals', { value: fmtBudgetTokens(agentBudget) }) : t('settings.autonomy.budgetTotal')}
                               </span>
                             </label>
@@ -1148,7 +1168,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                                         <span className="cth-askme-dot" aria-hidden="true" />
                                         <span>
                                           <span style={{ display: 'block', fontSize: 13, lineHeight: '18px', color: 'var(--cth-ink-900)' }}>{title}</span>
-                                          <span style={{ display: 'block', fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-500)', marginTop: 2 }}>{detail}</span>
+                                          <span style={{ display: 'block', fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-500)', marginTop: 2 }}>{detail}</span>
                                         </span>
                                       </button>
                                     );
@@ -1209,7 +1229,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                       with a warning mark and a filled red button, the one solid
                       coral button besides Needs you (DESIGN.md 7.7). Reset still
                       asks once before it wipes anything. */}
-                  {activeSection === 'General' && (
+                  {activeSection === 'General' && everything && (
                     <div role="group" aria-labelledby="settings-danger-zone" style={{
                       flexShrink: 0, display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 16px',
                       background: 'var(--cth-coral-soft)', borderRadius: 'var(--cth-r-xl)',
@@ -1249,8 +1269,8 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                 </div>
               </div>
 
-              {/* Footer */}
-              <div style={{
+              {/* Only while there is something to save; the X closes. */}
+              {(dirty || saveNote || saveBusy) && <div style={{
                 borderTop: '1px solid var(--cth-line)',
                 padding: '10px 16px',
                 display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8,
@@ -1262,11 +1282,10 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                 {dirty && !saveNote && (
                   <span style={{ fontSize: 12, color: 'var(--cth-ink-500)' }}>{t('settings.unsavedChanges')}</span>
                 )}
-                <PixelButton variant="secondary" size="md" onClick={requestClose}>{t('settings.close')}</PixelButton>
                 <PixelButton variant="primary" size="md" onClick={() => void saveAll()} disabled={saveBusy}>
                   {saveBusy ? t('settings.saving') : t('common.save')}
                 </PixelButton>
-              </div>
+              </div>}
             </>
           )}
         </div>

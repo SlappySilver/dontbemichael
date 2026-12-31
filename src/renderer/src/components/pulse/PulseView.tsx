@@ -127,18 +127,18 @@ function FoundationsBox({ f }: { f: FoundationsMember }) {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {f.missing.map((id) => (
             <button key={id} type="button" className="cth-foundation-pill" onClick={() => openFoundation([id])} aria-label={t('pulse.foundations.openQuestion', { what: short(id) })}
-              style={{ height: 24, padding: '0 10px', borderRadius: 'var(--cth-r-pill)', border: 'none', background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)', fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>
+              style={{ height: 24, padding: '0 10px', borderRadius: 'var(--cth-r-pill)', border: 'none', background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
               {short(id)}
             </button>
           ))}
         </div>
       )}
-      {f.more > 0 && <div style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t(f.missing.length ? 'pulse.foundations.more' : 'pulse.foundations.notNeeded', { count: f.more })}</div>}
+      {f.more > 0 && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t(f.missing.length ? 'pulse.foundations.more' : 'pulse.foundations.notNeeded', { count: f.more })}</div>}
       {f.proof && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
           <div style={{ ...label, gap: 4 }}>{t('pulse.keptAsIs')}<InfoTip text={t('pulse.foundations.proofLine')} /></div>
           {([['without', f.proof.without, 'var(--cth-ink-4)'], ['with', f.proof.with, 'var(--cth-green)']] as const).map(([k, v, color]) => (
-            <div key={k} style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr) 40px', gap: 8, alignItems: 'center', fontSize: 11, color: 'var(--cth-ink-2)' }}>
+            <div key={k} style={{ display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr) 40px', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--cth-ink-2)' }}>
               <span>{t(`pulse.foundations.${k}`, { what: short(f.proof!.question) })}</span>
               <span aria-hidden="true" style={{ height: 6, borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${v * 100}%`, background: color }} /></span>
               <span style={{ ...mono, textAlign: 'end' }}>{pct(v)}</span>
@@ -174,7 +174,7 @@ function useLayout(ref: React.RefObject<HTMLElement | null>): Layout {
 }
 
 const card: CSSProperties = { background: 'var(--cth-card)', borderRadius: 'var(--cth-r-xl)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-md)' };
-const label: CSSProperties = { /* style-guard: micro */ fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--cth-ink-3)', display: 'flex', gap: 6, alignItems: 'center' };
+const label: CSSProperties = { /* style-guard: micro */ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--cth-ink-3)', display: 'flex', gap: 6, alignItems: 'center' };
 const mono: CSSProperties = { fontFamily: 'var(--cth-font-mono)' };
 
 function Section({ title, tip, children }: { title: string; tip?: string; children: ReactNode }) {
@@ -203,7 +203,7 @@ function WhoBar({ by, colorOf, nameOf, height = 10, aria, onPick, pickLabel }: {
       <div role="img" aria-label={aria} style={{ display: 'flex', height, borderRadius: 'var(--cth-r-pill)', overflow: 'hidden', gap: 2 }}>
         {by.map((b, i) => <i key={b.agentId} style={{ display: 'block', width: `${(b.count / total) * 100}%`, background: shades[i] }} />)}
       </div>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 11, color: 'var(--cth-ink-2)' }} aria-hidden={onPick ? undefined : true}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--cth-ink-2)' }} aria-hidden={onPick ? undefined : true}>
         {by.map((b, i) => {
           const inner = <>
             <b style={{ width: 8, height: 8, borderRadius: '50%', background: shades[i], display: 'inline-block' }} />
@@ -212,7 +212,7 @@ function WhoBar({ by, colorOf, nameOf, height = 10, aria, onPick, pickLabel }: {
           // A name opens that member's own list, where the tile has one.
           return onPick
             ? <button key={b.agentId} type="button" onClick={() => onPick(b.agentId)} aria-label={pickLabel?.(nameOf(b.agentId))}
-                style={{ display: 'inline-flex', gap: 5, alignItems: 'center', border: 'none', background: 'none', padding: 0, fontFamily: 'var(--cth-font-ui)', fontSize: 11, color: 'inherit', cursor: 'pointer' }}>{inner}</button>
+                style={{ display: 'inline-flex', gap: 5, alignItems: 'center', border: 'none', background: 'none', padding: 0, fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'inherit', cursor: 'pointer' }}>{inner}</button>
             : <span key={b.agentId} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>{inner}</span>;
         })}
       </div>
@@ -517,7 +517,7 @@ export function PulseView() {
             {!pl && curAdded > 0 && <Stack parts={[{ n: cur.added.you, color: 'var(--cth-green)' }, { n: cur.added.job, color: 'var(--cth-ink-4)' }, { n: cur.added.michael, color: 'var(--cth-indigo)' }]} aria={`${t('pulse.learning.fromYou')} ${cur.added.you}, ${t('pulse.learning.onJob')} ${cur.added.job}, ${t('pulse.learning.fromMichael')} ${cur.added.michael}`} />}
             {curAdded > 0 && <Legend items={[[t('pulse.learning.fromYou'), 'var(--cth-green)', cur.added.you], [t('pulse.learning.onJob'), 'var(--cth-ink-4)', cur.added.job], [t('pulse.learning.fromMichael'), 'var(--cth-indigo)', cur.added.michael]]} />}
             {curAdded > 0 && <button type="button" onClick={() => setLearnedOpen(true)} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', padding: 0, fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: 'var(--cth-indigo-text)' }}>{t('pulse.learning.open')}</button>}
-            <div style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.learning.inAll', { notes: learn.notes.toLocaleString(i18n.language), procedures: learn.procedures })}</div>
+            <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.learning.inAll', { notes: learn.notes.toLocaleString(i18n.language), procedures: learn.procedures })}</div>
           </div>
       ),
       // One total (owner, 2026-10-15): who spent what is Team at work's job.
@@ -532,7 +532,7 @@ export function PulseView() {
               </div>
               {/* While the plan's rate is learned, no dollar figure: pay per use value would read as what the office spent. */}
               <div style={{ ...mono, fontSize: 24, fontWeight: 600, lineHeight: '26px' }}>{view.planLearning ? t('pulse.measuring') : money(s.totalUsd)}</div>
-              <div style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>
+              <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>
                 {view.plan
                   ? t('pulse.plan.ofPlan', { plan: view.plan.label ?? t('pulse.plan.yourPlan'), monthly: dollars(view.plan.monthly) })
                   : t(view.planLearning ? 'pulse.plan.learning' : view.billing === 'apiKey' ? 'pulse.spentApiKey' : 'pulse.plan.noPrice')}
@@ -548,9 +548,9 @@ export function PulseView() {
                 <div style={{ height: 8, borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', overflow: 'hidden' }}>
                   <i style={{ display: 'block', height: '100%', width: `${Math.min(100, view.headroom.usedPct)}%`, background: view.headroom.runsOutAt ? 'var(--cth-amber)' : 'var(--cth-ink-2)', borderRadius: 'var(--cth-r-pill)' }} />
                 </div>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 10.5, color: 'var(--cth-ink-3)' }}>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: 'var(--cth-ink-3)' }}>
                   {t('pulse.resets', { day: fmtDay(view.headroom.resetsAt) })}
-                  {view.headroom.runsOutAt && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--cth-amber-text)', background: 'var(--cth-amber-soft)', borderRadius: 'var(--cth-r-pill)', padding: '1px 6px' }}>{t('pulse.runsOut', { day: fmtDay(view.headroom.runsOutAt) })}</span>}
+                  {view.headroom.runsOutAt && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-amber-text)', background: 'var(--cth-amber-soft)', borderRadius: 'var(--cth-r-pill)', padding: '1px 6px' }}>{t('pulse.runsOut', { day: fmtDay(view.headroom.runsOutAt) })}</span>}
                 </div>
               </div>
             )}
@@ -572,12 +572,12 @@ export function PulseView() {
               <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                   <span style={{ ...mono, fontSize: 15, fontWeight: 600, lineHeight: '18px' }}>{s.yourTime.medianWaitMs !== null ? duration(s.yourTime.medianWaitMs, t) : '…'}</span>
-                  <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.typicalWait')}</span>
+                  <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.typicalWait')}</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                   <span style={{ ...mono, fontSize: 15, fontWeight: 600, lineHeight: '18px' }}>{rate !== null ? rate.toFixed(1) : '…'}</span>
-                  <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.per100Requests')}</span>
-                  {pl && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{`${pairLabels[0]}: ${pl.per100 !== null ? pl.per100.toFixed(1) : '…'}`}</span>}
+                  <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.per100Requests')}</span>
+                  {pl && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{`${pairLabels[0]}: ${pl.per100 !== null ? pl.per100.toFixed(1) : '…'}`}</span>}
                 </div>
               </div>
               {pv && pair(pv.yourTime.asks, s.yourTime.asks, t('pulse.questionsToYou'))}
@@ -587,7 +587,7 @@ export function PulseView() {
                 <div style={label}>{t('pulse.whileAway')}<InfoTip text={t('pulse.awayTip')} /></div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
                   <span style={{ ...mono, fontSize: 24, fontWeight: 600, lineHeight: '26px' }}>{s.awayShare === null ? '0%' : pct(s.awayShare)}</span>
-                  <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.awayLine')}</span>
+                  <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{t('pulse.awayLine')}</span>
                 </div>
               </div>
               {/* How long the office ran and how long of that you were away
@@ -599,8 +599,8 @@ export function PulseView() {
                 ] as Array<[number | undefined, number | undefined, string]>).map(([ms, before, name]) => (
                   <div key={name} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     <span style={{ ...mono, fontSize: 15, fontWeight: 600, lineHeight: '18px' }}>{ms !== undefined ? duration(ms, t) : '…'}</span>
-                    <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{name}</span>
-                    {pv && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{`${pairLabels[0]}: ${before !== undefined ? duration(before, t) : '…'}`}</span>}
+                    <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{name}</span>
+                    {pv && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{`${pairLabels[0]}: ${before !== undefined ? duration(before, t) : '…'}`}</span>}
                   </div>
                 ))}
               </div>
@@ -626,10 +626,10 @@ export function PulseView() {
             <span style={{ borderRadius: '50%', boxShadow: `0 0 0 1.5px ${color}`, display: 'inline-flex', flex: 'none' }}><AgentAvatar id={m.agentId} name={nameOf(m.agentId)} size={24} /></span>
             <span style={{ minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(m.agentId)}</span>
-              <span style={{ /* style-guard: micro */ display: 'block', fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{role}</span>
+              <span style={{ /* style-guard: micro */ display: 'block', fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{role}</span>
               {/* The foundations count under the role (D6); gone once all are answered (D9). */}
               {fm && fm.answered < fm.total && (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, fontSize: 11, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, fontSize: 12, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>
                   <FoundationRing answered={fm.answered} total={fm.total} />{t('pulse.foundations.count', { answered: fm.answered, total: fm.total })}
                 </span>
               )}
@@ -666,13 +666,13 @@ export function PulseView() {
           {noAdvice && (early.length > 0 || !!watch) ? (
             <div style={{ ...card, overflow: 'hidden' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '14px 16px', background: 'linear-gradient(90deg, var(--cth-indigo-soft), transparent 70%)' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 22, padding: '0 9px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)', fontSize: 11, fontWeight: 600 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 22, padding: '0 9px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)', fontSize: 12, fontWeight: 600 }}>
                   <Icon name="sparkle" size={0.75} />{t('pulse.early.pill')}
                 </span>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--cth-ink)' }}>{t('pulse.early.title')}</span>
                 <span style={{ flex: 1 }} />
                 {view.adviceFrom && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 11, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 12, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>
                     {t('pulse.early.dayOf', { n: learnDay, days: ADVICE_DAYS })}
                     <span aria-hidden="true" style={{ width: 120, height: 6, borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', overflow: 'hidden' }}>
                       <i style={{ display: 'block', height: '100%', width: `${(learnDay / ADVICE_DAYS) * 100}%`, background: 'var(--cth-indigo)', borderRadius: 'var(--cth-r-pill)' }} />
@@ -700,12 +700,12 @@ export function PulseView() {
           {!(noAdvice && (early.length > 0 || !!watch)) && (view.adviceFrom || runCards === 0) && noAdvice && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '17px' }}>{view.adviceFrom ? t('pulse.adviceFrom', { day: fmtDay(view.adviceFrom) }) : t('pulse.nothingToChange')}</div>}
           {!noAdvice && (
             <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', marginBottom: recsOpen ? 10 : 0, background: 'linear-gradient(90deg, var(--cth-amber-soft), var(--cth-card) 70%)' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 22, padding: '0 9px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-card)', color: 'var(--cth-amber-text)', fontSize: 11, fontWeight: 600 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 22, padding: '0 9px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-card)', color: 'var(--cth-amber-text)', fontSize: 12, fontWeight: 600 }}>
                 <Icon name="sparkle" size={0.75} />{t('pulse.recs.ready', { count: shownAdvice.length + applied.length })}
               </span>
               <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--cth-ink)' }}>{t('pulse.recs.title')}</span>
               <span style={{ flex: 1 }} />
-              {adviceSaves > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--cth-green-text)', background: 'var(--cth-green-soft)', borderRadius: 'var(--cth-r-pill)', padding: '2px 8px' }}>{t('pulse.savesAbout', { usd: money(adviceSaves) })}</span>}
+              {adviceSaves > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-green-text)', background: 'var(--cth-green-soft)', borderRadius: 'var(--cth-r-pill)', padding: '2px 8px' }}>{t('pulse.savesAbout', { usd: money(adviceSaves) })}</span>}
               <RecsToggle open={recsOpen} onToggle={toggleRecs} controls="pulse-recs-advice" />
             </div>
           )}
@@ -731,7 +731,7 @@ export function PulseView() {
                     </PixelButton>
                     <PixelButton variant="secondary" size="sm" onClick={() => { void notNow(a); }}>{t('pulse.notNow')}</PixelButton>
                     {a.savesPerWeek !== null && a.savesPerWeek > 0 && (
-                      <span style={{ marginInlineStart: 'auto', fontSize: 11, fontWeight: 600, color: 'var(--cth-green-text)', background: 'var(--cth-green-soft)', borderRadius: 'var(--cth-r-pill)', padding: '2px 8px' }}>
+                      <span style={{ marginInlineStart: 'auto', fontSize: 12, fontWeight: 600, color: 'var(--cth-green-text)', background: 'var(--cth-green-soft)', borderRadius: 'var(--cth-r-pill)', padding: '2px 8px' }}>
                         {t('pulse.savesAbout', { usd: money(a.savesPerWeek) })}
                       </span>
                     )}
@@ -824,7 +824,7 @@ export function PulseView() {
               </div>
             )}
             {work.totalMs > 0 && (
-              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 11, color: 'var(--cth-ink-3)', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--cth-line)' }}>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: 'var(--cth-ink-3)', alignItems: 'center', paddingTop: 8, borderTop: '1px solid var(--cth-line)' }}>
                 <span><span style={{ display: 'inline-block', width: 1.5, height: 12, background: AVG_DASH, marginInlineEnd: 5, verticalAlign: 'middle' }} />{t('pulse.work.average', { time: duration(work.avgMs, t) })}</span>
                 <span>{t(view.plan ? 'pulse.work.planLegend' : view.billing === 'apiKey' ? 'pulse.work.valueSpent' : 'pulse.work.valueLegend')}</span>
                 <span style={{ marginInlineStart: 'auto' }}>{t('pulse.work.open')}</span>
@@ -868,7 +868,7 @@ export function PulseView() {
           <InfoTip text={view?.available && !view.compareReady ? notReady : t('pulse.compareTip')} />
         </span>
         <span style={{ flex: 1 }} />
-        {view?.collectingSince && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('pulse.collectingSince', { day: fmtDay(view.collectingSince) })}</span>}
+        {view?.collectingSince && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.collectingSince', { day: fmtDay(view.collectingSince) })}</span>}
         <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
           <PixelButton size="md" variant="secondary" disabled={casePrep === 'preparing'} onClick={() => void startCase()}>
             {casePrep === 'preparing' ? t('caseStudy.preparing') : casePrep === 'ready' ? t('caseStudy.viewReady') : t('caseStudy.getFeatured')}
@@ -959,7 +959,7 @@ function EarlyWatchRow({ watch, cols, closestName }: { watch: EarlyWatch; cols: 
               {n > 0 ? t('pulse.early.watch.soFar', { count: n }) : kind === 'stronger-model' ? t('pulse.early.watch.fine') : t('pulse.early.watch.none')}
             </div>
             {near && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--cth-ink-3)', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--cth-ink-3)', minWidth: 0 }}>
                 <span aria-hidden style={{ flex: '0 0 40px', height: 5, borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', overflow: 'hidden' }}>
                   <i style={{ display: 'block', height: '100%', width: `${near.decisions ? (near.kept / near.decisions) * 100 : 0}%`, background: 'var(--cth-ink-4)', borderRadius: 'var(--cth-r-pill)' }} />
                 </span>
@@ -990,12 +990,12 @@ function EarlyCard({ a, name, sub, text }: { a: Advice; name: string; sub: strin
   return (
     <div role="group" aria-label={text} style={{ background: 'var(--cth-card-2)', borderRadius: 'var(--cth-r-lg)', boxShadow: 'inset 0 0 0 1px var(--cth-line)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
       {/* Which of the four rules found it (owner, 2026-10-26). */}
-      <span aria-hidden style={{ alignSelf: 'flex-start', fontSize: 10.5, fontWeight: 600, padding: '2px 7px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-3)' }}>{t(`pulse.early.tag.${WATCH_KEY[a.kind]}`)}</span>
+      <span aria-hidden style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 600, padding: '2px 7px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-3)' }}>{t(`pulse.early.tag.${WATCH_KEY[a.kind]}`)}</span>
       <div aria-hidden style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}>
         <AgentAvatar id={a.agentId} name={name} size={28} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>{name}</div>
-          {sub && <div style={{ fontSize: 11, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
+          {sub && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
         </div>
       </div>
       <div aria-hidden style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 26, fontWeight: 600, lineHeight: '28px' }}>
@@ -1043,7 +1043,7 @@ function Stack({ parts, aria }: { parts: Array<{ n: number; color: string }>; ar
 
 function Legend({ items }: { items: Array<[string, string, number?]> }) {
   return (
-    <div aria-hidden style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', fontSize: 11, color: 'var(--cth-ink-3)' }}>
+    <div aria-hidden style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', fontSize: 12, color: 'var(--cth-ink-3)' }}>
       {items.map(([name, color, n]) => (
         <span key={name} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
           <b style={{ width: 7, height: 7, borderRadius: '50%', background: color, boxShadow: 'inset 0 0 0 1px var(--cth-line)', display: 'inline-block' }} />
@@ -1083,13 +1083,13 @@ function WeekBars({ labels, series, aria, format = (v) => String(v), before = fa
         const total = totals[i];
         return (
           <div key={`${l}-${i}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-            <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 10, color: earlier ? 'var(--cth-ink-3)' : 'var(--cth-ink-2)' }}>{total === null ? '…' : format(total)}</span>
+            <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 12, color: earlier ? 'var(--cth-ink-3)' : 'var(--cth-ink-2)' }}>{total === null ? '…' : format(total)}</span>
             {total !== null && (
               <div style={{ width: '70%', maxWidth: 28, height: Math.max(2, (total / max) * 34), display: 'flex', flexDirection: 'column-reverse', borderRadius: 3, overflow: 'hidden', background: 'var(--cth-neutral-soft)', ...(earlier ? { outline: '1px solid var(--cth-ink-3)', outlineOffset: -1 } : {}) }}>
                 {series.map((x, k) => <i key={k} style={{ display: 'block', flex: x.values[i] ?? 0, background: earlier && x.color === 'var(--cth-ink-2)' ? 'var(--cth-ink-4)' : x.color, opacity: earlier && x.color !== 'var(--cth-ink-2)' ? 0.45 : 1 }} />)}
               </div>
             )}
-            <span style={{ fontSize: 10, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>{l}</span>
+            <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>{l}</span>
           </div>
         );
       })}
@@ -1177,7 +1177,7 @@ function HeldDetail({ from, to, count, onClose }: { from: string; to: string; co
             <div key={`${r.at}-${i}`} role="listitem" style={{ ...rowBox, gap: 4 }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 13, fontWeight: 600, lineHeight: '18px' }}>{x.head}</span>
-                <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
+                <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
               </div>
               {x.what && <div dir="auto" style={{ fontSize: 12, color: 'var(--cth-ink-2)', lineHeight: '17px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{x.what}</div>}
               <div style={{ fontSize: 12, color: 'var(--cth-amber-text)', lineHeight: '17px' }}>
@@ -1215,7 +1215,7 @@ function OrganizedDetail({ from, to, agentId, count, nameOf, onClose }: { from: 
           <div key={`${r.at}-${i}`} role="listitem" style={{ ...rowBox, gap: 4 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
               <span dir="auto" style={{ fontSize: 13, fontWeight: 600, lineHeight: '18px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.subject || t('pulse.organized.noSubject')}</span>
-              <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
+              <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
             </div>
             {r.from && <div dir="auto" style={{ fontSize: 12, color: 'var(--cth-ink-2)', lineHeight: '17px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.from}</div>}
             <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '17px' }}>
@@ -1255,7 +1255,7 @@ function LearnedDetail({ from, to, nameOf, onClose }: { from: string; to: string
                   {r.text !== null
                     ? <div dir="auto" style={{ fontSize: 13, lineHeight: '18px', color: 'var(--cth-ink)', overflowWrap: 'anywhere' }}>{r.text}</div>
                     : <div style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-3)' }}>{t('pulse.learning.removed')}</div>}
-                  <div style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>{t('pulse.learning.who', { name: nameOf(r.agentId), day: day(r.day) })}</div>
+                  <div style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>{t('pulse.learning.who', { name: nameOf(r.agentId), day: day(r.day) })}</div>
                 </div>
               ))}
             </div>
@@ -1273,7 +1273,7 @@ function Marked({ parts, context }: { parts: ChangePart[]; context?: boolean }) 
   const { t } = useTranslation();
   const list: Array<ChangePart | null> = context ? changesInContext(parts) : parts;
   const show = (text: string) => withHidden(text).map((x, k) => (typeof x === 'string' ? x
-    : <span key={k} style={{ fontSize: 11, color: 'var(--cth-ink-3)', background: 'var(--cth-neutral-soft)', borderRadius: 3, padding: '0 3px' }}>{t('pulse.checked.hidden', { count: x.hidden })}</span>));
+    : <span key={k} style={{ fontSize: 12, color: 'var(--cth-ink-3)', background: 'var(--cth-neutral-soft)', borderRadius: 3, padding: '0 3px' }}>{t('pulse.checked.hidden', { count: x.hidden })}</span>));
   return (
     <>
       {list.map((p, k) => p === null ? <span key={k} aria-hidden>{'…'}</span>
@@ -1285,8 +1285,8 @@ function Marked({ parts, context }: { parts: ChangePart[]; context?: boolean }) 
 }
 const srOnly: CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 const textStyle: CSSProperties = { fontSize: 12, color: 'var(--cth-ink-2)', lineHeight: '18px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
-const capStyle: CSSProperties = { /* style-guard: micro */ fontSize: 10, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--cth-ink-3)' };
-const chip = (amber: boolean): CSSProperties => ({ fontSize: 11, fontWeight: 600, borderRadius: 'var(--cth-r-pill)', padding: '2px 8px', background: amber ? 'var(--cth-amber-soft)' : 'var(--cth-green-soft)', color: amber ? 'var(--cth-amber-text)' : 'var(--cth-green-text)' });
+const capStyle: CSSProperties = { /* style-guard: micro */ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--cth-ink-3)' };
+const chip = (amber: boolean): CSSProperties => ({ fontSize: 12, fontWeight: 600, borderRadius: 'var(--cth-r-pill)', padding: '2px 8px', background: amber ? 'var(--cth-amber-soft)' : 'var(--cth-green-soft)', color: amber ? 'var(--cth-amber-text)' : 'var(--cth-green-text)' });
 const linkBtn: CSSProperties = { alignSelf: 'flex-start', border: 'none', background: 'none', padding: 0, fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: 'var(--cth-ink-2)' };
 const joinText = (x: CheckedRow['wrote']): string => [x.subject ? `“${x.subject}”` : '', x.body].filter(Boolean).join(' ');
 
@@ -1389,12 +1389,12 @@ function CheckedDetail({ way, from, to, period, research, counts, heldCount, onC
           <div key={`${r.at}-${k}`} role="listitem" style={rowBox}>
             <div style={{ display: 'flex', gap: '2px 10px', alignItems: 'baseline', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 13, fontWeight: 600, lineHeight: '18px' }}>{head(r)}</span>
-              <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
+              <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
             </div>
             {body(r, k)}
-            {r.cut && <div style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('pulse.checked.cut')}</div>}
-            {r.found && r.outcome === 'clean' && <div style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('pulse.checked.found')}</div>}
-            {(r.kinds?.length || r.flagged) && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 11, color: 'var(--cth-ink-3)' }}>
+            {r.cut && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.checked.cut')}</div>}
+            {r.found && r.outcome === 'clean' && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.checked.found')}</div>}
+            {(r.kinds?.length || r.flagged) && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--cth-ink-3)' }}>
               {r.kinds?.length ? <>{r.outcome === 'stop' ? t('pulse.checked.needed') : t('pulse.checked.takenOut')} {r.kinds.map((id) => <span key={id} style={chip(r.outcome === 'stop')}>{kindName(id)}</span>)}</> : null}
               {r.flagged && <span style={chip(true)}>{t('pulse.safe.flagged')}</span>}
             </div>}
@@ -1420,14 +1420,14 @@ function CheckedDetail({ way, from, to, period, research, counts, heldCount, onC
                     {opened ? '▾ ' : '▸ '}<b>{way === 'in' ? (r.from === 'human' ? t('pulse.checked.q.who.you') : r.from === 'system' ? t('pulse.checked.q.who.app') : r.fromName ?? r.from) : (['god', 'michael', 'human'].includes(r.to) ? godNameNow() : r.toName ?? r.to)}:</b>{' '}
                     {r.wrote.subject || text.split('\n')[0]}
                   </span>
-                  <span style={{ fontSize: 11, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
                 </button>
                 {opened && <>
                   <div dir="auto" style={textStyle}>{all ? text : `${text.slice(0, 600)}…`}</div>
                   {long && <button type="button" aria-expanded={all} onClick={() => toggle(setWhole, wk)} style={linkBtn}>
                     {all ? t('pulse.checked.showLess') : t(way === 'in' ? 'pulse.checked.showWholeQuestion' : 'pulse.checked.showWholeAnswer', { n: text.length.toLocaleString(i18n.language) })}
                   </button>}
-                  {r.cut && <div style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('pulse.checked.cut')}</div>}
+                  {r.cut && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.checked.cut')}</div>}
                   <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '17px' }}>{next(r)}</div>
                 </>}
               </div>
@@ -1448,7 +1448,7 @@ function CheckedDetail({ way, from, to, period, research, counts, heldCount, onC
 
 function WorkChipView({ chip }: { chip: WorkChip }) {
   const { t } = useTranslation();
-  const base: CSSProperties = { fontSize: 10.5, fontWeight: 600, borderRadius: 'var(--cth-r-pill)', padding: '2px 8px', whiteSpace: 'nowrap' };
+  const base: CSSProperties = { fontSize: 12, fontWeight: 600, borderRadius: 'var(--cth-r-pill)', padding: '2px 8px', whiteSpace: 'nowrap' };
   if (chip.kind === 'costly') return <span style={{ ...base, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)' }}>{t('pulse.work.costly')}</span>;
   if (chip.kind === 'quiet') return <span style={{ ...base, background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-3)' }}>{t('pulse.work.quiet')}</span>;
   return <span style={{ ...base, background: 'var(--cth-card)', color: 'var(--cth-ink)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)' }}>{chip.kind === 'busiest' ? t('pulse.work.busiest') : t('pulse.work.times', { times: chip.times })}</span>;
@@ -1466,7 +1466,7 @@ function MemberDetail({ id, data, name, onClose, money }: { id: string; data: Pu
     <div style={{ background: 'var(--cth-card-2)', borderRadius: 'var(--cth-r-lg)', padding: '9px 11px', boxShadow: 'inset 0 0 0 1px var(--cth-line)', display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={label}>{lbl}{tip && <InfoTip text={tip} />}</div>
       <div style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 15, fontWeight: 600 }}>{v}</div>
-      <div style={{ fontSize: 11, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{d}</div>
+      <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '15px' }}>{d}</div>
     </div>
   );
   return (

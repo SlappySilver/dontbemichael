@@ -50,9 +50,3 @@ export function skillAllowed(skill: string, roleKey: string | undefined, title: 
 
 export interface CrewMember { role: string; covered: boolean }
 
-/** Who a crew needs. A role the office already fills (a member with that
- *  role's card, or its job title) is covered and is not hired twice. */
-export function crewPlan(crew: Crew, team: ReadonlyArray<{ sourceCard?: string; title?: string }>): CrewMember[] {
-  const have = new Set(team.map((t) => makerRoleId(t.sourceCard, t.title)).filter(Boolean));
-  return crew.roles.map((role) => ({ role, covered: have.has(role) }));
-}

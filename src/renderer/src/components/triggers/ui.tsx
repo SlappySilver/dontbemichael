@@ -64,7 +64,7 @@ export function Chip({ children, tone = 'plain' }: { children: ReactNode; tone?:
   return (
     <span style={{
       flexShrink: 0, padding: '2px 8px', borderRadius: 'var(--cth-r-pill)',
-      fontFamily: 'var(--cth-font-ui)', fontSize: 10.5, fontWeight: 600, lineHeight: '15px',
+      fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, lineHeight: '15px',
       background: bg, color: fg
     }}>{children}</span>
   );
@@ -320,7 +320,7 @@ export function IntervalPicker({ value, onChange, minMs = MINUTE, maxMs = MAX_IN
             }}
             style={{ ...monoInputStyle, width: 68, padding: '3px 5px' }}
           />
-          <span style={{ fontSize: 11, color: 'var(--cth-ink-500)' }}>{t('triggersUi.min')}</span>
+          <span style={{ fontSize: 12, color: 'var(--cth-ink-500)' }}>{t('triggersUi.min')}</span>
         </span>
       )}
     </div>
@@ -384,7 +384,7 @@ export function WeeklyPicker({ value, onChange, taken = [] }: {
                 width: 30, height: 28, border: 'none', borderRadius: 'var(--cth-r-md)', cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.4 : 1,
                 background: on ? 'var(--cth-ink)' : 'var(--cth-card)',
                 boxShadow: on ? 'none' : 'inset 0 0 0 1px var(--cth-line-2)',
-                fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, fontWeight: 600,
+                fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600,
                 color: on ? 'var(--cth-bg)' : 'var(--cth-ink-2)'
               }}
             >{initial}</button>
@@ -392,7 +392,7 @@ export function WeeklyPicker({ value, onChange, taken = [] }: {
         })}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, color: 'var(--cth-ink-500)' }}>{t('triggersUi.at')}</span>
+        <span style={{ fontSize: 12, color: 'var(--cth-ink-500)' }}>{t('triggersUi.at')}</span>
         {/* A native time field, so typing 0930 works and the value is already
             the HH:MM the schedule stores. Minute granularity, not 5-minute
             steps: "09:47 on Tuesdays" is a legitimate thing to want. */}

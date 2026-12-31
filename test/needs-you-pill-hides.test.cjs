@@ -31,12 +31,11 @@ test('the pill hides exactly while the column shows', () => {
   assert.match(read('src/renderer/src/App.tsx'), /const columnView = floorView === 'office' \|\| floorView === 'file';/);
 });
 
-test('with nothing waiting, the pill shows on the office only', () => {
+test('with nothing waiting, the pill shows nowhere', () => {
   // Value: protects=the quiet "Nothing needs you" stays off every tab but the office, and an ask or a report always shows (owner, 2026-11-11); fails_when=the quiet pill shows on Tasks, Pulse or a file, hides on the office, or a waiting ask is hidden by the new rule; why_new=owner 2026-11-11; seam=pure; no_claim=the rendered top bar (pinned below)
-  for (const view of ['tasks', 'pulse', 'who-talks', 'file', 'case-study']) {
+  for (const view of ['office', 'tasks', 'pulse', 'who-talks', 'file', 'case-study']) {
     assert.equal(pillHidden('closed', view, true), true, `quiet on ${view}`);
   }
-  assert.equal(pillHidden('closed', 'office', true), false, 'quiet on the office still shows');
   assert.equal(pillHidden('board', 'office', true), true, 'the column rule still applies on the office');
   for (const view of ['tasks', 'pulse', 'office']) assert.equal(pillHidden('closed', view, false), false, `something waits on ${view}`);
 });
@@ -49,7 +48,7 @@ test('the pill eases out of the layout and back, its screen reader line stays, a
   assert.match(bar, /className="cth-pill-slot"\s*data-hidden=\{hidden \|\| undefined\}/);
   assert.match(bar, /<span className="cth-pill-face" style=\{\{ display: 'inline-flex' \}\}>\{body\}<\/span>/, 'the fade is its own layer');
   assert.match(bar, /\{\.\.\.\(\{ inert: hidden \? '' : undefined \} as Record<string, unknown>\)\}/, 'not reachable while hidden');
-  assert.equal((bar.match(/return slot\(/g) ?? []).length, 4, 'all four pill states ease');
+  assert.equal((bar.match(/return slot\(/g) ?? []).length, 3, 'every pill state eases');
   const css = read('src/renderer/src/design/global.css');
   // Going away: the fade first on the compositor, then the gap closes once
   // the column has slid in (owner, 2026-11-05: still abrupt going away, and

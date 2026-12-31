@@ -159,7 +159,7 @@ export function ResearchPrivacySettings({ config, classes, onClassesChange, publ
                   {name}<InfoTip label={name} text={t(`research.class.${c.id}.tip`)} />
                 </span>
                 {c.locked
-                  ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cth-ink-3)', paddingInlineEnd: 4, flexShrink: 0 }}>
+                  ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink-3)', paddingInlineEnd: 4, flexShrink: 0 }}>
                       <Icon name="lock" size={0.75} /><span>{t('research.alwaysPrivate')}</span>
                     </span>
                   : <span style={{ flexShrink: 0 }}>

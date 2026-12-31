@@ -106,7 +106,7 @@ export function OwnerViaMichaelBar({ agent }: { agent: Agent }) {
       background: 'transparent',
       borderTop: '1px solid var(--cth-line)'
     }}>
-      <div style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>
+      <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>
         {stuck
           ? t('ownerVia.stuck', { name: agent.name })
           : t('ownerVia.explain', { name: agent.name, godName })}

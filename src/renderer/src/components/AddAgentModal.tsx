@@ -30,7 +30,6 @@ import { teamAccent } from '@shared/teamPlan';
 import { mailboxHolder } from '@shared/mailboxes';
 import { connectorOn, isQuickBooksKey, offeredConnectors } from '@shared/claudeConnectors';
 import { Select } from './triggers/ui';
-import { CrewPicker } from './CrewPicker';
 import {
   NEW_JOB_KEY,
   cloneCharacter,
@@ -191,13 +190,9 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
   // "Clone" instead (owner, 2026-10-03: no second Dwight, and a calmer grid).
   const onTeam = useMemo(() => new Set(agents.filter((a) => !a.archived && a.character).map((a) => a.character as string)), [agents]);
   const castGroups = CAST_GROUPS.map((g) => g.members as string[]);
-  // A hire link from Michael's card (dbm:hire/<card>) starts on that cast
-  // member when they are free (owner, CEO review D6).
-  const linkPick = useStore((s) => s.addAgentPick);
-  const picked = linkPick && HIREABLE_CAST.some((m) => m.name === linkPick) && !onTeam.has(linkPick) ? (linkPick as OfficeCharacterName) : null;
   const firstCharacter = pendingHire?.character
     ? knownCharacter(pendingHire.character)
-    : (picked ?? characterForName(pendingHire?.name ?? '') ?? (firstFreeCharacter(DEFAULT_CHARACTER, onTeam, castGroups) as OfficeCharacterName));
+    : (characterForName(pendingHire?.name ?? '') ?? (firstFreeCharacter(DEFAULT_CHARACTER, onTeam, castGroups) as OfficeCharacterName));
   const [step, setStep] = useState<Step>(pendingHire ? 'role' : 'who');
   const [character, setCharacter] = useState<OfficeCharacterName>(firstCharacter);
   const [name, setName] = useState(pendingHire?.name ?? CAST_BY_NAME[firstCharacter].displayName);
@@ -865,7 +860,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                 }}
               >
                 <span aria-hidden="true" style={{
-                  width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 600,
+                  width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600,
                   background: i < stepIndex ? 'var(--cth-green)' : active ? 'var(--cth-ink)' : 'transparent',
                   color: i < stepIndex || active ? 'var(--cth-bg)' : 'var(--cth-ink-3)',
                   boxShadow: i < stepIndex || active ? 'none' : 'inset 0 0 0 1px var(--cth-line-2)'
@@ -874,7 +869,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                   <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, lineHeight: '16px', color: 'var(--cth-ink)' }}>
                     {tr(`addAgent.wizard.step.${s}`)}
                   </span>
-                  <span style={{ display: 'block', fontSize: 11.5, lineHeight: '15px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(`addAgent.wizard.stepHint.${s}`)}</span>
+                  <span style={{ display: 'block', fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(`addAgent.wizard.stepHint.${s}`)}</span>
                 </span>
               </button>
             );
@@ -884,7 +879,6 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
         <div style={{ minHeight: 300, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {step === 'who' && (
             <>
-              <CrewPicker config={config} onConfigChange={onConfigChange} />
               <Row label={tr('addAgent.character')}>
                 {/* Grouped by each character's job in the show (owner, 2026-09-27). */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 20, rowGap: 12, alignItems: 'flex-start' }}>
@@ -909,7 +903,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                             <span style={{ opacity: 0.4, display: 'flex' }}><SpritePortrait character={c.name} scale={1.5} /></span>
                             <span style={{ /* style-guard: micro */ fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-3)' }}>{c.displayName}</span>
                             {c.name === 'michael' ? (
-                              <span style={{ fontSize: 11, lineHeight: '13px', color: 'var(--cth-ink-3)' }}>{tr('addAgent.wizard.onTeamShort')}</span>
+                              <span style={{ fontSize: 12, lineHeight: '13px', color: 'var(--cth-ink-3)' }}>{tr('addAgent.wizard.onTeamShort')}</span>
                             ) : (
                               <button
                                 type="button"
@@ -918,7 +912,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                                 title={cloneCharacter(c.name, onTeam, castGroups) ? undefined : tr('addAgent.wizard.cloneNoneFree')}
                                 aria-label={tr('addAgent.wizard.cloneAria', { name: c.displayName })}
                                 style={{
-                                  ...linkStyle, fontSize: 11, lineHeight: '13px',
+                                  ...linkStyle, fontSize: 12, lineHeight: '13px',
                                   ...(cloneCharacter(c.name, onTeam, castGroups) ? {} : { color: 'var(--cth-ink-4)', textDecoration: 'none', cursor: 'default' })
                                 }}
                               >{tr('addAgent.wizard.clone')}</button>
@@ -942,7 +936,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                             <SpritePortrait character={c.name} scale={1.5} />
                             <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-ink)' }}>{c.displayName}</span>
                             {/* Groups club related jobs, so each tile names its own (owner, 2026-09-27). */}
-                            <span style={{ fontSize: 11, lineHeight: '13px', color: 'var(--cth-ink-3)', textAlign: 'center' }}>{tr(`addAgent.castRole.${c.name}`)}</span>
+                            <span style={{ fontSize: 12, lineHeight: '13px', color: 'var(--cth-ink-3)', textAlign: 'center' }}>{tr(`addAgent.castRole.${c.name}`)}</span>
                           </button>
                         ))}
                       </div>
@@ -1131,7 +1125,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                       </div>
                     )}
                     {michaelFolder && !customCwd && cwd && (
-                      <span style={{ ...helperStyle, fontFamily: 'var(--cth-font-mono)', fontSize: 11, wordBreak: 'break-all' }}>{cwd}</span>
+                      <span style={{ ...helperStyle, fontFamily: 'var(--cth-font-mono)', fontSize: 12, wordBreak: 'break-all' }}>{cwd}</span>
                     )}
                   </Row>
                 </div>
@@ -1230,7 +1224,7 @@ function JobRow({ job, tag, selected, onPick }: { job: HireJob; tag?: string; se
     >
       <span style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--cth-ink)' }}>{job.title}</span>
-        {tag && <span style={{ fontSize: 11.5, color: 'var(--cth-ink-3)' }}>{tag}</span>}
+        {tag && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{tag}</span>}
       </span>
       {job.summary && (
         <span style={{ fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
@@ -1417,7 +1411,7 @@ const chip = (active: boolean, disabled = false): CSSProperties => ({
 const chipRow: CSSProperties = { display: 'flex', gap: 4, alignItems: 'baseline', flexWrap: 'wrap', marginTop: 2 };
 const TONE = { paprika: 'coral', mint: 'green', sky: 'blue' } as const;
 const codeChip = (tone: 'paprika' | 'mint' | 'sky'): CSSProperties => ({
-  fontFamily: 'var(--cth-font-mono)', fontSize: 11.5, padding: '1px 6px', borderRadius: 'var(--cth-r-sm)',
+  fontFamily: 'var(--cth-font-mono)', fontSize: 12, padding: '1px 6px', borderRadius: 'var(--cth-r-sm)',
   background: `var(--cth-${TONE[tone]}-soft)`, color: `var(--cth-${TONE[tone]}-text)`
 });
 const box: CSSProperties = { padding: '10px 12px', borderRadius: 'var(--cth-r-md)', boxShadow: 'inset 0 0 0 1px var(--cth-line)', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)' };

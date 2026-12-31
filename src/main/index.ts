@@ -73,6 +73,7 @@ import {
 import { MICHAEL_WORK_STYLE } from '../shared/michaelWorkStyle';
 import { makeScheduleRequests } from './scheduleRequests';
 import { makeOfficeControl, makeScreenStart } from './officeControl';
+import { makeHireRequests } from './hireRequests';
 import { parseOfficeControl } from '../shared/officeControl';
 import { getBranch, isRepo, addWorktree, removeWorktree } from './git';
 import { linkWorktreeDeps } from './worktreeDeps';
@@ -141,6 +142,7 @@ import { IntegrationBroker } from './integrationBroker';
 import { setupPhone } from './phone/phoneMain';
 import { readFloorSpots, setFloorSpot, resetFloorSpot } from './floorMove';
 import { cleanFloorSpots } from '../shared/floorSpots';
+import { projectChanges } from './projectChanges';
 import * as integrations from './integrations';
 import { MailService, handleMailRequest, saveMailbox, removeMailbox, setMailboxKeep, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
 import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, type OriginalFailure, type OriginalResult } from '../shared/emailLink';
@@ -2427,6 +2429,17 @@ const runOfficeControl = makeOfficeControl({
   tell: (id, subject, body) => { hive.send({ to: id, act: 'inform', subject, body }, 'system'); },
   log: (e) => { hive.appendLog(e); }
 });
+// Michael asks before he hires; the owner decides on Needs you (hireRequests.ts).
+const hireRequests = makeHireRequests({
+  readConfig, writeConfig, run: runOfficeControl,
+  agents: () => hive.registry().agents,
+  tell: (body) => { hive.send({ to: hiveGodId(), act: 'inform', subject: 'Control', body }, 'control'); },
+  toast: (role, reason) => ownerToast(michaelName(), `Can I hire a new ${role}? ${reason}`),
+  updated: () => { liveWebContents()?.send('hireRequests:updated'); }
+});
+ipcMain.handle('hireRequests:list', () => readConfig().hireRequests ?? []);
+ipcMain.handle('hireRequests:decide', (_evt, id: unknown, approve: unknown) =>
+  (typeof id === 'string' ? hireRequests.decide(id, approve === true) : { ok: false, error: 'invalid id' }));
 ipcMain.handle('office:control', (_evt, raw: unknown) => {
   const p = parseOfficeControl(raw);
   return p.ok ? runOfficeControl(p.req, 'owner') : Promise.resolve(`Refused: ${p.why}`);
@@ -5194,6 +5207,13 @@ ipcMain.handle('git:isRepo', (_evt, cwd: unknown) => {
   return isRepo(cwd);
 });
 
+/** What changed in one of the owner's projects. The folder comes from the settings, never from the window. */
+ipcMain.handle('changes:read', async (_evt, projectId: unknown, hash: unknown) => {
+  const project = (readConfig().projects ?? []).find((p) => p.id === projectId);
+  if (!project) return { ok: false, why: 'no-project' };
+  return projectChanges(project.folder, typeof hash === 'string' ? hash : undefined);
+});
+
 // ─── IPC: roster mirror (shared between dev and a packaged build) ───────────
 // The renderer's store is built synchronously at module load, before any async
 // IPC could resolve, so the read is `ipcMain.on` + `returnValue` — one blocking
@@ -7565,7 +7585,7 @@ function bootstrapHiveServices(): void {
   // A business office gets the plain PROTOCOL.md and no COMMANDS.md.
   hive.setBusinessOffice(!!(readConfig().businessFolder || readConfig().officeFolder));
   hive.onScheduleRequest(receiveScheduleRequest);
-  hive.onControlRequest((req) => runOfficeControl(req, 'michael')); // office control (michael-build-controls)
+  hive.onControlRequest(async (req) => (req.action === 'hire' ? hireRequests.ask(req) : runOfficeControl(req, 'michael'))); // office control (michael-build-controls)
   hive.onFileHandover((from, to, file) => {
     const reg = hive.registry();
     if (to === from || to === RESEARCH_ID || !reg.agents[to]) return { error: 'Files go only between team members.' };

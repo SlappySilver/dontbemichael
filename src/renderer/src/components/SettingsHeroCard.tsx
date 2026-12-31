@@ -68,7 +68,7 @@ export function SettingsHeroCard() {
               <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 13, fontWeight: 600, color: 'var(--cth-ink-2)' }}>v{__APP_VERSION__}</span>
               <span style={{
                 display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 'var(--cth-r-pill)', padding: '1px 8px',
-                fontSize: 10, lineHeight: '14px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase',
+                fontSize: 12, lineHeight: '14px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase',
                 background: 'var(--cth-mint-light)', color: 'var(--cth-ink)'
               }}>{hero.plan.label}</span>
               <InfoTip label={hero.plan.label} text={hero.plan.blurb} />

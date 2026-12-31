@@ -8,7 +8,7 @@ const loadTs = require('./load-ts.cjs');
 
 const { loadBundledPacks } = loadTs('src/main/packs.ts');
 const { cardJobs } = loadTs('src/shared/hireTemplates.ts');
-const { CREWS, MAKER_SKILLS, skillAllowed, crewPlan, makerRoleId } = loadTs('src/shared/makerCrews.ts');
+const { CREWS, MAKER_SKILLS, skillAllowed, makerRoleId } = loadTs('src/shared/makerCrews.ts');
 const ROOT = path.resolve(__dirname, '..');
 const res = loadBundledPacks({ packsDir: () => path.join(ROOT, 'resources', 'packs') });
 const makers = res.packs.find((p) => p.pack.businessType === 'makers')?.pack;
@@ -65,10 +65,3 @@ test('the makers pack brings no Finance, but Finance can still be hired', () => 
   for (const a of makers.agents) assert.ok(a.character, `${a.id} needs a face`);
 });
 
-test('a crew skips roles the office already fills, by card or by job title', () => {
-  const site = CREWS.find((c) => c.id === 'website');
-  assert.deepEqual(crewPlan(site, []).map((m) => m.covered), [false, false, false]);
-  const plan = crewPlan(site, [{ sourceCard: 'makers/webbuilder', title: 'Anything' }, { title: 'Designer' }]);
-  assert.deepEqual(plan.map((m) => [m.role, m.covered]), [['webbuilder', true], ['designer', true], ['tester', false]]);
-  assert.equal(crewPlan(site, [{ sourceCard: 'saas-consulting/pam', title: 'Web Builder' }])[0].covered, false, 'a card from another pack is not a maker');
-});

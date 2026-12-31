@@ -99,7 +99,7 @@ export function OnboardingStudio({ picked, unpicked, businessName }: {
         return (
           <div key={`tag-${pod.dept}`} style={{
             position: 'absolute', left: ox + x * k, top: oy + y * k, transform: ghost ? 'translate(-50%, calc(-100% - 4px))' : 'translate(-50%, -100%)',
-            whiteSpace: 'nowrap', padding: '4px 9px', borderRadius: 999, fontSize: 11, fontWeight: 600,
+            whiteSpace: 'nowrap', padding: '4px 9px', borderRadius: 999, fontSize: 12, fontWeight: 600,
             background: ghost ? 'color-mix(in srgb, var(--cth-bg) 85%, transparent)' : 'var(--cth-card)', color: ghost ? 'var(--cth-ink-3)' : 'var(--cth-ink)',
             boxShadow: ghost ? 'none' : 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-sm)',
             border: ghost ? '1px dashed var(--cth-line-input)' : 'none'

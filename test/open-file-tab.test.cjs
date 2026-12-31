@@ -215,11 +215,11 @@ test('wiring: tabs after Boards, never saved, Ask me beside a file, watchers dro
   assert.match(app, /const columnView = floorView === 'office' \|\| floorView === 'file';\s*const columnShown = columnOpen && columnView;/);
   assert.match(app, /display: columnView && !minimized \? 'flex' : 'none'/, 'the column style too, not only columnShown');
   assert.match(app, /\{floorView === 'file' && <FileTabView \/>\}/);
-  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study';/, 'no Talk to Michael bar on a file tab, Pulse or the case study (owner, 2026-10-16)');
+  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'changes' \|\| floorView === 'file' \|\| floorView === 'case-study';/, 'no Talk to Michael bar on a file tab, Pulse or the case study (owner, 2026-10-16)');
   assert.match(read('src/renderer/src/components/FileTabView.tsx'), /<div ref=\{scroller\} className="cth-file-tab"/);
   assert.match(read('src/renderer/src/design/global.css'), /\.cth-file-tab \.cth-md-preview \{ max-width: none; \}/, 'a report fills the file tab, no 72ch cap');
   const bar = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(bar, /\{tab\('boards', t\('floorView\.boards'\)\)\}\n[\s\S]*?\{fileTabs\.map/, 'file tabs come after Boards');
+  assert.match(bar, /views\.map\([\s\S]*?\{fileTabs\.map/, 'file tabs come after the views');
   assert.match(bar, /aria-label=\{t\('fileTab\.close', \{ name: f\.title \}\)\}/, 'close is its own labelled button');
   assert.match(bar, /flex: '0 1 auto', minWidth: 72/, 'file tabs shrink to fit (DD2)');
   const main = read('src/main/index.ts');

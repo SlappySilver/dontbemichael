@@ -41,6 +41,14 @@ export function findMember(agents: Record<string, OfficeControlMember>, raw: str
   return { why: `There is no team member "${raw}". The team: ${list(ids.filter((k) => !agents[k].isGod)) || 'nobody yet'}.` };
 }
 
+/** Why nobody can be hired under this name: it is someone on the team. */
+export function hireClash(team: Record<string, OfficeControlMember>, member: string): string | null {
+  const name = member.trim().toLowerCase();
+  const same = name && Object.keys(team).find((k) => k.toLowerCase() === name || (team[k].name ?? '').trim().toLowerCase() === name);
+  if (!same) return null;
+  return `"${member}" is already on the team (id "${same}"); use start ${same} instead.${team[same].closedByOwner ? ' The owner closed that member, so only the owner can bring them back; hire under another name.' : ''}`;
+}
+
 /** The window a start is asked of: the part of Electron's WebContents used here. */
 export interface StartScreen {
   send(channel: string, payload: unknown): void;
@@ -146,8 +154,8 @@ export function makeOfficeControl(deps: OfficeControlDeps): (req: OfficeControlR
     const role = req.role ?? '';
     const name = req.member.trim().toLowerCase();
     const team = deps.agents();
-    const same = Object.keys(team).find((k) => k.toLowerCase() === name || (team[k].name ?? '').trim().toLowerCase() === name);
-    if (name && same) return refused(`"${req.member}" is already on the team (id "${same}"); use start ${same} instead.${team[same].closedByOwner ? ' The owner closed that member, so only the owner can bring them back; hire under another name.' : ''}`);
+    const clash = hireClash(team, req.member);
+    if (clash) return refused(clash);
     const key = JSON.stringify([name, role.toLowerCase(), req.job ?? '', req.card ?? '']);
     const before = hired.get(key);
     if (before && team[before] && !team[before].closedByOwner) return refused(`This hire was already made: ${team[before]?.name ?? before} (id "${before}"). If they are stopped, use start ${before}.`);

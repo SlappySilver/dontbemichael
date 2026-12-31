@@ -61,7 +61,7 @@ test('a board file opens only inside the folders; a path outside them is refused
 });
 
 test('the Boards view is wired: tab, view, list call, empty line, refresh', () => {
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /tab\('boards', t\('floorView\.boards'\)\)/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /views\.map\(\(v\) => tab\(v, t\(`floorView\.\$\{v\}`\)\)\)/);
   assert.match(read('src/renderer/src/App.tsx'), /floorView === 'boards' && <BoardsView \/>/);
   assert.match(read('src/main/index.ts'), /ipcMain\.handle\('boards:list'/);
   assert.match(read('src/preload/index.ts'), /ipcRenderer\.invoke\('boards:list'\)/);

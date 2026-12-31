@@ -55,8 +55,8 @@ const field: CSSProperties = {
   background: 'var(--cth-card)', color: 'var(--cth-ink)',
   fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, lineHeight: '18px'
 };
-const label: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)' };
-const meta: CSSProperties = { fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
+const label: CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-3)' };
+const meta: CSSProperties = { fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
 
 function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal; refresh: () => void; look?: MemberLook; hide: boolean; fold: FoldControl }) {
   // The email the member named as the one this answers, else the reply's
@@ -179,11 +179,11 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
                       onClick={() => void openFile(i)}
                       disabled={busy || st === 'opening'}
                       aria-label={t('emailTab.attachmentOpen', { name: file.name })}
-                      style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1, padding: 0, border: 0, background: 'transparent', cursor: st === 'opening' ? 'default' : 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, textAlign: 'start' }}
+                      style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1, padding: 0, border: 0, background: 'transparent', cursor: st === 'opening' ? 'default' : 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, textAlign: 'start' }}
                     >
                       <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid' }}><Icon name="file" size={0.8125} /></span>
                       <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--cth-indigo-text)' }}>{file.name}</span>
-                      <span style={{ marginInlineStart: 'auto', flexShrink: 0, fontSize: 10.5, color: 'var(--cth-ink-3)' }}>{st === 'opening' ? t('emailTab.attachmentOpening') : sizeWords(file.size)}</span>
+                      <span style={{ marginInlineStart: 'auto', flexShrink: 0, fontSize: 12, color: 'var(--cth-ink-3)' }}>{st === 'opening' ? t('emailTab.attachmentOpening') : sizeWords(file.size)}</span>
                     </button>
                     <button
                       type="button"
@@ -197,7 +197,7 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
                     </button>
                   </div>
                   {(st === 'gone' || st === 'failed') && (
-                    <span role="status" style={{ paddingInlineStart: 20, fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
+                    <span role="status" style={{ paddingInlineStart: 20, fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
                       {t(st === 'gone' ? 'askMe.mailFileGone' : 'emailTab.attachmentFailed')}
                     </span>
                   )}
@@ -206,7 +206,7 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
             })}
             {!allFiles && kept.length > FILES_SHOWN && (
               <li style={{ boxShadow: 'inset 0 1px 0 var(--cth-line)' }}>
-                <button type="button" onClick={() => setAllFiles(true)} style={{ padding: '4px 9px', border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
+                <button type="button" onClick={() => setAllFiles(true)} style={{ padding: '4px 9px', border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
                   {t('askMe.mailFilesAll', { count: kept.length })}
                 </button>
               </li>
@@ -215,7 +215,7 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
         </div>
       )}
       {kept.length < files.length && (
-        <button type="button" onClick={() => setKept(files.map((_, i) => i))} disabled={busy} style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
+        <button type="button" onClick={() => setKept(files.map((_, i) => i))} disabled={busy} style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)' }}>
           {t('askMe.mailFilesPutBack', { count: files.length - kept.length })}
         </button>
       )}
@@ -254,7 +254,7 @@ function ProposalCard({ p, refresh, look: lk, hide, fold: f }: { p: MailProposal
         />
       )}
       {failed && (
-        <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.mailFailed')}</div>
+        <div role="alert" style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.mailFailed')}</div>
       )}
       <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {asking ? (

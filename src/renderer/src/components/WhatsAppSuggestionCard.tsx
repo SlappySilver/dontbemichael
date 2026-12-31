@@ -21,8 +21,8 @@ const field: CSSProperties = {
   background: 'var(--cth-card)', color: 'var(--cth-ink)',
   fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, lineHeight: '18px'
 };
-const label: CSSProperties = { fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)' };
-const meta: CSSProperties = { fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
+const label: CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-3)' };
+const meta: CSSProperties = { fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)', overflowWrap: 'anywhere' };
 
 /**
  * A WhatsApp reply a member suggested (docs/designs/whatsapp-channel.md), on
@@ -102,7 +102,7 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f }: 
         )}
         {shown && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{shown}</div>
+            <div role="alert" style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{shown}</div>
             {addBalance && <PixelButton variant="primary" size="sm" onClick={openBilling}>{t('askMe.waAddBalance')}</PixelButton>}
           </div>
         )}

@@ -1,3 +1,4 @@
+import { officeHasBusiness, type OfficePurpose } from '@shared/projects';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MarkdownPreview } from '@/markdown/MarkdownPreview';
@@ -42,8 +43,8 @@ function loadOfficeInfo(): Promise<OfficeInfo> {
   if (!officeInfo) {
     officeInfo = Promise.all([window.cth.packsList(), window.cth.getConfig()])
       .then(([res, config]) => {
-        const c = config as { businessType?: string; businessName?: string; companyProfile?: { address?: { city?: string } } };
-        const pack = res.packs.find((p) => p.pack.businessType === c.businessType)?.pack ?? res.core;
+        const c = config as { officePurpose?: OfficePurpose; businessType?: string; businessName?: string; companyProfile?: { address?: { city?: string } } };
+        const pack = res.packs.find((p) => p.pack.businessType === (officeHasBusiness(c) ? c.businessType : 'makers'))?.pack ?? res.core;
         const business = { name: c.businessName?.trim() || undefined, city: c.companyProfile?.address?.city?.trim() || undefined };
         const allCards = new Map<string, AgentDefinitionV2>();
         for (const p of [...res.packs.map((x) => x.pack), res.core]) {

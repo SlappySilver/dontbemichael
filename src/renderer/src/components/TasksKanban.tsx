@@ -175,7 +175,7 @@ export function TasksKanban() {
                 boxShadow: isSelected
                   ? `inset 0 0 0 2px ${col.accent}`
                   : (col.key === 'blocked' || col.key === 'done' ? 'none' : 'inset 0 0 0 1px var(--cth-line)'),
-                fontSize: 11.5, fontWeight: isSelected ? 600 : 500, color: col.key === 'blocked' || col.key === 'done' ? col.text : 'var(--cth-ink-2)',
+                fontSize: 12, fontWeight: isSelected ? 600 : 500, color: col.key === 'blocked' || col.key === 'done' ? col.text : 'var(--cth-ink-2)',
                 border: 'none', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)'
               }}
             >
@@ -185,7 +185,7 @@ export function TasksKanban() {
             </button>
           );
         })}
-        <span style={{ marginInlineStart: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cth-ink-3)' }}>
+        <span style={{ marginInlineStart: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink-3)' }}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
           </svg>
@@ -228,7 +228,7 @@ export function TasksKanban() {
               minHeight: 28, padding: '0 8px', border: 'none', borderRadius: 'var(--cth-r-md)', background: 'transparent', cursor: 'pointer',
               fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink-2)'
             }}>{t('common.clear')}</button>
-            <span style={{ marginInlineStart: 'auto', fontSize: 11.5, color: 'var(--cth-ink-3)', fontFamily: 'var(--cth-font-ui)' }}>
+            <span style={{ marginInlineStart: 'auto', fontSize: 12, color: 'var(--cth-ink-3)', fontFamily: 'var(--cth-font-ui)' }}>
               {t('kanban.showingFiltered', { count: (status ? shown.filter((x) => x.status === status) : shown).length, total: tasks.length })}
             </span>
           </>
@@ -253,7 +253,7 @@ export function TasksKanban() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '12px 14px 8px', fontSize: 13, fontWeight: 600, color: col.key === 'blocked' ? col.text : 'var(--cth-ink)' }}>
                 <i style={{ width: 8, height: 8, borderRadius: 2, background: col.accent, display: 'block' }} />
                 {t(col.labelKey)}
-                <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 11.5, fontWeight: 500, color: 'var(--cth-ink-3)' }}>{all.length}</span>
+                <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 500, color: 'var(--cth-ink-3)' }}>{all.length}</span>
               </div>
               <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '2px 10px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {all.length === 0 && (
@@ -286,7 +286,7 @@ export function TasksKanban() {
                 {col.key === 'done' && !filtering && all.length > DONE_SHOWN && (
                   <button onClick={() => setShowAllDone((v) => !v)} style={{
                     alignSelf: 'flex-start', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer',
-                    fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, color: 'var(--cth-ink-3)'
+                    fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink-3)'
                   }}>{showAllDone ? t('kanban.showFewer') : t('kanban.more', { count: all.length - DONE_SHOWN })}</button>
                 )}
               </div>
@@ -304,7 +304,7 @@ function GroupHeading({ group, first }: { group: NextGroup; first: boolean }) {
   const { t } = useTranslation();
   return (
     <div role="heading" aria-level={3} data-next-group={group} style={{
-      margin: first ? '2px 2px -4px' : '6px 2px -4px', fontSize: 11.5, fontWeight: 600,
+      margin: first ? '2px 2px -4px' : '6px 2px -4px', fontSize: 12, fontWeight: 600,
       color: group === 'overdue' ? 'var(--cth-coral-text)' : 'var(--cth-ink-3)'
     }}>{t(`kanban.group.${group}`)}</div>
   );
@@ -344,26 +344,26 @@ function TaskCard({ task, done, assigneeName, withGod, nothingAsked, godName, on
       >
         {/* The id the god writes into tasks.json: cards are referred to by id in
             dispatches and messages, so it is readable without opening the card. */}
-        <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 10.5, color: 'var(--cth-ink-3)', paddingInlineEnd: 22 }}>#{task.id.replace(/^#/, '')}</span>
+        <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 12, color: 'var(--cth-ink-3)', paddingInlineEnd: 22 }}>#{task.id.replace(/^#/, '')}</span>
         <span style={{
           fontSize: 12.5, fontWeight: 600, lineHeight: '17px', letterSpacing: '-0.01em', color: done ? 'var(--cth-ink-2)' : 'var(--cth-ink)',
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
         }}>{askTitle(task.title)}</span>
         {assigneeName && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--cth-ink-3)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink-3)' }}>
             <AgentAvatar id={task.assignee} name={assigneeName} size={17} />
             {assigneeName}
           </span>
         )}
         {/* When its one off next step is due, in the owner's local time (house rule 8). */}
         {!done && next && (
-          <span data-next-at style={{ fontSize: 11, fontWeight: 500, color: 'var(--cth-ink-2)' }}>{t('kanban.nextAt', { when: next })}</span>
+          <span data-next-at style={{ fontSize: 12, fontWeight: 500, color: 'var(--cth-ink-2)' }}>{t('kanban.nextAt', { when: next })}</span>
         )}
         {/* What came of it, first line of Michael's result (issue 51); a card
             the owner closed says so below instead. */}
         {done && task.closedBy !== 'owner' && resultHeadline(task.result) && (
           <span data-result title={resultHeadline(task.result)} style={{
-            fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)',
+            fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-3)',
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
           }}>
             <span aria-hidden style={{ color: 'var(--cth-green-text)', fontWeight: 600, marginInlineEnd: 4 }}>✓</span>
@@ -371,38 +371,38 @@ function TaskCard({ task, done, assigneeName, withGod, nothingAsked, godName, on
           </span>
         )}
         {task.audit && !done && (
-          <span data-audit={task.audit.state} title={task.audit.reason || undefined} style={{ fontSize: 10.5, fontWeight: 600, color: task.audit.state === 'sent-back' ? 'var(--cth-amber-text)' : 'var(--cth-ink-3)' }}>
+          <span data-audit={task.audit.state} title={task.audit.reason || undefined} style={{ fontSize: 12, fontWeight: 600, color: task.audit.state === 'sent-back' ? 'var(--cth-amber-text)' : 'var(--cth-ink-3)' }}>
             {t(`kanban.audit.${task.audit.state}`)}{task.audit.reason ? `: ${task.audit.reason}` : ''}
           </span>
         )}
         {done && task.audit?.state === 'passed' && (
-          <span data-audit="passed" title={task.audit.reason || undefined} style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--cth-green-text)' }}>
+          <span data-audit="passed" title={task.audit.reason || undefined} style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-green-text)' }}>
             {t('kanban.audit.passed')}{task.audit.reason ? `: ${task.audit.reason}` : ''}
           </span>
         )}
-        {task.project && <span data-project style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--cth-ink-3)' }}>{t('kanban.project', { name: task.project })}</span>}
+        {task.project && <span data-project style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-3)' }}>{t('kanban.project', { name: task.project })}</span>}
         {task.status === 'waiting' && (
           <span data-waiting-on title={t('kanban.waitingOnTitle', { godName })} style={{
             alignSelf: 'flex-start', maxWidth: '100%', display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 8px', borderRadius: 999,
-            fontSize: 10.5, fontWeight: 600, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)',
+            fontSize: 12, fontWeight: 600, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)',
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
           }}>{task.waitingOn ? t('kanban.waitingOn', { who: task.waitingOn }) : t('kanban.waitingOnUnknown')}</span>
         )}
         {done && task.closedBy === 'owner' && (
-          <span data-closed-by="owner" title={task.closedReason || undefined} style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--cth-ink-3)' }}>
+          <span data-closed-by="owner" title={task.closedReason || undefined} style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-3)' }}>
             {t('kanban.closedByOwner')}
           </span>
         )}
         {nothingAsked && (
           <span data-nothing-asked title={t('kanban.nothingAskedTitle', { godName })} style={{
             alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 8px', borderRadius: 999,
-            fontSize: 10.5, fontWeight: 600, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)'
+            fontSize: 12, fontWeight: 600, background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)'
           }}>{t('kanban.nothingAsked')}</span>
         )}
         {withGod && (
           <span data-with-god={withGod.state} title={t('kanban.withGodTitle', { godName })} style={{
             alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 5, height: 20, padding: '0 8px', borderRadius: 999,
-            fontSize: 10.5, fontWeight: 600,
+            fontSize: 12, fontWeight: 600,
             background: withGod.state === 'stalled' ? 'var(--cth-amber-soft)' : 'var(--cth-blue-soft)',
             color: withGod.state === 'stalled' ? 'var(--cth-amber-text)' : 'var(--cth-blue-text)'
           }}>
@@ -415,7 +415,7 @@ function TaskCard({ task, done, assigneeName, withGod, nothingAsked, godName, on
       {waitsOnHuman(task) && (
         <span title={t('kanban.needsYouTitle')} style={{
           position: 'absolute', top: 9, insetInlineEnd: 10, width: 18, height: 18, borderRadius: '50%', display: 'grid', placeItems: 'center',
-          background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontSize: 11, fontWeight: 700, pointerEvents: 'none'
+          background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontSize: 12, fontWeight: 700, pointerEvents: 'none'
         }}>?</span>
       )}
       {done && !waitsOnHuman(task) && (
@@ -432,7 +432,7 @@ function TaskCard({ task, done, assigneeName, withGod, nothingAsked, godName, on
           style={{
             position: 'absolute', top: 7, insetInlineEnd: 7, width: 20, height: 20, padding: 0, borderRadius: 6,
             display: 'grid', placeItems: 'center', border: 'none', cursor: 'pointer', background: 'var(--cth-neutral-soft)',
-            color: 'var(--cth-ink-3)', fontSize: 11
+            color: 'var(--cth-ink-3)', fontSize: 12
           }}
         >✕</button>
       )}
@@ -484,7 +484,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
   useDialog(dialogRef, onClose);
   const backdrop = useBackdropClose(onClose);
   const label = (text: string) => (
-    <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--cth-ink-3)', marginBottom: 5 }}>{text}</div>
+    <div style={{ fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--cth-ink-3)', marginBottom: 5 }}>{text}</div>
   );
   return (
     <div
@@ -503,7 +503,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
             width (owner, 2026-10-01: side by side, a long id squeezed the title). */}
         <div style={{ padding: '16px 20px 14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span title={task.id} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 6, background: 'var(--cth-neutral-soft)', fontFamily: 'var(--cth-font-mono)', fontSize: 11.5, fontWeight: 600, color: 'var(--cth-ink-2)' }}>#{task.id.replace(/^#/, '')}</span>
+          <span title={task.id} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 6, background: 'var(--cth-neutral-soft)', fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)' }}>#{task.id.replace(/^#/, '')}</span>
           <button onClick={onClose} aria-label={t('common.close')} style={{ marginInlineStart: 'auto', flexShrink: 0, width: 30, height: 30, borderRadius: 'var(--cth-r-md)', border: 'none', cursor: 'pointer', background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', color: 'var(--cth-ink-2)', display: 'grid', placeItems: 'center' }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -531,15 +531,15 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                   <option key={c.key} value={c.key} disabled={c.key === 'blocked' || c.key === 'waiting'}>{t(c.labelKey)}</option>
                 ))}
               </select>
-              {task.project && <div data-project style={{ marginTop: 4, fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('kanban.project', { name: task.project })}</div>}
+              {task.project && <div data-project style={{ marginTop: 4, fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('kanban.project', { name: task.project })}</div>}
               {task.status === 'waiting' && (
-                <div data-waiting-on style={{ marginTop: 4, fontSize: 11, color: 'var(--cth-amber-text)' }}>
+                <div data-waiting-on style={{ marginTop: 4, fontSize: 12, color: 'var(--cth-amber-text)' }}>
                   {task.waitingOn ? t('kanban.waitingOn', { who: task.waitingOn }) : t('kanban.waitingOnUnknown')}
                   <InfoTip text={t('kanban.waitingOnTitle', { godName: detailGodName })} />
                 </div>
               )}
               {task.status === 'done' && task.closedBy === 'owner' && (
-                <div data-closed-by="owner" style={{ marginTop: 4, fontSize: 11, color: 'var(--cth-ink-3)' }}>
+                <div data-closed-by="owner" style={{ marginTop: 4, fontSize: 12, color: 'var(--cth-ink-3)' }}>
                   {t('kanban.closedByOwner')}{task.closedReason ? <InfoTip text={task.closedReason} /> : null}
                 </div>
               )}
@@ -629,9 +629,9 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                       fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)'
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--cth-ink-2)' }}>{t('kanban.question')}</span>
-                        {ago && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{ago}</span>}
-                        {open && <span style={{ marginInlineStart: 'auto', padding: '1px 8px', borderRadius: 999, background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontSize: 10.5, fontWeight: 600 }}>{t('kanban.awaitingAnswer')}</span>}
+                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)' }}>{t('kanban.question')}</span>
+                        {ago && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{ago}</span>}
+                        {open && <span style={{ marginInlineStart: 'auto', padding: '1px 8px', borderRadius: 999, background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontSize: 12, fontWeight: 600 }}>{t('kanban.awaitingAnswer')}</span>}
                       </div>
                       {/* With its options or questions, which no longer sit in the text (ask-me-options.md). */}
                       <FileText source={qaShown?.[i]?.q ?? e.q} who={{ raisedBy: e.raisedBy, assignee: qaAssignee }} checks={qaFiles[e.raisedBy ?? ''] ?? {}} />
@@ -639,7 +639,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                       <SourceRow entry={e} who={{ raisedBy: e.raisedBy, assignee: qaAssignee }} margin="8px 0 0" />
                       {isAnswered(e) ? (
                         <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--cth-line)' }}>
-                          <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--cth-green-text)', marginBottom: 2 }}>{t('kanban.answer')}</div>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--cth-green-text)', marginBottom: 2 }}>{t('kanban.answer')}</div>
                           <MarkdownPreview source={e.a ?? ''} variant="card" />
                         </div>
                       ) : isWithdrawn(e) ? (
@@ -671,7 +671,7 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
                   return (
                     <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 'var(--cth-r-md)', boxShadow: 'inset 0 0 0 1px var(--cth-line)', fontSize: 12.5, color: 'var(--cth-ink-2)' }}>
                       <i style={{ width: 7, height: 7, borderRadius: 2, background: dc.accent, display: 'block', flexShrink: 0 }} />
-                      <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 11, color: 'var(--cth-ink-3)' }}>#{d.id.replace(/^#/, '')}</span>
+                      <span style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 12, color: 'var(--cth-ink-3)' }}>#{d.id.replace(/^#/, '')}</span>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, color: 'var(--cth-ink)' }}>{d.title}</span>
                     </div>
                   );
@@ -683,11 +683,11 @@ export function TaskDetail({ task, all, assigneeName, onMove, onReopen, onAssign
         {/* Footer: hand it to Michael, or close */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 20px', borderTop: '1px solid var(--cth-line)' }}>
           <PixelButton variant="secondary" size="md" onClick={onAssign}>{t('kanban.assign')}</PixelButton>
-          <span style={{ fontSize: 11.5, color: 'var(--cth-ink-3)' }}>{t('kanban.assignHint', { godName: detailGodName })}</span>
+          <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('kanban.assignHint', { godName: detailGodName })}</span>
           <span style={{ flex: 1 }} />
           <PixelButton variant="secondary" size="md" onClick={onClose}>
             {t('common.close')}
-            <kbd style={{ marginInlineStart: 4, padding: '0 5px', borderRadius: 4, boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', fontFamily: 'var(--cth-font-mono)', fontSize: 10, color: 'var(--cth-ink-3)' }}>Esc</kbd>
+            <kbd style={{ marginInlineStart: 4, padding: '0 5px', borderRadius: 4, boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', fontFamily: 'var(--cth-font-mono)', fontSize: 12, color: 'var(--cth-ink-3)' }}>Esc</kbd>
           </PixelButton>
         </div>
       </div>

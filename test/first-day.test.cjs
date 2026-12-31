@@ -243,7 +243,7 @@ test('one card on the floor: setup mode replaces Michael\'s start card, and a Mi
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{agentCount === 0 && godStatus === 'booting' && !setupOn && <MichaelBooting \/>\}/);
   assert.match(app, /\{setupOn && <FirstDayCard show=\{floorView === 'office'\} config=\{config\} \/>\}/);
-  assert.match(app, /\{agentCount === 0 && godStatus === 'ready' && \(/);
+  assert.doesNotMatch(app, /noAgentTitle|shell\.hire'/, 'no Hire card: Michael does the hiring');
   const stopped = read('src/renderer/src/components/MichaelStopped.tsx');
   assert.match(stopped, /if \(!show \|\| \(!stopped && !failed && !asleep\) \|\| starting\) return null;/);
   const hive = read('src/renderer/src/hooks/useHive.ts');
@@ -271,7 +271,7 @@ test('the tour: three steps in order, paused off the office, never takes a field
   assert.ok(edge.left + size.width <= view.width - 8, 'kept inside the window');
 
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /paused=\{floorView !== 'office' \|\| wide \|\| dockWide \|\| settingsOpen \|\| addAgentOpen \|\| !!addBusiness \|\| closingOpen \|\| launchLock\}/);
+  assert.match(app, /paused=\{floorView !== 'office' \|\| wide \|\| dockWide \|\| settingsOpen \|\| findOpen \|\| addAgentOpen \|\| !!addBusiness \|\| closingOpen \|\| launchLock\}/);
   const tour = read('src/renderer/src/components/FirstDayTour.tsx');
   assert.match(tour, /if \(!isEditable\(document\.activeElement\)\) nextRef\.current\?\.focus\(\{ preventScroll: true \}\);/);
   assert.match(tour, /if \(e\.key !== 'Escape' \|\| isComposingKey\(e\) \|\| e\.defaultPrevented\) return;/);

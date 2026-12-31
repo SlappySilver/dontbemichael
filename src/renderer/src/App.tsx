@@ -15,6 +15,10 @@ import { useGodNameSync } from '@/i18n/useGodNameSync';
 import { useCopyLinkLabelSync } from '@/i18n/useCopyLinkLabelSync';
 import { AgentDetailPanel } from '@/components/AgentDetailPanel';
 import { AddAgentModal } from '@/components/AddAgentModal';
+import { ChangesView } from '@/components/ChangesView';
+import { QuickFind, focusTalk } from '@/shell/QuickFind';
+import { isMac, shortcutFor } from '@/shell/shortcuts';
+import { useToolsOpening } from '@/shell/useTools';
 import { MichaelBooting } from '@/components/MichaelBooting';
 import { TeamClockingIn } from '@/components/TeamClockingIn';
 import { FirstDayCard } from '@/components/FirstDayCard';
@@ -86,6 +90,7 @@ export function App() {
   const [homeState, setHomeState] = useState<'checking' | 'ok' | 'missing'>('checking');
   const hiveOpened = homeState === 'ok';
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   /** Which tab Settings opens on. Set by a `cth:open-settings` deep link, reset
    *  to undefined (→ General) whenever the modal is opened the normal way. */
   // A deep link can also name a group in the section and ask for its Add form
@@ -152,6 +157,28 @@ export function App() {
   // Config subscription — the copy loaded above would otherwise go stale the
   // moment anything saves a setting.
   useEffect(() => window.cth.onConfigChanged(setConfig), []);
+
+  useToolsOpening(config);
+
+  // The app's keyboard shortcuts (shell/shortcuts.ts). A dialog on screen keeps the keyboard.
+  const keysOn = !!config?.onboardingComplete && !closingOpen;
+  useEffect(() => {
+    if (!keysOn) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented) return;
+      const at = e.target instanceof Element ? e.target : null;
+      const st = useStore.getState();
+      const hit = shortcutFor(e, { mac: isMac(), inTerminal: !!at?.closest('.xterm'), tools: st.tools });
+      if (!hit || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      e.preventDefault();
+      if (hit.do === 'find') setFindOpen(true);
+      else if (hit.do === 'settings') { setSettingsPlace(undefined); setSettingsOpen(true); }
+      else if (hit.do === 'talk') focusTalk();
+      else st.setFloorView(hit.view);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [keysOn]);
 
   // Last session's team comes back on launch from here, where it is always
   // mounted: the Needs you board also shows its banner, but it unmounts when a
@@ -325,7 +352,7 @@ export function App() {
   const columnView = floorView === 'office' || floorView === 'file';
   const columnShown = columnOpen && columnView;
   // The Case study tab fills the window like Pulse (case-study-tab.md, D1).
-  const barHidden = floorView === 'pulse' || floorView === 'file' || floorView === 'case-study';
+  const barHidden = floorView === 'pulse' || floorView === 'changes' || floorView === 'file' || floorView === 'case-study';
   const columnRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const lastColumnMode = useRef<'board' | 'person'>('board');
@@ -507,7 +534,7 @@ export function App() {
       {/* Design v2 shell (branding/DESIGN.md 5.2): top bar, the stage with the
           bottom bar floating over it, and the right column. No agent strip and
           no permanent Command Center: people live on the stage. */}
-      <TopBar onOpenSettings={() => { setSettingsPlace(undefined); setSettingsOpen(true); }} />
+      <TopBar onOpenSettings={() => { setSettingsPlace(undefined); setSettingsOpen(true); }} onFind={() => setFindOpen(true)} />
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
         <div ref={stageRef} style={{ flex: 1, minHeight: 0, minWidth: 0, position: 'relative', background: 'var(--cth-bg)' }}>
@@ -524,23 +551,6 @@ export function App() {
           <MichaelStopped show={floorView === 'office'} />
           {/* Michael's engine that never started has his own card, with Start
               again, not "Your office is empty" (design review, DT5). */}
-          {agentCount === 0 && godStatus === 'ready' && (
-            <div style={{
-              position: 'absolute', inset: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              pointerEvents: 'none'
-            }}>
-              <div style={{ pointerEvents: 'auto', width: 340 }}>
-                <div style={{ background: 'var(--cth-card)', borderRadius: 'var(--cth-r-2xl)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-lg)' }}>
-                  <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em' }}>{t('shell.noAgentTitle')}</div>
-                    <p style={{ margin: 0, fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink-2)' }}>{t('shell.noAgentBody')}</p>
-                    <PixelButton variant="primary" size="md" onClick={() => setAddAgentOpen(true)}>{t('shell.hire')}</PixelButton>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
           {/* The case study stays mounted while its tab is open, so a send in
               flight, the draft and the page survive a switch to another tab
               (case-study-tab.md, E1); it shows only on its own tab. */}
@@ -561,6 +571,7 @@ export function App() {
               background: 'var(--cth-bg)'
             }}>
               {floorView === 'tasks' && <TasksKanban />}
+              {floorView === 'changes' && <ChangesView />}
               {floorView === 'pulse' && <PulseView />}
               {floorView === 'file' && <FileTabView />}
               {floorView === 'boards' && <BoardsView />}
@@ -665,9 +676,10 @@ export function App() {
       {tourIsOn && (
         <FirstDayTour
           hasTeam={(config.businessTeam?.length ?? 0) > 0 || !!config.research?.on}
-          paused={floorView !== 'office' || wide || dockWide || settingsOpen || addAgentOpen || !!addBusiness || closingOpen || launchLock}
+          paused={floorView !== 'office' || wide || dockWide || settingsOpen || findOpen || addAgentOpen || !!addBusiness || closingOpen || launchLock}
         />
       )}
+      {findOpen && <QuickFind onClose={() => setFindOpen(false)} />}
       {addAgentOpen && (
         <AddAgentModal
           onClose={closeAddAgentReview}

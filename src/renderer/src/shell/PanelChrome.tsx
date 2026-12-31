@@ -1,3 +1,4 @@
+import { openTools, useTool } from './useTools';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore, actionText, ACTION_CLOCKING_IN, type Agent } from '@/store/store';
@@ -42,11 +43,11 @@ export function PanelHeader({ agent, role, onEdit, extra, withNote = true }: {
               wider than the line (owner 2026-12-07: "K.." beside Working). */}
           <div data-panel-name-row="" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 3, minWidth: 0 }}>
             <span title={agent.name} style={{ maxWidth: '100%', fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{agent.name}</span>
-            {silent ? <NotReportingTag style={{ fontSize: 10.5, lineHeight: '14px', padding: '1px 8px' }} /> : <PixelBadge status={agent.status as StatusKind} style={{ fontSize: 10.5, lineHeight: '14px', padding: '1px 8px' }} />}
+            {silent ? <NotReportingTag style={{ fontSize: 12, lineHeight: '14px', padding: '1px 8px' }} /> : <PixelBadge status={agent.status as StatusKind} style={{ fontSize: 12, lineHeight: '14px', padding: '1px 8px' }} />}
           </div>
           <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{role}</div>
           {caption && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 11.5, color: 'var(--cth-ink-2)', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 12, color: 'var(--cth-ink-2)', minWidth: 0 }}>
               <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--cth-blue)', flexShrink: 0 }} />
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{caption}</span>
             </div>
@@ -130,8 +131,8 @@ function NoteRow({ agent }: { agent: Agent }) {
           placeholder={t('panel.notePlaceholder')}
           style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: '6px 8px', border: 'none', background: 'var(--cth-card)', fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink)', outline: 'none' }} />
         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-          <button onClick={() => setEditing(false)} style={{ ...headerBtn, height: 26, fontSize: 11.5 }}>{t('panel.cancel')}</button>
-          <button onClick={save} style={{ ...headerBtn, height: 26, fontSize: 11.5, background: 'var(--cth-ink)', color: 'var(--cth-bg)', boxShadow: 'none' }}>{t('panel.save')}</button>
+          <button onClick={() => setEditing(false)} style={{ ...headerBtn, height: 26, fontSize: 12 }}>{t('panel.cancel')}</button>
+          <button onClick={save} style={{ ...headerBtn, height: 26, fontSize: 12, background: 'var(--cth-ink)', color: 'var(--cth-bg)', boxShadow: 'none' }}>{t('panel.save')}</button>
         </div>
       </div>
     );
@@ -171,9 +172,13 @@ function PencilGlyph() {
  * narrow for every label: the mouse wheel moves the row, and an edge fades out
  * while tabs are hidden past it, since the scrollbar itself is hidden.
  */
-export function PanelTabs<K extends string>({ tabs, current, onChange }: {
-  tabs: { key: K; label: string }[]; current: K; onChange: (k: K) => void;
+/** `first`: the tabs a new owner needs. The rest open with "More", for good (shared/tools.ts). */
+export function PanelTabs<K extends string>({ tabs: all, first, current, onChange }: {
+  tabs: { key: K; label: string }[]; first: readonly K[]; current: K; onChange: (k: K) => void;
 }) {
+  const { t } = useTranslation();
+  const everything = useTool('panel');
+  const tabs = everything ? all : all.filter((tab) => first.includes(tab.key) || tab.key === current);
   const stripRef = useRef<HTMLDivElement>(null);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = tabs.findIndex((tab) => tab.key === current);
@@ -256,6 +261,12 @@ export function PanelTabs<K extends string>({ tabs, current, onChange }: {
             >{tab.label}</button>
           );
         })}
+        {!everything && (
+          <button type="button" onClick={() => openTools('panel')} style={{
+            flexShrink: 0, height: 36, padding: '0 1px', marginInlineStart: 'auto', border: 'none', cursor: 'pointer', background: 'transparent',
+            fontFamily: 'var(--cth-font-ui)', fontSize: 13, fontWeight: 500, color: 'var(--cth-ink-3)'
+          }}>{t('common.more')}</button>
+        )}
       </div>
     </div>
   );

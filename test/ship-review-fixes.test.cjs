@@ -61,7 +61,8 @@ test('top bar buttons speak the app language', () => {
   // Value: protects=screen reader labels come from the language file; fails_when=a literal aria label returns; why_new=core review; seam=none
   const top = read('src/renderer/src/shell/TopBar.tsx');
   assert.doesNotMatch(top, /aria="(Toggle dark mode|Settings|Toggle focus mode)"/);
-  assert.match(top, /aria-label=\{label\}/);
+  assert.match(top, /aria-label=\{t\('find\.title'\)\}/);
+  assert.match(read('src/renderer/src/shell/AppMenu.tsx'), /aria-label=\{t\('shell\.menu'\)\}/);
 });
 
 test('a paste attaches a screenshot or Finder files, and leaves text (even with an image) as text', () => {
@@ -95,7 +96,7 @@ test('Closing time in the clock menu quits like Cmd-Q', () => {
   const main = read('src/main/index.ts');
   assert.match(main, /ipcMain\.handle\('app:requestQuit', \(\) => \{\n\s*app\.quit\(\);/);
   assert.match(read('src/preload/index.ts'), /requestQuit: \(\): Promise<void> => ipcRenderer\.invoke\('app:requestQuit'\),/);
-  const top = read('src/renderer/src/shell/TopBar.tsx');
+  const top = read('src/renderer/src/shell/AppMenu.tsx');
   assert.match(top, /void window\.cth\.requestQuit\(\);/);
   assert.doesNotMatch(top, /^\s*window\.close\(\);/m);
 });

@@ -129,7 +129,7 @@ const focusStyle: CSSProperties = {
 /** The "Read only" tag's look (DESIGN.md, Company knowledge). */
 const pausedPill: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', height: 18, padding: '0 7px', marginInlineStart: 6, verticalAlign: 1,
-  borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-3)', fontSize: 10.5, fontWeight: 600
+  borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-3)', fontSize: 12, fontWeight: 600
 };
 
 type LastRun = { run: JobRun; suggestion: RunSuggestion | null };

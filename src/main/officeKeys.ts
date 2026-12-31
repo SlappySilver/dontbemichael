@@ -22,7 +22,7 @@ export const BUSINESS_KEYS = [
   // its Claude account
   'claudeAuth', 'claudeLogin', 'planPriceMonthly',
   // schedules
-  'missions', 'scheduleRequests', 'missionsOwnersMigrated', 'opsStandupSeeded', 'foundationsCheckSeeded',
+  'missions', 'scheduleRequests', 'hireRequests', 'missionsOwnersMigrated', 'opsStandupSeeded', 'foundationsCheckSeeded',
   'standupFocusSeeded', 'heartbeatSeeded',
   // Research and data
   'research', 'dataClasses', 'researchPublic',
@@ -35,7 +35,9 @@ export const BUSINESS_KEYS = [
   // the one time notice after the move (D11)
   'setupNoticePending',
   // where the owner dragged the cubicles
-  'floorSpots'
+  'floorSpots',
+  // the tools its work has opened
+  'tools'
 ] as const satisfies readonly (keyof HarnessConfig)[];
 
 /** How the app itself behaves, the same for every business. The engine and

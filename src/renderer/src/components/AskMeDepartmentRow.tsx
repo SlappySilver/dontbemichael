@@ -72,7 +72,7 @@ export function AskMeDepartmentRow({ departments, counts, picked, fresh, shown, 
         })}
       </div>
       {picked && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>
           <span>{t('askMe.showing', { shown, total })}</span>
           <button type="button" onClick={onShowAll} style={showAll}>{t('askMe.showAll')}</button>
         </div>
@@ -89,7 +89,7 @@ const row: CSSProperties = {
 const chip: CSSProperties = {
   position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 10px',
   borderRadius: 'var(--cth-r-pill)', border: 'none', cursor: 'pointer',
-  fontFamily: 'var(--cth-font-ui)', fontSize: 11.5
+  fontFamily: 'var(--cth-font-ui)', fontSize: 12
 };
 const dot: CSSProperties = {
   position: 'absolute', top: 2, insetInlineEnd: 3, width: 7, height: 7, borderRadius: '50%',
@@ -97,5 +97,5 @@ const dot: CSSProperties = {
 };
 const showAll: CSSProperties = {
   padding: 0, border: 'none', background: 'transparent', cursor: 'pointer',
-  fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, fontWeight: 600, color: 'var(--cth-indigo-text)'
+  fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-indigo-text)'
 };

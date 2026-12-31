@@ -26,8 +26,8 @@ export function GitHubHeldCards({ held, refresh, look, hiddenIds, fold }: {
 }
 
 const isolate = (s: string): string => `⁨${s}⁩`;
-const mono: CSSProperties = { fontFamily: 'var(--cth-font-mono)', fontSize: 11.5, overflowWrap: 'anywhere' };
-const meta: CSSProperties = { fontSize: 11.5, lineHeight: '17px', color: 'var(--cth-ink-2)', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px' };
+const mono: CSSProperties = { fontFamily: 'var(--cth-font-mono)', fontSize: 12, overflowWrap: 'anywhere' };
+const meta: CSSProperties = { fontSize: 12, lineHeight: '17px', color: 'var(--cth-ink-2)', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px' };
 const field: CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '6px 8px', border: 'none', outline: 'none',
   background: 'var(--cth-card)', color: 'var(--cth-ink)', fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, lineHeight: '18px'
@@ -39,7 +39,7 @@ export function VisibilityBadge({ vis }: { vis: 'public' | 'private' | 'unknown'
   const pub = vis === 'public';
   return (
     <span style={{
-      fontSize: 10.5, fontWeight: 700, borderRadius: 'var(--cth-r-pill)', padding: '1px 7px', whiteSpace: 'nowrap',
+      fontSize: 12, fontWeight: 700, borderRadius: 'var(--cth-r-pill)', padding: '1px 7px', whiteSpace: 'nowrap',
       background: pub ? 'var(--cth-amber-soft)' : 'var(--cth-neutral-soft)', color: pub ? 'var(--cth-amber-text)' : 'var(--cth-ink-2)'
     }}>
       {t(`github.vis.${vis}`)}
@@ -139,7 +139,7 @@ function HeldCard({ h, refresh, look: lk, hide, fold: f }: { h: HeldWrite; refre
           <GrowingTextarea className="cth-input" autoFocus value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} dir="auto"
             placeholder={t('github.note')} aria-label={t('github.note')} style={field} />
         )}
-        {failed && <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('github.failed')}</div>}
+        {failed && <div role="alert" style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('github.failed')}</div>}
         <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           {asking ? (
             <>

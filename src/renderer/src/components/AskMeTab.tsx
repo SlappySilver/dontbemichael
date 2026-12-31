@@ -14,6 +14,7 @@ import { compareByNewestAsk } from './askMeOrder';
 import { MICHAEL_ID, answerMessages, askAsText, isAnswered, isReport, isWithdrawn, labeledAnswer, openAskIndexes, openReportIndexes, partAnswerText, raiserOf, readAskShape, type AskShape } from '@shared/askMeRouting';
 import { noticeKindOf } from '@shared/noticeCards';
 import { isComposingKey } from '@shared/imeGuard';
+import { HireRequestCards } from './HireRequestCards';
 import { ScheduleRequestCards } from './ScheduleRequestCards';
 import { ResearchKeptCards } from './ResearchKeptCards';
 import { WorkStyleUpdateCards } from './WorkStyleUpdateCards';
@@ -94,7 +95,7 @@ export function AskMeTab() {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
   // One shared read with the pill, the strip and the chips (D3, eng R4).
-  const { tasks, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
+  const { tasks, hires, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
   // Michael's team upgrade card (docs/designs/team-upgrade-card.md) keeps All clear away too.
   const cliShown = cliUpdateToastVisible(cliUpdate, cliUpdateLater);
   // Michael's card for a new version (UpdateCard) keeps All clear away too.
@@ -246,6 +247,7 @@ export function AskMeTab() {
   };
   // The board top to bottom: schedule changes, Work style updates, mail, then the rows.
   const cards: BoardCard[] = [
+    ...hires.map((r) => ({ key: `hire:${r.id}`, dept: null })),
     ...scheduleRequests.map((r) => ({ key: `schedule:${r.id}`, dept: deptOf(r.agentId) })),
     ...researchKept.map((k) => ({ key: `kept:${k.id}`, dept: deptOf(k.from) })),
     ...offers.map((o) => ({ key: `offer:${decisionId(o.key, o.agentId)}`, dept: deptOf(o.agentId) })),
@@ -307,7 +309,7 @@ export function AskMeTab() {
     return { open: openKey === key, toggle: () => setOpenId(openKey === key ? null : key), pin: () => setOpenId(key) };
   };
   // The whole board, whatever is picked: All clear and the answered list read it.
-  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && waiting.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0;
+  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && waiting.length === 0 && hires.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0;
   // All clear shows, and with it Michael's one tip (owner, 2026-11-10).
   const showAllClear = boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded.length === 0;
 
@@ -469,8 +471,9 @@ export function AskMeTab() {
       <div
         data-askme-locked={askLock || undefined}
         {...(askLock ? ({ inert: '' } as Record<string, string>) : {})}
-        style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0, opacity: askLock ? 0.55 : 1, transition: 'opacity 200ms var(--cth-ease)' }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0, filter: askLock ? 'grayscale(0.9)' : 'none', transition: 'filter 200ms var(--cth-ease)' }}
       >
+      <HireRequestCards requests={hires} refresh={refreshNeedsYou} hiddenIds={hiddenOf('hire:')} fold={foldFor('hire:')} />
       <ScheduleRequestCards requests={scheduleRequests} refresh={refreshScheduleRequests} look={memberLook} hiddenIds={hiddenOf('schedule:')} fold={foldFor('schedule:')} />
       {/* What the privacy check kept back from a question to Research (owner, 2026-11-20). */}
       <ResearchKeptCards kept={researchKept} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('kept:')} fold={foldFor('kept:')} />
@@ -617,7 +620,7 @@ export function AskMeTab() {
                       {dept && <span className="cth-sr-only">, {deptName(dept)}</span>}
                     </span>
                   )}
-                  {ago && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{ago}</span>}
+                  {ago && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{ago}</span>}
                   {isReport(open) && <span style={reportTag}>{translate('askMe.report')}</span>}
                   {!expanded && hasDraft && <span style={draftTag}>{translate('askMe.draft')}</span>}
                 </div>
@@ -757,10 +760,10 @@ export function AskMeTab() {
               </div>
             )}
             {failed === row.key && (
-              <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{translate('askMe.mailFailed')}</div>
+              <div role="alert" style={{ marginTop: 6, fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{translate('askMe.mailFailed')}</div>
             )}
             {filesFailed?.key === row.key && (
-              <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
+              <div role="alert" style={{ marginTop: 6, fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
                 {translate('askMe.filesNotCopied', { files: filesFailed.names.join(', ') })}
               </div>
             )}
@@ -781,14 +784,14 @@ export function AskMeTab() {
                 {showStuck && (
                   <div style={{ marginTop: 5, paddingInlineStart: 15, display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {stuck.slice(0, 6).map((d) => (
-                      <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cth-ink-2)' }}>
+                      <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink-2)' }}>
                         <span style={{ width: 6, height: 6, flexShrink: 0, borderRadius: 2, background: d.status === 'blocked' ? 'var(--cth-coral-base)' : 'var(--cth-blue)' }} />
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.title}</span>
-                        {nameFor(d.assignee) && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{nameFor(d.assignee)}</span>}
+                        {nameFor(d.assignee) && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{nameFor(d.assignee)}</span>}
                       </div>
                     ))}
                     {stuck.length > 6 && (
-                      <div style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{translate('askMe.more', { count: stuck.length - 6 })}</div>
+                      <div style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{translate('askMe.more', { count: stuck.length - 6 })}</div>
                     )}
                   </div>
                 )}
@@ -836,16 +839,16 @@ const cardOpen: CSSProperties = {
   boxShadow: 'inset 0 0 0 1px var(--cth-line-2), var(--cth-shadow-md)'
 };
 const draftTag: CSSProperties = {
-  fontSize: 10.5, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)',
+  fontSize: 12, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)',
   background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)'
 };
 const personChip: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, padding: '0 9px 0 3px', borderRadius: 'var(--cth-r-pill)',
-  background: 'var(--cth-neutral-soft)', fontSize: 11.5, fontWeight: 600, color: 'var(--cth-ink-2)'
+  background: 'var(--cth-neutral-soft)', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)'
 };
 const quietLink: CSSProperties = {
   padding: 0, border: 'none', background: 'transparent', cursor: 'pointer',
-  fontFamily: 'var(--cth-font-ui)', fontSize: 11, color: 'var(--cth-ink-3)'
+  fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink-3)'
 };
 
 /** The one time card after the update that took the internet from the team
@@ -942,7 +945,7 @@ function DegradedNoticeCard({ notice, name }: { notice: DegradedNotice; name: st
 }
 
 const reportTag: CSSProperties = {
-  fontSize: 11, fontWeight: 600, padding: '1px 8px', borderRadius: 'var(--cth-r-pill)',
+  fontSize: 12, fontWeight: 600, padding: '1px 8px', borderRadius: 'var(--cth-r-pill)',
   background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-2)'
 };
 
@@ -970,7 +973,7 @@ function AttachedFiles({ files, onRemove }: { files: PastedFile[]; onRemove: (pa
         <span key={f.path} title={f.path} style={{ ...fileChip, padding: '0 3px 0 8px' }}>
           {f.name}
           <button type="button" onClick={() => onRemove(f.path)} aria-label={t('shell.removeAttachment', { name: f.name })}
-            style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontSize: 10 }}>✕</button>
+            style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontSize: 12 }}>✕</button>
         </span>
       ))}
     </div>
@@ -980,7 +983,7 @@ function AttachedFiles({ files, onRemove }: { files: PastedFile[]; onRemove: (pa
 const fileRow: CSSProperties = { display: 'flex', gap: 4, flexWrap: 'wrap' };
 const fileChip: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 4, height: 20, padding: '0 8px', maxWidth: 220,
-  borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', fontSize: 11, color: 'var(--cth-ink-2)',
+  borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', fontSize: 12, color: 'var(--cth-ink-2)',
   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
 };
 const attachButton: CSSProperties = {

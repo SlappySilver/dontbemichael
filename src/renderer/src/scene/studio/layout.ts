@@ -1,9 +1,9 @@
 /**
  * Where everyone sits in the studio (branding/DESIGN.md 8.9): departments, not
  * seats. Each department gets one pod on the ring around Michael's glass pod; a
- * pod holds up to four desks. Past nine pods (one for every kind of department),
- * or 36 people, the Office view switches to a compact grid instead of crowding
- * the ring.
+ * pod holds up to four desks. Past nine pods they stand closer together, up to
+ * fifteen; only past those, or 60 people, does the Office view switch to a
+ * compact grid.
  */
 import type { DepartmentName } from '@/design/tokens';
 import { OFFICE_ROLES, departmentOf as sharedDepartmentOf } from '@shared/officeRoles';
@@ -68,8 +68,19 @@ export const SLOTS: Slot[] = [
   slotAt(-567, 129, 'below'),    // 7 front left (operations)
   slotAt(-113, 263, 'below')     // 8 front, toward Michael (team)
 ];
-export const MAX_RING_DEPARTMENTS = SLOTS.length;
-export const MAX_RING_PEOPLE = 36;
+/** Fifteen cubicles on the same floor for a bigger team, in rows (each box's top-left, in grid cells): all the
+ *  floor holds with Michael's office and the channel row clear. */
+export const PACKED: Slot[] = ([
+  [-13.5, -13.3], [-13.5, -7.9], [-13.5, -2.5], [-13.5, 2.9],
+  [-6.52, -13.3], [-6.52, -7.9], [-6.52, 2.9],
+  [0.46, -13.3], [0.46, -7.9], [0.46, 2.9],
+  [7.44, -13.3], [7.44, -7.9], [7.44, -2.5], [7.44, 2.9], [7.44, 8.3]
+] as const).map(([gx, gy]) => {
+  const [x, y] = P(gx + CUB_W / 2, gy + CUB_D / 2);
+  return slotAt(x - CX, y - CY, y < CY ? 'above' : 'below');
+});
+export const MAX_RING_DEPARTMENTS = PACKED.length;
+export const MAX_RING_PEOPLE = MAX_RING_DEPARTMENTS * 4;
 
 /** Each department's preferred slot, so the office looks the same every day. */
 const PREFERRED: Partial<Record<DepartmentName, number>> = {
@@ -110,22 +121,26 @@ export function planStudio<A extends Seatable>(agents: A[]): StudioPlan<A> {
   const compact = units.length > MAX_RING_DEPARTMENTS || team.length > MAX_RING_PEOPLE;
   if (compact) return { pods: [], compact, groups };
 
+  // A bigger team: each department takes the free place nearest to where it always stands.
+  const slots = units.length > SLOTS.length ? PACKED : SLOTS;
   const taken = new Set<number>();
   const pods: PodPlan<A>[] = [];
+  const nearest = (to: Slot): number => slots.reduce((best, s, i) => (taken.has(i) ? best
+    : best < 0 || Math.hypot(s.x - to.x, s.y - to.y) < Math.hypot(slots[best].x - to.x, slots[best].y - to.y) ? i : best), -1);
   const place = (u: { dept: DepartmentName; members: A[] }, i: number) => {
     taken.add(i);
-    const slot = SLOTS[i];
+    const slot = slots[i];
     pods.push({ ...u, slot, grid: G(slot.x, slot.y) });
   };
   const rest: typeof units = [];
   for (const u of units) {
     const pref = PREFERRED[u.dept];
-    if (pref !== undefined && !taken.has(pref)) place(u, pref);
+    const second = pods.some((p) => p.dept === u.dept);
+    if (pref !== undefined && !second) place(u, slots === SLOTS ? pref : nearest(SLOTS[pref]));
     else rest.push(u);
   }
   for (const u of rest) {
-    const free = SLOTS.findIndex((_, i) => !taken.has(i));
-    place(u, free);
+    place(u, slots === SLOTS ? SLOTS.findIndex((_, i) => !taken.has(i)) : nearest(SLOTS[PREFERRED[u.dept] ?? 0]));
   }
   return { pods, compact, groups };
 }
@@ -358,6 +373,7 @@ function resolveSpots(plan: StudioPlan<Seatable>, spots: FloorSpots = {}): Pt[] 
   // A saved spot counts only while it is on the floor and clear of Michael and the spots already taken: a bad save (a
   // phone's move, which the PC cannot check) falls back to the default spot instead of drawing two cubicles in one place.
   plan.pods.forEach((_, i) => { const s = spots[keys[i]]; if (s && onFloor(s.x, s.y) && free(s.x, s.y, placed())) out[i] = [s.x + CUB_W / 2, s.y + CUB_D / 2]; });
+  let full = false;
   plan.pods.forEach((p, i) => {
     if (out[i]) return;
     const dx = p.grid[0] - CUB_W / 2; const dy = p.grid[1] - CUB_D / 2;
@@ -368,8 +384,11 @@ function resolveSpots(plan: StudioPlan<Seatable>, spots: FloorSpots = {}): Pt[] 
       const d = Math.hypot(x - dx, y - dy);
       if (d < bd && free(x, y, others)) { best = [x + CUB_W / 2, y + CUB_D / 2]; bd = d; }
     }
+    if (!best) full = true;
     out[i] = best ?? p.grid;
   });
+  // The owner's own spots leave no room for everyone: the tidy rows until there is.
+  if (full && Object.keys(spots).length) return resolveSpots(plan);
   return out as Pt[];
 }
 

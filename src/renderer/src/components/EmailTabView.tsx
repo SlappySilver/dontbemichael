@@ -164,10 +164,10 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
                 >
                   <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid' }}><Icon name="file" size={0.875} /></span>
                   <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--cth-indigo-text)' }}>{a.name}</span>
-                  <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{att[i] === 'opening' ? t('emailTab.attachmentOpening') : sizeWords(a.size)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{att[i] === 'opening' ? t('emailTab.attachmentOpening') : sizeWords(a.size)}</span>
                 </button>
                 {att[i] && att[i] !== 'opening' && (
-                  <span role="status" style={{ paddingInlineStart: 22, fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>
+                  <span role="status" style={{ paddingInlineStart: 22, fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-3)' }}>
                     {t(att[i] === 'kind' ? 'emailTab.attachmentKind' : att[i] === 'too-big' ? 'emailTab.attachmentTooBig' : 'emailTab.attachmentFailed')}
                   </span>
                 )}

@@ -399,7 +399,7 @@ export function JobChangeReview(p: JobChangeReviewProps) {
       </label>
       {state.at === 'idle' ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
-          <span aria-hidden="true" style={{ fontSize: 11.5, color: 'var(--cth-ink-3)' }}>{shortcut}</span>
+          <span aria-hidden="true" style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{shortcut}</span>
           <PixelButton variant="secondary" size="sm" onClick={() => { void start(); }} disabled={!typed.trim()}>{p.box.button}</PixelButton>
         </div>
       ) : panel}
@@ -725,18 +725,18 @@ const linkStyle: CSSProperties = {
 };
 const unchangedTag: CSSProperties = {
   alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', height: 20, padding: '0 8px', borderRadius: 'var(--cth-r-pill)',
-  background: 'var(--cth-card)', color: 'var(--cth-ink-3)', fontSize: 11.5, fontWeight: 600
+  background: 'var(--cth-card)', color: 'var(--cth-ink-3)', fontSize: 12, fontWeight: 600
 };
 const handoffRow: CSSProperties = { display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 13, lineHeight: '19px', color: 'var(--cth-ink)' };
 const handoffMark: CSSProperties = {
   flexShrink: 0, width: 16, height: 16, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  fontSize: 11, fontWeight: 700, lineHeight: 1, transform: 'translateY(2px)'
+  fontSize: 12, fontWeight: 700, lineHeight: 1, transform: 'translateY(2px)'
 };
 const infoMark: CSSProperties = {
   flexShrink: 0, width: 14, height: 14, marginTop: 2, borderRadius: '50%', border: '1.3px solid var(--cth-ink-3)', boxSizing: 'border-box',
-  color: 'var(--cth-ink-3)', fontSize: 9, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+  color: 'var(--cth-ink-3)', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
 };
 const suggestedTag: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', flexShrink: 0, height: 18, padding: '0 7px', borderRadius: 'var(--cth-r-pill)',
-  background: 'var(--cth-green-soft)', color: 'var(--cth-green-text)', fontSize: 10.5, fontWeight: 600, whiteSpace: 'nowrap'
+  background: 'var(--cth-green-soft)', color: 'var(--cth-green-text)', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap'
 };

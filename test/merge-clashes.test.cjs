@@ -32,9 +32,6 @@ test('a member who was not running starts from the restorable list with its card
 test('every start path that rebuilds a member passes its card key', () => {
   const src = (f) => fs.readFileSync(path.join(root, 'src/renderer/src', f), 'utf8');
   for (const f of ['hooks/useRestoreTeam.ts', 'hooks/useHive.ts', 'components/CommandCenterPanel.tsx', 'components/AddAgentModal.tsx']) assert.match(src(f), /roleKey: (a\.)?sourceCard/, f);
-  // A crew is hired onto the restorable list: it starts nothing.
-  assert.match(src('components/CrewPicker.tsx'), /addRestorableAgent\(agent\)/);
-  assert.doesNotMatch(src('components/CrewPicker.tsx'), /spawnPty|startMember/);
 });
 
 test('plan, dependsOn, audit and project survive the board parser, the guard and the phone; checking shows as checking', () => {

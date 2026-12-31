@@ -1,3 +1,4 @@
+import { projectForHire } from '@shared/projects';
 import { RESEARCH_ID } from '../../../shared/research';
 import { cutText } from '../../../shared/cutText';
 import type { StoppedMember } from '@shared/agentExit';
@@ -671,8 +672,10 @@ export async function hireMember(spec: { member: string; role: string; job: stri
     for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base} ${n}`;
   }
   // The folder: the business folder's own sub-folder for this job, suffixed with the name on a clash.
-  let cwd = cfg.registeredRepos[0] ?? '';
-  const root = cfg.businessFolder;
+  // Someone who builds things works in the project's own folder, or they could not change it.
+  const project = projectForHire(cfg.projects, job?.sourceCard, spec.job);
+  let cwd = project?.folder ?? cfg.registeredRepos[0] ?? '';
+  const root = project ? undefined : cfg.businessFolder;
   if (root) {
     const base = safeFolder(job?.folder ?? spec.role) || safeFolder(name);
     const onDisk = await window.cth.foldersExist(root, hireFolderCandidates(base, name, 10)).catch(() => ({} as Record<string, boolean>));

@@ -55,8 +55,8 @@ test('closing with staged changes asks first, instead of dropping them', () => {
   const body = MODAL.slice(i, i + 300);
   assert.match(body, /dirty/, 'the guard does not check for staged changes');
   assert.match(body, /window\.confirm/, 'the guard does not actually ask');
-  // And the footer button must use it, not raw onClose.
-  assert.match(MODAL, /onClick=\{requestClose\}/, 'the footer Close bypasses the guard');
+  // And the close button must use it, not raw onClose.
+  assert.match(MODAL, /onClick=\{busy \? undefined : requestClose\}/, 'the close button bypasses the guard');
 });
 
 test('the footer offers Save, and it is the only Save left in the modal', () => {

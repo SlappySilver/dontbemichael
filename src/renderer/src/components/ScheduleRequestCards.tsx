@@ -90,28 +90,28 @@ export function ScheduleRequestCards({ requests, refresh, look, hiddenIds, fold 
             <div style={{ fontSize: 12, lineHeight: '16.5px', color: 'var(--cth-ink)' }}>{describe(req, target, t)}</div>
             {/* The job's proposed focus area, approved with it (schedule-focus-areas.md). */}
             {req.draft?.focus && req.draft.focus !== target?.focus && (
-              <div style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
+              <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
                 {t('scheduledJobs.focus', { focus: req.draft.focus })}
               </div>
             )}
             {/* Why the team member asks, then what Michael could not settle (owner, 2026-09-27). */}
             {req.reason && (
-              <div style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
+              <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
                 {t('askMe.scheduleWhy', { reason: req.reason })}
               </div>
             )}
             {req.escalation && (
-              <div style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
+              <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
                 {t('askMe.scheduleMichael', { name: godName, note: req.escalation })}
               </div>
             )}
             {stale && (
-              <div role="status" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
+              <div role="status" style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
                 {t('askMe.scheduleStale', { name })}
               </div>
             )}
             {failed === req.id && (
-              <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
+              <div role="alert" style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
                 {t('schedulesSection.saveFailed')}
               </div>
             )}

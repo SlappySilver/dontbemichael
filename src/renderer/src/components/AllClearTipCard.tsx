@@ -49,7 +49,7 @@ export function AnswersSent({ answers, godName }: { answers: ReadonlyArray<{ id:
   return (
     <div style={{ padding: '0 2px', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-3)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <span aria-hidden style={{ width: 14, height: 14, borderRadius: '50%', background: 'var(--cth-green-soft)', color: 'var(--cth-green-text)', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700 }}>✓</span>
+        <span aria-hidden style={{ width: 14, height: 14, borderRadius: '50%', background: 'var(--cth-green-soft)', color: 'var(--cth-green-text)', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>✓</span>
         <span>{answers.length === 1 ? t('askMe.answerSent', { godName }) : t('askMe.answersSent', { count: answers.length, godName })}</span>
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={linkButton}>{t(open ? 'askMe.hideAnswers' : 'askMe.showAnswers')}</button>
       </div>
@@ -182,7 +182,7 @@ export function AllClearTipCard({ godName }: { godName: string }) {
       <div style={{ marginTop: 10, fontSize: 13.5, fontWeight: 600, lineHeight: '19px', letterSpacing: '-0.01em', color: 'var(--cth-ink)' }}>{title}</div>
       <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-2)' }}>{body}</p>
       {member && (
-        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--cth-ink-3)' }}>
+        <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink-3)' }}>
           <AgentAvatar id={member} name={nameOf(member)} size={14} />{nameOf(member)}
         </div>
       )}
@@ -200,9 +200,9 @@ const card: CSSProperties = {
 };
 const chip: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, padding: '0 9px 0 3px', borderRadius: 'var(--cth-r-pill)',
-  background: 'var(--cth-neutral-soft)', fontSize: 11.5, fontWeight: 600, color: 'var(--cth-ink-2)'
+  background: 'var(--cth-neutral-soft)', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)'
 };
-const tag: CSSProperties = { fontSize: 10.5, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)' };
+const tag: CSSProperties = { fontSize: 12, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)' };
 const saveTag: CSSProperties = { background: 'var(--cth-green-soft)', color: 'var(--cth-green-text)' };
 const ideaTag: CSSProperties = { background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' };
 const todayTag: CSSProperties = { background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-2)' };

@@ -94,7 +94,7 @@ export function WhenLines({ lines, onChange: emit }: { lines: LineDraft[]; onCha
     padding: '3px 10px 2px', border: 'none', cursor: 'pointer',
     background: active ? 'var(--cth-cream-100)' : 'transparent',
     boxShadow: active ? 'inset 0 0 0 1.5px var(--cth-indigo)' : 'inset 0 0 0 1px var(--cth-ink-100)',
-    fontFamily: 'var(--cth-font-ui)', fontSize: 11,
+    fontFamily: 'var(--cth-font-ui)', fontSize: 12,
     color: active ? 'var(--cth-ink-900)' : 'var(--cth-ink-500)'
   });
   return (
@@ -198,7 +198,7 @@ function EveryLine({ line, longRange, taken, onChange }: {
                 width: 26, height: 24, border: 'none', cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.4 : 1,
                 background: on ? 'var(--cth-mint)' : 'var(--cth-cream-200)',
                 boxShadow: on ? 'inset 0 0 0 1.5px var(--cth-indigo)' : 'inset 0 0 0 1px var(--cth-ink-100)',
-                fontFamily: 'var(--cth-font-ui)', fontSize: 11,
+                fontFamily: 'var(--cth-font-ui)', fontSize: 12,
                 color: on ? 'var(--cth-ink-900)' : 'var(--cth-ink-500)'
               }}
             >{initial}</button>

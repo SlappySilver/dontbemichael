@@ -88,10 +88,10 @@ test('plants and the water cooler stand clear of every ring slot, the mailboxes 
   }
 });
 
-test('the bottom bar has no pack caption beside Hire; each wizard job names its pack', () => {
+test('the bottom bar has no Hire and no pack caption; each wizard job names its pack', () => {
   const bar = read('src/renderer/src/shell/BottomBar.tsx');
   assert.doesNotMatch(bar, /teamFromPack|cth-bb-pack|packsList/);
-  assert.match(bar, /function HireButton\(\)/);
+  assert.doesNotMatch(bar, /HireButton/, 'Michael does the hiring (owner, 2026-12-31)');
   for (const loc of ['en']) {
     assert.equal(JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).shell.teamFromPack, undefined, loc);
   }

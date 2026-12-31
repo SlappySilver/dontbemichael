@@ -23,6 +23,7 @@ import type { MailboxRecord, AgentCapabilities, MailProvider, MailServer } from 
 import type { OpenAttachmentResult, OriginalResult } from '../shared/emailLink';
 import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
+import type { HireRequest } from '../shared/officeControl';
 import type { MailProposal, ProposalDecision, StandingApproval } from '../shared/mailProposals';
 import type { WhatsAppAccount } from '../shared/whatsapp';
 import type { GoogleAccount } from '../shared/google';
@@ -246,6 +247,8 @@ export interface HarnessConfig {
   onboardingComplete: boolean;
   /** Where the owner dragged each cubicle (src/shared/floorSpots.ts). */
   floorSpots?: import('../shared/floorSpots').FloorSpots;
+  /** The tools open so far (src/shared/tools.ts). */
+  tools?: import('../shared/tools').Tool[];
   /** Onboarding audience ('technical' | 'non-technical'). No longer asked during
    *  onboarding; still read by Settings. Mirrors src/main/config.ts. */
   audience?: 'technical' | 'non-technical';
@@ -852,6 +855,9 @@ const api = {
   // ─── Git ─────────────────────────────────────────────────────────────────
   gitIsRepo: (cwd: string): Promise<boolean> => ipcRenderer.invoke('git:isRepo', cwd),
 
+  /** What changed in a project: work not committed yet, or one commit (main/projectChanges.ts). */
+  readChanges: (projectId: string, hash?: string): Promise<import('../shared/diff').ProjectChanges> => ipcRenderer.invoke('changes:read', projectId, hash),
+
   // ─── Hive (multi-agent coordination) ─────────────────────────────────────
   hiveRegistry: (): Promise<HiveRegistry> => ipcRenderer.invoke('hive:registry'),
   /** A member hired but not started: on the team list as stopped, so Michael can start them. */
@@ -1428,6 +1434,14 @@ const api = {
   listScheduleRequests: (): Promise<ScheduleRequest[]> => ipcRenderer.invoke('scheduleRequests:list'),
   decideScheduleRequest: (id: string, approve: boolean): Promise<{ ok: boolean; error?: string }> =>
     ipcRenderer.invoke('scheduleRequests:decide', id, approve),
+  /** People Michael asked to hire, waiting for the owner on Needs you. */
+  listHireRequests: (): Promise<HireRequest[]> => ipcRenderer.invoke('hireRequests:list'),
+  decideHireRequest: (id: string, approve: boolean): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('hireRequests:decide', id, approve),
+  onHireRequestsUpdated: (cb: () => void): (() => void) => {
+    const listener = (): void => cb();
+    ipcRenderer.on('hireRequests:updated', listener);
+    return () => ipcRenderer.removeListener('hireRequests:updated', listener);
+  },
   /** Office control: main asks this screen to start one member; it answers with officeStartDone. */
   onOfficeStart: (cb: (r: { requestId: string; id: string }) => void): (() => void) => {
     const listener = (_e: unknown, r: { requestId: string; id: string }): void => cb(r);

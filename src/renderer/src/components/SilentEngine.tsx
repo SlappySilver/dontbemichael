@@ -76,7 +76,7 @@ function SilentEngineCard({ card }: { card: SilentCard }) {
       <div role="status" dir="auto" style={{ marginTop: 2, fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-2)' }}>
         {busy ? <><Spinner /> {line}</> : line}
       </div>
-      {when && <div dir="auto" style={{ marginTop: 3, fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>{when}</div>}
+      {when && <div dir="auto" style={{ marginTop: 3, fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>{when}</div>}
       {buttons.length > 0 && (
         <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
           {buttons.map((b, i) => (
@@ -136,9 +136,9 @@ const officeCard: CSSProperties = {
   ...plainCard,
   boxShadow: 'inset 0 0 0 1.5px color-mix(in srgb, var(--cth-coral-base) 55%, transparent), 0 1px 2px rgba(30, 27, 46, .04)'
 };
-const kicker: CSSProperties = { /* style-guard: micro */ fontSize: 10.5, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--cth-coral-text)', marginBottom: 3 };
+const kicker: CSSProperties = { /* style-guard: micro */ fontSize: 12, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--cth-coral-text)', marginBottom: 3 };
 const tag: CSSProperties = {
-  display: 'inline-block', fontSize: 10, fontWeight: 600, lineHeight: '13px', padding: '1px 7px', borderRadius: 999,
+  display: 'inline-block', fontSize: 12, fontWeight: 600, lineHeight: '13px', padding: '1px 7px', borderRadius: 999,
   background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)', whiteSpace: 'nowrap'
 };
 const strip: CSSProperties = {

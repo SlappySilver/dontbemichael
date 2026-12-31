@@ -87,7 +87,7 @@ export function PixelBadge({ status, label, style }: PixelBadgeProps) {
         background: pillByStatus[status].fill,
         borderRadius: 'var(--cth-r-pill)',
         fontFamily: 'var(--cth-font-ui)',
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 600,
         lineHeight: '16px',
         letterSpacing: 0,

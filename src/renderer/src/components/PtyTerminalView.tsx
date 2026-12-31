@@ -405,7 +405,7 @@ export function PtyTerminalView({ ptyId, onStreamData, onUserPrompt, embedded, i
         <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 'var(--cth-r-md)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', overflow: 'hidden' }}>
             <button onClick={() => zoom(-1)} disabled={fontSize <= MIN_FONT_SIZE} title={t('workTab.zoomOut', { mod })} aria-label={t('workTab.zoomOutLabel')} style={zoomBtnStyle}>−</button>
-            <button onClick={resetZoom} title={t('workTab.zoomReset', { mod })} aria-label={`${t('workTab.zoomResetLabel')}, ${fontSize}px`} style={{ ...zoomBtnStyle, width: 'auto', padding: '0 8px', fontFamily: 'var(--cth-font-mono)', fontSize: 11, borderInline: '1px solid var(--cth-line)' }}>{fontSize}px</button>
+            <button onClick={resetZoom} title={t('workTab.zoomReset', { mod })} aria-label={`${t('workTab.zoomResetLabel')}, ${fontSize}px`} style={{ ...zoomBtnStyle, width: 'auto', padding: '0 8px', fontFamily: 'var(--cth-font-mono)', fontSize: 12, borderInline: '1px solid var(--cth-line)' }}>{fontSize}px</button>
             <button onClick={() => zoom(1)} disabled={fontSize >= MAX_FONT_SIZE} title={t('workTab.zoomIn', { mod })} aria-label={t('workTab.zoomInLabel')} style={zoomBtnStyle}>+</button>
           </div>
         </div>

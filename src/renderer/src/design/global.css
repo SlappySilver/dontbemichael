@@ -111,7 +111,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
   white-space: nowrap;
   padding: 4px 8px;
   font-family: var(--cth-font-ui);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--cth-bg);
   background: var(--cth-ink);
@@ -210,7 +210,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-st-quote-below::after { bottom: auto; top: -6px; transform: rotate(225deg); }
 .cth-st-quote-end { transform-origin: calc(100% - 14px) 100%; border-radius: 14px 14px 4px 14px; }
 .cth-st-quote-end::after { left: auto; right: 12px; }
-.cth-st-quote-who { font-size: 11px; font-weight: 600; color: var(--q-acc, var(--cth-ink-2)); }
+.cth-st-quote-who { font-size: 12px; font-weight: 600; color: var(--q-acc, var(--cth-ink-2)); }
 .cth-st-quote-text { font-size: 12.5px; line-height: 17px; color: var(--cth-ink); }
 .cth-st-speak { animation: cth-speak 8s ease-in-out both; }
 @keyframes cth-speak { 0%, 100% { transform: translateY(0); } 3% { transform: translateY(-3px); } 6% { transform: translateY(0); } 9% { transform: translateY(-2px); } 12% { transform: translateY(0); } }
@@ -239,8 +239,8 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
   color: var(--cth-ink-3); font-family: var(--cth-font-ui); cursor: pointer;
 }
 .cth-quiet-chip:hover { background: var(--cth-card); box-shadow: inset 0 0 0 1px var(--cth-line-2); }
-.cth-quiet-chip-name { font-size: 11px; line-height: 15px; color: var(--cth-ink-2); }
-.cth-quiet-chip-n { font-family: var(--cth-font-mono); font-size: 11px; line-height: 15px; color: var(--cth-ink-3); }
+.cth-quiet-chip-name { font-size: 12px; line-height: 15px; color: var(--cth-ink-2); }
+.cth-quiet-chip-n { font-family: var(--cth-font-mono); font-size: 12px; line-height: 15px; color: var(--cth-ink-3); }
 /* Company foundations pills on Pulse: the strip's jobs and member detail's questions. */
 .cth-foundation-pill { transition: box-shadow var(--cth-dur-fast) var(--cth-ease); }
 .cth-foundation-pill:hover { box-shadow: inset 0 0 0 1px var(--cth-line-2); }
@@ -414,7 +414,7 @@ canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .cth-dock-reply .cth-md-card th, .cth-dock-reply .cth-md-card td {
   border: none; border-bottom: 1px solid var(--cth-line); padding-block: 4px; padding-inline: 0 8px; font-size: 12.5px;
 }
-.cth-dock-reply .cth-md-card th { background: none; font-size: 11px; font-weight: 600; color: var(--cth-ink-3); }
+.cth-dock-reply .cth-md-card th { background: none; font-size: 12px; font-weight: 600; color: var(--cth-ink-3); }
 .cth-dock-reply .cth-md-card tr:last-child td { border-bottom: none; }
 .cth-dock-reply .cth-md-card .cth-md-num { padding-inline-end: 0; }
 /* Amounts the owner scans are mono (DESIGN.md 4.1); headers stay Sora. */
@@ -495,7 +495,7 @@ svg[data-calm] .cth-st-doing { animation: none; }
   position: absolute; white-space: nowrap; pointer-events: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 7px; border-radius: 999px;
   background: var(--cth-card); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cth-amber) 55%, transparent), var(--cth-shadow-md);
-  font-size: 11px; font-weight: 600; color: var(--cth-amber-text);
+  font-size: 12px; font-weight: 600; color: var(--cth-amber-text);
   animation: cth-fade 4.5s var(--cth-ease) both;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -608,7 +608,7 @@ svg[data-calm] .cth-st-doing { animation: none; }
 .cth-askme-chip {
   display: inline-flex; align-items: center; height: 26px; padding: 0 9px; border: none; border-radius: var(--cth-r-pill);
   background: var(--cth-card); box-shadow: inset 0 0 0 1px var(--cth-line-2); cursor: pointer;
-  font-family: var(--cth-font-ui); font-size: 11.5px; color: var(--cth-ink);
+  font-family: var(--cth-font-ui); font-size: 12px; color: var(--cth-ink);
 }
 .cth-askme-chip:hover { background: var(--cth-card-2); box-shadow: inset 0 0 0 1px var(--cth-line-input); }
 .cth-askme-chip.is-on { background: var(--cth-indigo-soft); box-shadow: inset 0 0 0 1.5px var(--cth-indigo); }

@@ -185,7 +185,7 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
       }}>
       {dragOver && (
         <span style={{
-          fontFamily: 'var(--cth-font-display)', fontSize: 10, fontWeight: 600, lineHeight: '12px',
+          fontFamily: 'var(--cth-font-display)', fontSize: 12, fontWeight: 600, lineHeight: '12px',
           color: 'var(--cth-ink-700)', textAlign: 'center'
         }}>{t('queueComposer.dropToAttach')}</span>
       )}
@@ -193,13 +193,13 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{
           fontFamily: 'var(--cth-font-display)',
-          fontSize: 10, fontWeight: 600, lineHeight: '12px',
+          fontSize: 12, fontWeight: 600, lineHeight: '12px',
           color: 'var(--cth-ink-700)'
         }}>{t('queueComposer.queue')}</span>
         {queue.length > 0 && (
           <span style={{
             borderRadius: 'var(--cth-r-md)',
-            fontSize: 11, padding: '1px 6px 0',
+            fontSize: 12, padding: '1px 6px 0',
             background: 'var(--cth-cream-200)',
             boxShadow: 'inset 0 0 0 1px var(--cth-ink-100)',
             fontFamily: 'var(--cth-font-ui)', color: 'var(--cth-ink-900)'
@@ -322,7 +322,7 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
       {/* Composer — full-width input above a single tidy control bar (cc-ui-polish),
           with file/image attachment chips + paste-to-attach (rich-composer). */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {godFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{Array.isArray(godFailed) ? t('dock.filesNotCopied', { files: godFailed.join(', '), godName: agent.name }) : t('dock.notSentNow')}</div>}
+        {godFailed && <div role="alert" style={{ fontSize: 12, color: 'var(--cth-ink-2)' }}>{Array.isArray(godFailed) ? t('dock.filesNotCopied', { files: godFailed.join(', '), godName: agent.name }) : t('dock.notSentNow')}</div>}
         <textarea
           className="cth-input"
           value={text}

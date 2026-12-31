@@ -195,7 +195,7 @@ function Row({ item, first, approved, past, history }: { item: ApprovedItem; fir
       {error && <div role="alert" style={errorLine}>{error}</div>}
       {past.length > 0 && (
         <div style={{ marginTop: 4 }}>
-          <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)} style={{ ...quietLink, fontSize: 11.5 }}>
+          <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)} style={{ ...quietLink, fontSize: 12 }}>
             {t('ontology.list.history', { count: past.length })}
           </button>
           {showHistory && (
@@ -216,7 +216,7 @@ function Row({ item, first, approved, past, history }: { item: ApprovedItem; fir
 
 const pill: CSSProperties = {
   /* style-guard: micro */
-  display: 'inline-flex', alignItems: 'center', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600, letterSpacing: 0,
+  display: 'inline-flex', alignItems: 'center', fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, letterSpacing: 0,
   padding: '1px 8px', borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-amber-soft)', color: 'var(--cth-amber-text)'
 };
 const quietLink: CSSProperties = {

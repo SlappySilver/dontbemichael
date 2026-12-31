@@ -21,7 +21,8 @@ const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
 test('Pulse is a fixed view tab between Tasks and Boards, and takes the whole window', () => {
   // Value: protects=D5 location and name, the owner's 2026-10-15 ask (no Needs you column or bottom bar on Pulse); fails_when=the tab moves, is renamed, or the column or bottom bar shows on Pulse; why_new=design D5; seam=none; no_claim=pixel layout (visual QA after build)
   const top = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(top, /tab\('tasks', t\('floorView\.tasks'\)\)\}\s*\{tab\('pulse', t\('floorView\.pulse'\)\)\}\s*\{tab\('boards'/);
+  assert.match(top, /const views = viewsOpen\(/);
+  assert.match(read('src/renderer/src/shell/shortcuts.ts'), /VIEWS: View\[\] = \['office', 'tasks', 'changes', 'pulse', 'boards'\]/);
   assert.equal(en.floorView.pulse, 'Pulse');
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /const columnView = floorView === 'office' \|\| floorView === 'file';\s*const columnShown = columnOpen && columnView;/);

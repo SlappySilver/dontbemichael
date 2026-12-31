@@ -204,4 +204,4 @@ const rowStyle: CSSProperties = {
   fontFamily: 'var(--cth-font-ui)', fontSize: 13, color: 'var(--cth-ink)'
 };
 
-const stateStyle: CSSProperties = { fontSize: 11, color: 'var(--cth-ink-3)', flex: 'none', whiteSpace: 'nowrap' };
+const stateStyle: CSSProperties = { fontSize: 12, color: 'var(--cth-ink-3)', flex: 'none', whiteSpace: 'nowrap' };

@@ -46,7 +46,7 @@ export function NeedsYouRail() {
         <span key={pulse} className={pulse ? 'cth-rail-pulse' : undefined} style={{
           minWidth: 22, height: 22, padding: '0 6px', borderRadius: 'var(--cth-r-pill)', display: 'inline-grid', placeItems: 'center',
           background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)',
-          fontFamily: 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600
+          fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600
         }}>{count}</span>
       )}
     </button>

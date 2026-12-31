@@ -117,7 +117,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
             {areaName && <span className="cth-sr-only">, {t('askMe.areaQuestion', { dept: areaName })}</span>}
           </span>
         )}
-        {ago && <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{ago}</span>}
+        {ago && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{ago}</span>}
       </div>
       {q.trim() && (
         <div className="cth-askme-q" style={{ margin: '10px 0 0', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink)' }}>
@@ -156,7 +156,7 @@ export function OntologyCard({ ids, rowKey, taskId, title, q, askedAt, raiserId,
           )}
         </div>
       )}
-      {sendState === 'failed' && <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('ontology.card.sendFailed', { godName })}</div>}
+      {sendState === 'failed' && <div role="alert" style={{ marginTop: 6, fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('ontology.card.sendFailed', { godName })}</div>}
     </section>
   );
 }
@@ -228,14 +228,14 @@ function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
       {match && <div style={muted}>{t('ontology.card.mayMatch', { name: match.name })}</div>}
       <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {draft.evidence.slice(0, EVIDENCE_SHOWN).map((e, i) => (
-          <li key={i} style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
+          <li key={i} style={{ fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>
             <span style={{ color: 'var(--cth-ink-3)' }}>{t('ontology.card.saidBy', { name: whoSaid(e, memberName, (k) => t(k)), date: day(e.at) })}</span>
             {' '}<InfoTip text={t('ontology.card.refTip', { ref: e.ref })} label={t('ontology.card.refLabel')} />
             <div dir="auto" style={{ marginTop: 1, color: 'var(--cth-ink)' }}>{t('ontology.card.quote', { quote: e.quote })}</div>
           </li>
         ))}
         {draft.evidence.length > EVIDENCE_SHOWN && (
-          <li style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('ontology.card.moreSources', { count: draft.evidence.length - EVIDENCE_SHOWN })}</li>
+          <li style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('ontology.card.moreSources', { count: draft.evidence.length - EVIDENCE_SHOWN })}</li>
         )}
       </ul>
       {oneSource && <div style={muted}>{t('ontology.card.oneSource')}</div>}
@@ -275,7 +275,7 @@ function CandidateBlock({ draft, view, memberName, isMichael, onDecided }: {
           <button type="button" disabled={busy} onClick={() => { setMode('view'); setError(null); }} style={quietLink}>{t('ontology.card.cancel')}</button>
         </>}
       </div>
-      {error && <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{error}</div>}
+      {error && <div role="alert" style={{ marginTop: 6, fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{error}</div>}
     </div>
   );
 }
@@ -437,12 +437,12 @@ const cardStyle: CSSProperties = {
   background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2), var(--cth-shadow-md)'
 };
 const tag: CSSProperties = {
-  fontSize: 10.5, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)',
+  fontSize: 12, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)',
   background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-2)'
 };
 const strong: CSSProperties = { fontSize: 13, fontWeight: 600, lineHeight: '18px', color: 'var(--cth-ink)', overflowWrap: 'anywhere' };
-const muted: CSSProperties = { marginTop: 6, fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-3)' };
-const lineLabel: CSSProperties = { fontSize: 11, color: 'var(--cth-ink-3)' };
+const muted: CSSProperties = { marginTop: 6, fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-3)' };
+const lineLabel: CSSProperties = { fontSize: 12, color: 'var(--cth-ink-3)' };
 const quietLink: CSSProperties = {
   padding: 0, border: 'none', background: 'transparent', cursor: 'pointer',
   fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink-3)'

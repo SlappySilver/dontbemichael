@@ -11,16 +11,12 @@ const path = require('node:path');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
-test('Close office sits beside the opening status and quits like Cmd-Q', () => {
-  // Value: protects=an owner can see how to close the office; fails_when=Close office moves back into a menu or stops taking the quit path; why_new=owner report 2026-12-01; seam=none
-  const top = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(top, /<OpeningStatus \/>\n\s*<CloseOfficeButton \/>/);
-  assert.doesNotMatch(top, /ClockPill|aria-haspopup="menu"[^]*officeSchedule/, 'no clock pill and no menu to hunt through');
-  const button = top.slice(top.indexOf('export function CloseOfficeButton'), top.indexOf('/* ── Needs you button'));
-  assert.match(button, /onClick=\{\(\) => \{ void window\.cth\.requestQuit\(\); \}\}/);
-  assert.match(button, /<span>\{t\('shell\.closeOffice'\)\}<\/span>/, 'its words show, not only an icon');
-  const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
-  assert.equal(en.shell.closeOffice, 'Close office');
+test('Close office is in the menu by name, and quits like Cmd-Q', () => {
+  // Value: protects=an owner can find how to close the office (owner, 2026-12-31: one menu, simple first); fails_when=it leaves the menu, loses its words or stops taking the quit path; why_new=simple first; seam=none
+  const menu = read('src/renderer/src/shell/AppMenu.tsx');
+  assert.match(menu, /label: t\('shell\.closeOffice'\), run: \(\) => \{ void window\.cth\.requestQuit\(\); \}/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /<AppMenu /);
+  assert.equal(JSON.parse(read('src/renderer/src/i18n/locales/en.json')).shell.closeOffice, 'Close office');
 });
 
 test('the Office schedule stays one click away, from the bottom bar Next chip', () => {

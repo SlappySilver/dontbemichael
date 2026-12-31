@@ -104,7 +104,7 @@ export function StreetField({ value, onType, onPick, placeholder, invalid, class
             ))}
           </ul>
           {/* OpenStreetMap's data is under the ODbL: say where suggestions come from. */}
-          <div style={{ padding: '4px 10px 2px', fontSize: 11, color: 'var(--cth-ink-3)' }}>{t('companyProfile.fromOsm')}</div>
+          <div style={{ padding: '4px 10px 2px', fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('companyProfile.fromOsm')}</div>
         </div>
       )}
     </div>

@@ -27,7 +27,6 @@ export function openPlace(place: Place): void {
     window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: place.section, group: place.group, add: place.add } }));
     return;
   }
-  if (place.kind === 'hire') { useStore.getState().openHire(place.card); return; }
   if (place.card === 'job') { useStore.getState().requestEditAgent(place.agentId); return; }
   useStore.getState().openAgentAccess(place.agentId, place.card === 'access' ? undefined : place.card);
 }
@@ -47,7 +46,7 @@ export function PlaceChip({ place, children, words }: { place: Place; children: 
       aria-label={t('markdown.openPlace', { place: words })}
       style={placeChipStyle}
     >
-      <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid', placeItems: 'center' }}><Icon name={place.kind === 'hire' ? 'plus' : place.kind === 'member' ? (place.card === 'job' ? 'edit' : 'lock') : 'gear'} size={0.875} /></span>
+      <span aria-hidden style={{ color: 'var(--cth-ink-3)', display: 'grid', placeItems: 'center' }}><Icon name={place.kind === 'member' ? (place.card === 'job' ? 'edit' : 'lock') : 'gear'} size={0.875} /></span>
       <span dir="auto" style={{ overflow: 'hidden', textOverflow: 'ellipsis', unicodeBidi: 'isolate' }}>{children}</span>
     </button>
   );

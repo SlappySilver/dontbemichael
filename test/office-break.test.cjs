@@ -228,8 +228,8 @@ test('during a break nothing types into a Claude terminal, and schedules still r
   // counts; a stop only the owner can fix does (office-stopped-account.md, D2).
   // The two cards that hold the office come first, together (owner, 2026-12-01).
   assert.match(read('src/renderer/src/components/AskMeTab.tsx'), /<OfficeBreakCard \/>\s*<EngineSetupCard status=\{engineCard \? engineSetup : null\} \/>\s*\{restFolded \? \(/);
-  // The team upgrade chip is gone (docs/designs/team-upgrade-card.md): the break chip follows Report a problem.
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /<ReportProblemButton \/>\s*<OfficeBreakChip \/>/);
+  // The team upgrade chip is gone (docs/designs/team-upgrade-card.md): the break chip follows the update badge.
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /<UpdateBadge \/>\s*<OfficeBreakChip \/>/);
   assert.match(read('src/renderer/src/shell/useNeedsYou.ts'), /if \(stopNeedsOwner\(merged\.stop\)\) feed = \{ \.\.\.feed, count: feed\.count \+ 1 \};/);
   assert.equal(stopNeedsOwner({ until: null, checking: false, reason: 'limit', again: false }), false, 'the plan limit never counts');
   for (const loc of ['en']) {

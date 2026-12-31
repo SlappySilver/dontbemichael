@@ -51,10 +51,9 @@ export function focusNeedsYouPill(): void {
  *  or the minimized strip), each of which shows the count already. The column
  *  shows on the office and file tabs only, as App's `columnView` rule. */
 export function pillHidden(rightColumn: 'closed' | 'board' | 'person', floorView: string, nothingWaits = false): boolean {
-  // "Nothing needs you" says something only on the office: on Tasks, Pulse
-  // or a file it is noise, so it steps out there (owner, 2026-11-11). Any
-  // ask or report brings it back at once.
-  if (nothingWaits && floorView !== 'office') return true;
+  // Nothing waits: nothing to say (owner, 2026-12-31: simple first). Any ask
+  // or report brings it back at once.
+  if (nothingWaits) return true;
   return rightColumn !== 'closed' && (floorView === 'office' || floorView === 'file');
 }
 

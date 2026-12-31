@@ -54,7 +54,7 @@ export function NeedsYouBoard() {
           <span key={bump} className={bump ? 'cth-needs-bump' : undefined} style={{
             minWidth: 20, height: 20, padding: '0 6px', borderRadius: 'var(--cth-r-pill)', display: 'inline-grid', placeItems: 'center',
             background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)',
-            fontFamily: 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600
+            fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600
           }}>{count}</span>
         )}
         <InfoTip text={t('shell.needsYouInfo', { godName })} />
@@ -106,25 +106,27 @@ export function RestoreTeamBanner({ config }: { config: HarnessConfig }) {
   const restorable = useStore((s) => s.restorableAgents);
   const { restoring, restoreTeam } = useRestoreTeam(config);
   const busy = restoring;
+  // Simple first: everyone at once; the names, to leave someone out, are one click away.
+  const [choose, setChoose] = useState(false);
   if (!restorable.length && !busy) return null;
   return (
     <div style={{
-      position: 'absolute', top: 12, insetInlineStart: 16, zIndex: 55, width: 320, maxWidth: 'calc(100% - 32px)',
+      position: 'absolute', top: 12, insetInlineStart: 16, zIndex: 55, maxWidth: 'min(377px, 100% - 32px)', 
       padding: '10px 12px', borderRadius: 'var(--cth-r-xl)',
       background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-lg)',
       display: 'flex', flexDirection: 'column', gap: 8
     }}>
       <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--cth-ink)' }}>
-        {busy ? t('shell.restoring') : t('shell.restoreTitle')}
+        {busy ? t('shell.restoring') : t('shell.restoreTitle', { count: restorable.length })}
       </div>
       {!busy && (
         <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {choose && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {restorable.map((a: Agent) => (
               <span key={a.id} style={{
                 display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 4px 0 10px',
                 borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)',
-                fontSize: 11.5, fontWeight: 600, color: 'var(--cth-ink-2)'
+                fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)'
               }}>
                 {a.name}
                 <button
@@ -133,16 +135,17 @@ export function RestoreTeamBanner({ config }: { config: HarnessConfig }) {
                   title={t('shell.dismiss', { name: a.name })}
                   style={{
                     width: 18, height: 18, padding: 0, border: 'none', borderRadius: '50%', cursor: 'pointer',
-                    background: 'transparent', color: 'var(--cth-ink-3)', fontSize: 11, lineHeight: 1
+                    background: 'transparent', color: 'var(--cth-ink-3)', fontSize: 12, lineHeight: 1
                   }}
                 >✕</button>
               </span>
             ))}
-          </div>
-          <div>
+          </div>}
+          <div style={{ display: 'flex', gap: 8 }}>
             <PixelButton variant="primary" size="sm" onClick={() => void restoreTeam()}>
               {t('shell.restoreAll', { count: restorable.length })}
             </PixelButton>
+            {!choose && <PixelButton variant="secondary" size="sm" onClick={() => setChoose(true)}>{t('shell.restoreChoose')}</PixelButton>}
           </div>
         </>
       )}

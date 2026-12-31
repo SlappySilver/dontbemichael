@@ -50,6 +50,13 @@ export function newProjectId(name: string, existing: readonly Project[]): string
 
 export const removeProject = (projects: readonly Project[], id: string): Project[] => projects.filter((p) => p.id !== id);
 
+/** The project a new maker works on: the one the job names, else the only one. Everyone else keeps a folder of their own. */
+export function projectForHire(projects: readonly Project[] | undefined, sourceCard: string | undefined, job = ''): Project | undefined {
+  if (!sourceCard?.startsWith('makers/') || !projects?.length) return undefined;
+  const said = job.toLowerCase();
+  return projects.find((p) => said.includes(p.name.toLowerCase())) ?? (projects.length === 1 ? projects[0] : undefined);
+}
+
 /** True unless the owner chose "projects only" in setup. */
 export const officeHasBusiness = (c: { officePurpose?: OfficePurpose }): boolean => c.officePurpose !== 'projects';
 
@@ -64,7 +71,7 @@ export function projectsBlock(projects: readonly Project[] | undefined, godName 
     '## Projects',
     'The owner has these projects. A project is a folder of work with one goal. Work on a project happens in its folder, and anything you make for it is saved there.',
     ...list.map((p) => `- ${p.name} (folder ${p.folder}). Goal: ${p.goal}`),
-    godName + ': when the owner gives a job for a project, name the project in the hand-off, give it to members who work in its folder (only they can save there; the owner puts a crew on a project from the hire screen), and put "project": "<project name>" on its card. Members: when a job names a project, work in that project\'s folder and keep to its goal. Never delete a project folder or anything in it unless the owner asks.'
+    godName + ': when the owner gives a job for a project, name the project in the hand-off, give it to members who work in its folder (only they can save there; someone hired to build things for the project gets its folder; the owner can change where a member works in Edit agent), and put "project": "<project name>" on its card. Members: when a job names a project, work in that project\'s folder and keep to its goal. Never delete a project folder or anything in it unless the owner asks.'
   ].join('\n');
 }
 

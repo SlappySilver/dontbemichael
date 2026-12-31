@@ -56,9 +56,9 @@ test('the owner\'s story: quiet open, a website asked for on the phone, a plan, 
   assert.deepEqual(g.restored, { spawns: 16, distinct: 16, god: false, floor: 16, left: 0, crewKey: 'makers/webbuilder' }, 'Restore all starts each member once and leaves Michael asleep');
 });
 
-test('a hired crew is put on the hive\'s team list, and main passes every field on', () => {
+test('a hired member is put on the hive\'s team list, and main passes every field on', () => {
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-  assert.match(read('src/renderer/src/components/CrewPicker.tsx'), /addRestorableAgent\(agent\);[\s\S]{0,200}hiveAddStopped\(\{ id, name, cwd, provider, role: roleForHiveSpawn\(agent\), roleKey: job\.sourceCard \}\)/);
+  assert.match(read('src/renderer/src/hooks/useHive.ts'), /addRestorableAgent\(agent\);[\s\S]{0,200}hiveAddStopped\(\{ id, name, cwd, provider: agent\.provider, role: roleForHiveSpawn\(agent\), roleKey: job\?\.sourceCard \}\)/);
   assert.match(read('src/main/index.ts'), /hive\.addStopped\(\{ id, name, cwd, role: s\('role'\), roleKey: s\('roleKey'\), provider/);
 });
 

@@ -134,13 +134,13 @@ export function ResearchKeptCards({ kept, refresh, look, hiddenIds, fold }: {
                   );
                 })}
               </ul>
-              <div style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>{t('askMe.keptHint')}</div>
+              <div style={{ fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>{t('askMe.keptHint')}</div>
               {failed?.startsWith(k.id) && (
-                <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.keptFailed')}</div>
+                <div role="alert" style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('askMe.keptFailed')}</div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'flex-end' }}>
                 {willAsk && (
-                  <div style={{ flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>{t('askMe.keptWillAsk', { name, research: researchName })}</div>
+                  <div style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-2)' }}>{t('askMe.keptWillAsk', { name, research: researchName })}</div>
                 )}
                 {allDecided ? (
                   <PixelButton variant="primary" size="sm" disabled={busy !== null} onClick={() => void run(k.id, () => window.cth.researchKeptDecide(k.id, willAsk ? 'again' : 'keep'))}>

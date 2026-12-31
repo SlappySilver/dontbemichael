@@ -60,7 +60,7 @@ export function FirstDayTour({ paused, hasTeam }: { paused: boolean; hasTeam: bo
   const godName = useResolvedGodName();
   const agents = useStore((s) => s.agents);
   const feed = useNeedsYou();
-  const [steps] = useState(() => tourSteps(hasTeam));
+  const [steps] = useState(() => tourSteps(hasTeam).filter((s) => s !== 'needs' || feed.count > 0));
   const [at, setAt] = useState(() => Math.min(useStore.getState().firstDay?.tourAt ?? 0, steps.length - 1));
   const step = steps[at];
   const firstMember = agents.find((a) => !a.isGod)?.id;
@@ -194,7 +194,7 @@ export function FirstDayTour({ paused, hasTeam }: { paused: boolean; hasTeam: bo
         <span aria-hidden="true" style={{ position: 'absolute', width: 12, height: 12, background: 'var(--cth-ink)', transform: 'rotate(45deg)', ...caret }} />
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
           <span id="cth-tour-title" style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>{title}</span>
-          <span id="cth-tour-count" style={{ flexShrink: 0, fontFamily: 'var(--cth-font-mono)', fontSize: 11, opacity: 0.7 }}>{counter}</span>
+          <span id="cth-tour-count" style={{ flexShrink: 0, fontFamily: 'var(--cth-font-mono)', fontSize: 12, opacity: 0.7 }}>{counter}</span>
         </div>
         <p id="cth-tour-body" style={{ margin: 0, fontSize: 13, lineHeight: '19px' }}>{body}</p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>

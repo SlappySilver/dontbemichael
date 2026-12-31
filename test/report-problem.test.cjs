@@ -139,22 +139,16 @@ test('a second click while a report starts is ignored; a failed open says so and
   assert.equal((await broken.reporter.report({})).ok, true, 'the next click works');
 });
 
-test('the top bar has a hard to miss Report a problem button and no Beta; Settings has neither', () => {
-  // Value: protects=the button sits where Beta was, is clickable (not a drag handle), carries the public warning for keyboard and screen readers and says when it failed; fails_when=it moves out of the nodrag span, loses aria-description, or Beta returns; why_new=R1, R3, P1, F1; seam=none; no_claim=the look (hand check)
+test('Report a problem is in the menu, with its public warning and its failure said; no Beta anywhere', () => {
+  // Value: protects=the report is one menu away, carries the public warning for keyboard and screen readers and says when it failed; fails_when=it leaves the menu, loses aria-description, or Beta returns; why_new=owner 2026-12-31, simple first; seam=none
   const bar = read('src/renderer/src/shell/TopBar.tsx');
-  const at = (needle) => bar.indexOf(needle);
-  assert.ok(at('<span className="cth-titlebar-nodrag"') < at('<UpdateBadge />') && at('<UpdateBadge />') < at('<ReportProblemButton />') && at('<ReportProblemButton />') < at('<OfficeBreakChip />'),
-    'after the version chip, inside the drag free span');
-  const button = bar.slice(at('function ReportProblemButton'), at('function IconButton'));
-  assert.match(button, /title=\{tip\}\s+aria-description=\{tip\}/);
-  assert.match(button, /const tip = t\('shell\.reportProblemTip'\);/);
-  assert.match(button, /background: 'var\(--cth-lemon\)', color: 'var\(--cth-on-accent\)'/, 'solid amber; coral stays Needs you\'s');
-  assert.match(button, /<Icon name="flag"/);
-  assert.match(button, /window\.cth\.reportProblem\(\)/);
-  assert.match(button, /t\('shell\.reportProblemFailed'\)/);
-  assert.match(button, /<span className="cth-sr-only" aria-live="polite">/);
-  assert.match(button, /disabled=\{state === 'busy'\}/);
-  assert.doesNotMatch(bar, /BetaPill|betaInfo|zIndex: 240/);
+  const menu = read('src/renderer/src/shell/AppMenu.tsx');
+  assert.match(menu, /icon: 'flag', label: problem\.failed \? t\('shell\.reportProblemFailed'\) : t\('shell\.reportProblem'\), tip: t\('shell\.reportProblemTip'\)/);
+  assert.match(menu, /title=\{it\.tip\} aria-description=\{it\.tip\}/);
+  assert.match(menu, /<span className="cth-sr-only" aria-live="polite">/);
+  assert.match(menu, /disabled: problem\.busy/);
+  assert.match(read('src/renderer/src/shell/useReportProblem.ts'), /window\.cth\.reportProblem\(\)/);
+  assert.doesNotMatch(bar + menu, /BetaPill|betaInfo|zIndex: 240/);
   const hero = read('src/renderer/src/components/SettingsHeroCard.tsx');
   assert.doesNotMatch(hero, /BetaPill|reportProblem/);
   assert.match(hero, /settingsHero\.whatsNew/);

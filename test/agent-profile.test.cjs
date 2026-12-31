@@ -56,7 +56,7 @@ test('Profile is the first tab on every agent, and new windows open on it', () =
 
 test('the profile reads the pack card for this office, with sections an owner scans', () => {
   const src = read('src/renderer/src/components/ProfileTab.tsx');
-  assert.match(src, /res\.packs\.find\(\(p\) => p\.pack\.businessType === c\.businessType\)\?\.pack \?\? res\.core/);
+  assert.match(src, /res\.packs\.find\(\(p\) => p\.pack\.businessType === \(officeHasBusiness\(c\) \? c\.businessType : 'makers'\)\)\?\.pack \?\? res\.core/);
   for (const k of ['profile.does', 'profile.asksFirst', 'profile.facts', 'profile.instructions']) assert.ok(src.includes(`t('${k}'`), k);
   assert.match(src, /aria-expanded=\{showInstructions\}/);
   assert.match(src, /<dl style/);

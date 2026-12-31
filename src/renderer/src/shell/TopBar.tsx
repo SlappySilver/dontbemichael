@@ -4,6 +4,8 @@ import { useStore, type FloorView, ACTION_CLOCKING_IN } from '@/store/store';
 import { stillOut } from './clockingIn';
 import { setupCardOn } from '@shared/firstDay';
 import { Icon } from '@/components/Icon';
+import { AppMenu, iconButton } from './AppMenu';
+import { isMac, keyText, viewsOpen } from './shortcuts';
 import { useAppTheme, toggleAppTheme } from '@/design/theme';
 import { notifyThemeChangeAll } from '@/components/terminalPool';
 import { UpdateBadge } from '@/components/UpdateBadge';
@@ -15,12 +17,12 @@ import { AppLockup } from '@/components/AppLockup';
 import { BusinessMenu } from './BusinessMenu';
 
 /**
- * The v2 top bar (branding/DESIGN.md 7.1): lockup, view tabs, then the clock,
- * version, Report a problem, theme, Settings and the Needs you
- * button. It is also the window's drag region; every control opts out with
- * cth-titlebar-nodrag.
+ * The v2 top bar (branding/DESIGN.md 7.1): lockup, the views open so far, then
+ * find, the menu and Needs you while something waits. Simple first (owner,
+ * 2026-12-31): everything else is in the menu. It is also the window's drag
+ * region; every control opts out with cth-titlebar-nodrag.
  */
-export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function TopBar({ onOpenSettings, onFind }: { onOpenSettings: () => void; onFind: () => void }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
 
@@ -40,7 +42,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
         height: 56, minHeight: 56,
         display: 'flex', alignItems: 'center', gap: 10,
         // The macOS traffic lights sit in the top left of a hiddenInset window.
-        paddingInlineStart: 88, paddingInlineEnd: 16,
+        paddingInlineStart: isMac() ? 88 : 21, paddingInlineEnd: 21,
         background: 'color-mix(in srgb, var(--cth-card) 70%, var(--cth-chrome))',
         borderBottom: '1px solid var(--cth-line)',
         userSelect: 'none'
@@ -53,18 +55,14 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <ViewTabs />
       <div style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
         <OpeningStatus />
-        <CloseOfficeButton />
-        <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <span className="cth-titlebar-nodrag" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <UpdateBadge />
-          <ReportProblemButton />
           <OfficeBreakChip />
         </span>
-        <IconButton label={theme === 'dark' ? t('shell.themeLight') : t('shell.themeDark')} onClick={toggleTheme}>
-          {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
-        </IconButton>
-        <IconButton label={t('shell.settings')} onClick={onOpenSettings}>
-          <GearGlyph />
-        </IconButton>
+        <button type="button" className="cth-titlebar-nodrag cth-settings-btn" onClick={onFind} aria-label={t('find.title')} title={`${t('find.title')} (${keyText('K')})`} style={iconButton}>
+          <Icon name="search" size={18 / 16} />
+        </button>
+        <AppMenu dark={theme === 'dark'} onTheme={toggleTheme} onOpenSettings={onOpenSettings} />
         <NeedsYouButton />
       </div>
     </div>
@@ -77,6 +75,7 @@ export function ViewTabs() {
   const { t } = useTranslation();
   const view = useStore((s) => s.floorView);
   const setView = useStore((s) => s.setFloorView);
+  const views = viewsOpen(useStore((s) => s.tools));
   const fileTabs = useStore((s) => s.fileTabs);
   const activeFileTab = useStore((s) => s.activeFileTab);
   const caseStudyOpen = useStore((s) => s.caseStudyOpen);
@@ -113,10 +112,8 @@ export function ViewTabs() {
 
   return (
     <div role="group" aria-label={t('floorView.label')} style={{ display: 'flex', alignItems: 'center', gap: 4, marginInlineStart: 26, flex: '0 1 auto', minWidth: 0, overflow: 'clip', overflowClipMargin: 4 }}>
-      {tab('office', t('floorView.office'))}
-      {tab('tasks', t('floorView.tasks'))}
-      {tab('pulse', t('floorView.pulse'))}
-      {tab('boards', t('floorView.boards'))}
+      {/* One view needs no tabs: they come with the second one (shared/tools.ts). */}
+      {(views.length > 1 || fileTabs.length > 0 || caseStudyOpen) && views.map((v) => tab(v, t(`floorView.${v}`)))}
       {/* Files opened from a reply or a card (docs/designs/open-file-tab.md):
           after a hairline, each a select button and a close button side by
           side. They shrink to fit (DD2); the fixed tabs and Needs you never move. */}
@@ -212,7 +209,7 @@ const countBubble: CSSProperties = {
   minWidth: 18, height: 18, padding: '0 5px', borderRadius: 'var(--cth-r-pill)',
   display: 'inline-grid', placeItems: 'center',
   background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)',
-  fontFamily: 'var(--cth-font-mono)', fontSize: 10.5, fontWeight: 600, lineHeight: 1
+  fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600, lineHeight: 1
 };
 
 /* ── Opening status (DESIGN.md 7.3) ───────────────────────────────────────── */
@@ -248,28 +245,6 @@ export function OpeningStatus() {
       <span>{t(setup ? 'shell.settingUp' : 'shell.opening')}</span>
       {!setup && total > 0 && <span style={{ fontFamily: 'var(--cth-font-mono)' }}>{t('shell.openingCount', { count: total - out, total })}</span>}
     </span>
-  );
-}
-
-/** Close office, in plain sight in the top bar: the same path as Cmd-Q and
- *  the app menu's Close Office (closing time while terminals run, a plain quit
- *  when none do; window.close() left the app windowless in the Dock). */
-export function CloseOfficeButton() {
-  const { t } = useTranslation();
-  return (
-    <button
-      className="cth-titlebar-nodrag"
-      onClick={() => { void window.cth.requestQuit(); }}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 12px 0 10px',
-        border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: 'pointer',
-        background: 'transparent', boxShadow: 'inset 0 0 0 1px var(--cth-line)',
-        fontFamily: 'var(--cth-font-ui)', fontSize: 12.5, color: 'var(--cth-ink-2)'
-      }}
-    >
-      <PowerGlyph />
-      <span>{t('shell.closeOffice')}</span>
-    </button>
   );
 }
 
@@ -326,18 +301,11 @@ export function NeedsYouButton() {
     </span>
   </>);
 
-  // Unknown (launch, before the first read): an empty quiet pill, never a
-  // false "Nothing needs you" (D3).
-  if (state === 'blank') {
-    return slot(<span aria-hidden="true" className="cth-titlebar-nodrag" style={{ ...quietPill, width: 132 }} />);
-  }
-  // Nothing waits: a plain label, not a button (D2).
+  // Not known yet, or nothing waits: nothing to show (owner, 2026-12-31: simple first).
+  if (state === 'blank' || nothingWaits) return slot(null);
+  // Only reports waiting: a quiet pill that opens the board, never coral (14A).
   if (state === 'quiet') {
-    // Only reports waiting: a quiet pill that opens the board, never coral (14A).
-    if (reports > 0) {
       return slot(<button onClick={openBoard} className="cth-titlebar-nodrag" style={{ ...quietPill, border: 'none', fontFamily: 'var(--cth-font-ui)', cursor: 'pointer', color: 'var(--cth-ink-2)' }}>{t('shell.reports', { count: reports })}</button>);
-    }
-    return slot(<span className="cth-titlebar-nodrag" style={quietPill}>{t('shell.nothingNeedsYou')}</span>);
   }
   return slot(
     <button
@@ -397,102 +365,6 @@ export function NeedsYouStrip() {
 }
 
 
-/* ── Icon buttons and glyphs (DESIGN.md 10: outline, 1.75 stroke) ──────────── */
-
-/** The visible tip doubles as the accessible name, so both read in the app's language. */
-/**
- * Report a problem, hard to miss on every view (owner, 2026-10-26: out of
- * Settings, no Beta; docs/designs/report-problem-top-bar.md). Solid amber:
- * coral means "waiting on you" and stays Needs you's. The hover text is a
- * native title (drawn above every layer) and the same words in
- * aria-description, so the public warning reaches keyboard and screen reader
- * users too. Main opens the report and saves a picture of the window.
- */
-function ReportProblemButton() {
-  const { t } = useTranslation();
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; clearTimeout(timer.current); };
-  }, []);
-  const tip = t('shell.reportProblemTip');
-  const report = async () => {
-    setState('busy');
-    let ok = false;
-    try { ok = (await window.cth.reportProblem()).ok; } catch { ok = false; }
-    if (!mounted.current) return;
-    clearTimeout(timer.current);
-    if (ok) { setState('idle'); return; }
-    // The report page didn't open: say so on the button, briefly (F1).
-    setState('failed');
-    timer.current = setTimeout(() => setState('idle'), 2000);
-  };
-  return (
-    <>
-      <button
-        type="button"
-        className="cth-titlebar-nodrag"
-        onClick={() => void report()}
-        disabled={state === 'busy'}
-        title={tip}
-        aria-description={tip}
-        style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 12px',
-          border: 'none', borderRadius: 'var(--cth-r-pill)', cursor: state === 'busy' ? 'default' : 'pointer',
-          fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
-          background: 'var(--cth-lemon)', color: 'var(--cth-on-accent)'
-        }}
-      >
-        <Icon name="flag" size={13 / 16} />
-        {/* Both words share one cell, so the button keeps the wider one's width. */}
-        <span style={{ display: 'inline-grid' }}>
-          {[t('shell.reportProblem'), t('shell.reportProblemFailed')].map((w, i) => (
-            <span key={i} style={{ gridArea: '1 / 1', visibility: i === (state === 'failed' ? 1 : 0) ? 'visible' : 'hidden' }}>{w}</span>
-          ))}
-        </span>
-      </button>
-      <span className="cth-sr-only" aria-live="polite">{state === 'failed' ? t('shell.reportProblemFailed') : ''}</span>
-    </>
-  );
-}
-
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      className="cth-titlebar-nodrag cth-settings-btn cth-tip"
-      onClick={onClick}
-      data-tip={label}
-      aria-label={label}
-      style={{
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        width: 32, height: 32, padding: 0, border: 'none', borderRadius: 'var(--cth-r-md)',
-        background: 'transparent', color: 'var(--cth-ink-2)', cursor: 'pointer'
-      }}
-    >{children}</button>
-  );
-}
-
-function Glyph({ children, size = 18 }: { children: ReactNode; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>
-  );
-}
-function MoonGlyph() { return <Glyph><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></Glyph>; }
-function SunGlyph() {
-  return <Glyph><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></Glyph>;
-}
-function GearGlyph() {
-  return (
-    <Glyph>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-    </Glyph>
-  );
-}
-function PowerGlyph() { return <Glyph size={15}><path d="M12 3v8" /><path d="M6.3 6.6a8 8 0 1 0 11.4 0" /></Glyph>; }
 export function ChevronGlyph({ rotate = 0 }: { rotate?: number }) {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}

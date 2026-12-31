@@ -64,13 +64,15 @@ test('a fifth person opens a second pod; past the ring the view goes compact', (
   const plan = L.planStudio(five);
   assert.equal(plan.pods.length, 2);
   assert.deepEqual(plan.pods.map((p) => p.members.length), [4, 1]);
-  const many = Array.from({ length: 40 }, (_, i) => ({ id: `a${i}`, character: 'x', description: 'Makes the tea' }));
+  const many = Array.from({ length: 61 }, (_, i) => ({ id: `a${i}`, character: 'x', description: 'Makes the tea' }));
   assert.equal(L.planStudio(many).compact, true);
-  // Nine department pods fit the ring (owner, 2026-10-03); a tenth pod does not.
+  // Fifteen pods fit the floor (owner, 2026-12-31: the office must not vanish as the team grows).
   const nineDepts = ['Sales', 'Support', 'Finance', 'Marketing', 'HR', 'IT', 'Inventory', 'Admin', 'Tea'].map((d, i) => ({ id: `d${i}`, character: 'x', description: d }));
   assert.equal(L.planStudio(nineDepts).compact, false, 'every kind of department has a slot');
-  const tenPods = [...nineDepts, ...Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, character: 'x', description: 'Sales rep' }))];
-  assert.equal(L.planStudio(tenPods).compact, true, 'more pods than slots');
+  const sales = (n) => [...nineDepts, ...Array.from({ length: n }, (_, i) => ({ id: `s${i}`, character: 'x', description: 'Sales rep' }))];
+  assert.equal(L.planStudio(sales(4)).compact, false, 'ten pods keep the floor');
+  assert.equal(L.planStudio(sales(27)).compact, false, 'fifteen pods');
+  assert.equal(L.planStudio(sales(28)).compact, true, 'more pods than slots');
 });
 
 test('an office with one person in every department keeps the studio, Operations and the team pod included', () => {
@@ -85,7 +87,7 @@ test('an office with one person in every department keeps the studio, Operations
   assert.equal(withTeam.compact, false);
   assert.deepEqual([withTeam.pods.find((p) => p.dept === 'team').slot.x, withTeam.pods.find((p) => p.dept === 'team').slot.y], [1257, 1263], 'the team pod has its own slot, front');
   assert.equal(new Set(withTeam.pods.map((p) => `${p.slot.x},${p.slot.y}`)).size, withTeam.pods.length, 'no shared slots');
-  assert.equal(L.MAX_RING_DEPARTMENTS, 9);
+  assert.equal(L.MAX_RING_DEPARTMENTS, 15);
 });
 
 test('the layout\'s card box above a pod is anchored by its bottom edge (dbm6: the stage no longer opens a card at its slot; layout still keeps helpers clear of this box)', () => {

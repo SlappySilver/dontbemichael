@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format is based on
 
 Virtual Office (called Don't Be Michael until 0.10.0) keeps its own version line, starting at 0.0.1.
 
+## [0.11.0] (2026-12-31)
+
+### Added
+- **The app starts simple and opens up as you use it.** A new office shows the floor, Michael and what needs you. Tasks, Changes, Boards and Pulse appear when there is something in them. Settings, General, Show everything turns it all on at once.
+- **Find anything with Ctrl+K**: people, tasks, screens and settings, or type a question to hand it to Michael. More shortcuts: Ctrl+1 to 5 for the tabs, Ctrl+J to talk to Michael, Ctrl+, for Settings.
+- **Changes shows what your team changed in a project's files**, from git: work not committed yet, or any of the last 30 commits.
+- **Setup asks where your code is** and makes it your first project. People hired to build things work in that folder.
+
+### Changed
+- **Michael does the hiring, and asks you first.** When the work needs someone new, a card on Needs you says who and why. Nobody joins until you approve. The Hire button, the crew picker and links to them are gone.
+- **One menu in the top bar** holds Settings, light and dark, Report a problem, Close office and the version.
+- **The office floor stays for bigger teams**: up to 15 cubicles and 60 people, instead of 9 and 36.
+- **Text is bigger**: nothing in the app is under 12 px, except labels on the floor (11).
+- Panels show Profile and Work first; More opens the rest. Settings does the same, and Save shows only when there is something to save.
+- New offices start with the hourly standup off. Turn it on in the Office schedule.
+
+### Fixed
+- **Michael's profile described a business team** in an office that has no business.
+- With the chat open, Michael moves up so the chat does not cover him.
+
 ## [0.10.0] (2026-12-21)
 
 ### Added

@@ -379,7 +379,7 @@ Rules:
 | `t-ui` | 13 / 18 | 400 to 600 | Base UI: tabs, buttons, inputs, body |
 | `t-read` | 14 / 22 | 400 | Long text boxes in a wide panel only (what a person handles, their work style), and the wide 1:1's questions and replies (§7.19); read only text under a field label is `ink-2` |
 | `t-body` | 12 / 16.5 | 400 | Card body text, Michael's questions, descriptions |
-| `t-meta` | 11 / 15 | 400 to 600 | Captions, chips, meta lines, hints |
+| `t-meta` | 12 / 15 | 400 to 600 | Captions, chips, meta lines, hints |
 | `t-micro` | 10 / 13 | 600 | Uppercase micro labels, status pills, badges |
 
 Floor: nothing below 10 px, and 10 px only for uppercase micro labels, pills and
@@ -423,6 +423,21 @@ a pill or badge elsewhere that needs `t-micro` carries a `style-guard: micro` co
 
 ## 5. Spacing and layout
 
+### 5.0 Simple first, golden ratio [App]
+
+The owner's two rules (2026-12-31). They win over anything below that disagrees.
+
+- **Simple first, complexity second.** A new office shows the floor, Michael and what needs
+  the owner, with as little text as works. Every other tool opens with use and then stays
+  open (`src/shared/tools.ts`): Tasks with the first task, Changes with the first project,
+  Boards with the first board, Pulse after 5 finished tasks, the rest of a panel's tabs with
+  **More**, the rest of Settings with **More settings**. Settings, General, **Show
+  everything** opens all of it. Find (Ctrl+K) reaches every tool from the first day.
+- **Golden ratio (1.618).** Split a screen 38.2 to 61.8 (the right column and the stage, a
+  list and its page, setup's chat and the office). Space new work in 5, 8, 13, 21, 34, 55.
+  Dialogs are golden rectangles: 610 × 377, 987 × 610.
+- No text in the app is under 12 px; labels drawn on the floor may be 11.
+
 ### 5.1 Grid [Both]
 
 4 px base. Spacing tokens: `s-1` 4, `s-2` 8, `s-3` 12, `s-4` 16, `s-5` 20, `s-6` 24,
@@ -449,8 +464,8 @@ One window, four regions. Nothing else is permanent.
 |---|---|---|
 | Top bar | 56 px, ground `chrome` under `card` at 70% | §7.1 |
 | Stage | Fills | The current view (§7.2): Office (studio, §8), Tasks (§7.20), Pulse (§7.27), Who talks to whom (§7.22) |
-| Right column | 420 px default, 320 min, 1200 max and never closer than 360 px to the window's left edge, drag to resize (SidebarSplitter, double click resets to 420; its grip shows only on hover); a person's or Michael's panel can also open wide in the center (§7.6) | Closed by default: while nothing waits and nobody is open the column is not there and the office takes the window (`bleed` 0, no splitter). Otherwise the Needs you board, the selected person's panel or Michael's panel (§7.6). Work tab widens it to 480. It has no ground of its own (owner, 2026-09-30: a panel behind cards is a layer too many): the Needs you heading and cards, and the person and Michael panels (cards themselves), sit straight on the stage, which runs on underneath (`StudioStage` `bleed`); the scene still fits the space left of it |
-| Bottom bar | 50 px tall, floats 24 px left, 22 px right and 26 px above the stage's bottom edge | Talk to Michael composer, next job chip and Hire (§7.19) |
+| Right column | 38.2% of the window by default (377 to 610 px), 320 min, 1200 max and never closer than 360 px to the window's left edge, drag to resize (SidebarSplitter, double click resets to 420; its grip shows only on hover); a person's or Michael's panel can also open wide in the center (§7.6) | Closed by default: while nothing waits and nobody is open the column is not there and the office takes the window (`bleed` 0, no splitter). Otherwise the Needs you board, the selected person's panel or Michael's panel (§7.6). Work tab widens it to 480. It has no ground of its own (owner, 2026-09-30: a panel behind cards is a layer too many): the Needs you heading and cards, and the person and Michael panels (cards themselves), sit straight on the stage, which runs on underneath (`StudioStage` `bleed`); the scene still fits the space left of it |
+| Bottom bar | 50 px tall, floats 24 px left, 22 px right and 26 px above the stage's bottom edge | Talk to Michael composer and next job chip (§7.19) |
 
 Rules:
 
@@ -516,18 +531,23 @@ Names in parentheses are today's components that the v2 component replaces or re
 
 ### 7.1 Top bar
 
-Left to right: lockup (§1.5, 26 px mark); the business menu (BusinessMenu: the open
-business's name as a quiet menu button, capped at 220 px, listing every business with its
-state and Add a business; docs/designs/separate-businesses.md DT1); view tabs (§7.2); then, pushed right: clock
-pill (§7.3), version chip (§7.4), Report a problem (a solid `lemon` pill, `on-accent` text, 28 px high, 12/600 with a flag icon; its hover text is a native title and `aria-description`, and it reads "Couldn't open" for 2 s if the report page fails; docs/designs/report-problem-top-bar.md), icon buttons (theme, Settings; focus mode hidden in this build, `SHOW_FOCUS_MODE`; 32 × 32,
-`r-md`, `ink-2` icons, hover fills `card` with a `line` border), and the Needs you button
-(§7.5). The bar is a drag region; interactive children are `no-drag`. Coral stays Needs
-you's alone ("waiting on you"); Report a problem uses `lemon`. The bar itself has no
-layer, so the update badge's cards keep competing at 400.
+Left to right: lockup (§1.5); the business menu (BusinessMenu: the open business's name as
+a quiet menu button, capped at 220 px, listing every business with its state and Add a
+business; docs/designs/separate-businesses.md DT1); view tabs (§7.2) once there is more
+than one view; then, pushed right: the opening status, the update badge only while an
+update wants something, the break chip, Find (`search`, Ctrl+K), one menu (Settings, light
+or dark, Report a problem, Close office, the version) and Needs you (§7.5) only while
+something waits. Icon buttons are 34 px, `r-md`, `ink-2`. The left inset is 21 px, and 88
+on a Mac for the window's own buttons. The bar is a drag region; interactive children are
+`no-drag`. Coral stays Needs you's alone.
+
+Shortcuts (`shell/shortcuts.ts`; Cmd on a Mac): Ctrl+K find, Ctrl+1 to 5 the tabs on show,
+Ctrl+J talk to Michael, Ctrl+, Settings. A terminal with the keyboard keeps
+its keys.
 
 ### 7.2 View tabs (TopBar)
 
-Office, Tasks, Pulse (§7.27), Who talks to whom, then any **file tabs** (docs/designs/open-file-tab.md).
+Office, Tasks, Changes, Pulse (§7.27), Boards, each once it is open (§5.0), then any **file tabs** (docs/designs/open-file-tab.md).
 Tab: `t-ui` 500, `ink-2`, padding 7 × 13, `r-md`.
 Active: `ink` fill, white text (dark mode: `ink` fill `#ECEAF4`, text `#14131C`). No tab
 carries a count: the Needs you button (§7.5) is the one coral number, what is waiting on
@@ -712,7 +732,7 @@ under an Office stops card when one shows, counted in the Needs you button.
 | Kind | Fill | Text | Border | Use |
 |---|---|---|---|---|
 | Primary | `ink` | white | none | The main action in a card or dialog ("Reply", "Approve", "Save", "Send") |
-| Secondary | `card` | `ink` | 1 px `line-2` | Other actions ("Decline", "Open Mailboxes", "Hire", "Edit") |
+| Secondary | `card` | `ink` | 1 px `line-2` | Other actions ("Decline", "Open Mailboxes", "Edit") |
 | Quiet | none | `ink-2` | none | Tertiary links in a row ("Earlier answers", "change") |
 | Coral | `coral-strong` | white | none | Only the Needs you button, and Reset & start over inside the Danger zone card (owner, 2026-10-02). Never a general CTA |
 
@@ -917,6 +937,7 @@ gaps, a 1 px `line` rule under the row. Arrow keys, Home and End move focus; RTL
 When the labels overflow a narrow panel the row scrolls sideways with no scrollbar: the
 mouse wheel moves it, and each edge with tabs hidden past it fades out over 28 px.
 
+- Profile and Work show first; **More** at the end of the row opens the others for good (§5.0).
 - Person: **Profile, Access, Messages, Memory, Work**. Traces, Git and IDE stay behind
   their build flags and append after Work when on.
 - Michael: **Profile, Access, Work, Office schedule, Memory, Advanced**, plus **History**
@@ -1130,9 +1151,9 @@ covered.
   and reply target and takes focus at the end of the text.
 - **Next job chip**: calendar icon, "Next:" `ink-2`, mono time 600, job and person.
   `card`, `line`, `r-lg`, 40 px tall. Click opens Office schedule.
-- **Hire**, pushed right: secondary "Hire" with a plus (opens the hire wizard). No pack
-  caption beside it (owner, 2026-10-03: a bare caption among card chips looked orphaned);
-  each job in the hire wizard carries its pack's name.
+- No Hire button anywhere (owner, 2026-12-31): Michael does the hiring and asks first, with a
+  card on Needs you ("Can I hire a new Tester?", his reason in one or two sentences, Decline
+  and Approve, `HireRequestCards`). Nobody joins before Approve.
 
 ### 7.20 Tasks view (TasksKanban)
 
@@ -1311,9 +1332,8 @@ Centered overlay over the stage (never over the right column), 528 px wide, `r-2
   (§7.23), and Michael writes the owner a "Your first minute" report card on Needs you
   (§7.8). A screen reader hears the start once, each row as it checks off, and "All set";
   never a count.
-- **No team yet**: the platform with Michael's pod only, a centered card "Your office is
-  empty" and a primary "Hire" button. Not when Michael's engine never started: that is his
-  own amber card, with the reason and Start again.
+- **No team yet**: the platform with Michael's pod only, drawn large. When Michael's engine
+  never started: his own amber card, with the reason and Start again.
 - **Needs you empty**: there is no empty board. With nothing waiting the column is closed
   (§7.6); the one line of Office humor lives in the board's "All clear." moment.
 - **Office folder missing** and **GPU or render failure** keep their dedicated screens,
@@ -1379,6 +1399,8 @@ wrong on this screen.", and a primary Reload button under it, on the page backgr
 of a blank window. Nothing else: no stack, no codes (they go to the log).
 
 ### 7.26 Settings and the hire wizard
+
+The wizard opens only for a hire someone shared as a link (owner, 2026-12-31).
 
 Keep every section, control and save rule from v1 (see the functional map in
 `docs/designs/studio-home.md`), restyled with §7.7 buttons and §7.23 dialogs. Every Settings
@@ -1967,8 +1989,10 @@ someone still clocking in.
   slot every day (front desk, marketing, support, sales, finance, IT, people, then
   operations front left and the team pod front, its card toward Michael; owner,
   2026-10-03). A second pod for a busy department takes any free slot.
-- More pods than slots, or more than 28 people, switches the Office view to a compact grid
-  of label cards grouped by department, with the same states and badges.
+- From 10 to 15 pods they stand in tidy rows on the same floor (`PACKED` in layout.ts), each
+  department in the free place nearest its usual one.
+- More than 15 pods, or 60 people, switches the Office view to a compact grid of label
+  cards, Michael first, grouped by department, with the same states and badges.
 - A department is read from the job card a person was hired with, then their character's
   usual job, then the start of their role line; anything else sits in the team pod.
 - One person (Michael only): the platform with the glass pod alone.

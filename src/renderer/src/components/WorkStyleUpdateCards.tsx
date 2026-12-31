@@ -122,7 +122,7 @@ export function WorkStyleUpdateCards({ offers, look, hiddenIds, fold }: {
             } />
             <FoldBody open={f.open} pin={f.pin}>
             {failed === id && (
-              <div role="alert" style={{ fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('schedulesSection.saveFailed')}</div>
+              <div role="alert" style={{ fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t('schedulesSection.saveFailed')}</div>
             )}
             {started ? (
               <JobChangeReview

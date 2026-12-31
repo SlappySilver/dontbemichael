@@ -50,5 +50,5 @@ const card: CSSProperties = {
 };
 const personChip: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 5, height: 22, padding: '0 9px 0 3px', borderRadius: 'var(--cth-r-pill)',
-  background: 'var(--cth-neutral-soft)', fontSize: 11.5, fontWeight: 600, color: 'var(--cth-ink-2)'
+  background: 'var(--cth-neutral-soft)', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-2)'
 };

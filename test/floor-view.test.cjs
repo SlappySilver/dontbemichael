@@ -50,7 +50,7 @@ test('the office pauses while the board covers it, and its whiteboard opens the 
  */
 test('the Tasks tab carries no count; Needs you is the one number for the owner', () => {
   const src = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(src, /tab\('tasks', t\('floorView\.tasks'\)\)/);
+  assert.match(src, /views\.map\(\(v\) => tab\(v, t\(`floorView\.\$\{v\}`\)\)\)/);
   assert.doesNotMatch(src, /useTaskCounts/);
   assert.doesNotMatch(src, /blockedTitle/);
 });
@@ -84,7 +84,7 @@ test('the floor has a BOARDS view, remembered like the others; a saved graph vie
   const old = freshRun({ 'cth.floorView': 'graph' }, `return { first: store.getState().floorView, last: store.getState().lastFixedView };`);
   assert.deepEqual(old, { first: 'office', last: 'office' }, 'Who talks to whom is gone; its saved view opens the office');
   assert.match(read('src/renderer/src/App.tsx'), /\{floorView === 'boards' && <BoardsView \/>\}/);
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /tab\('boards', t\('floorView\.boards'\)\)/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /views\.map\(\(v\) => tab\(v, t\(`floorView\.\$\{v\}`\)\)\)/);
   assert.doesNotMatch(read('src/renderer/src/App.tsx'), /MemoryGraphPanel|'graph'/);
   assert.doesNotMatch(read('src/renderer/src/components/CommandCenterPanel.tsx'), /'graph'/);
 });
@@ -193,7 +193,7 @@ test('the case study opens as one tab, is never saved, waits while sending, and 
   assert.deepEqual(r.closed, ['tasks', false], 'closing goes back to the last view');
   const app = read('src/renderer/src/App.tsx');
   assert.match(app, /\{caseStudyOpen && \([\s\S]{0,300}display: floorView === 'case-study' \? 'flex' : 'none'[\s\S]{0,120}<CaseStudyScreen \/>/, 'mounted while open, shown on its tab');
-  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'file' \|\| floorView === 'case-study';/);
+  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'changes' \|\| floorView === 'file' \|\| floorView === 'case-study';/);
   const bar = read('src/renderer/src/shell/TopBar.tsx');
   assert.match(bar, /\{caseStudyOpen && \(\(\) => \{[\s\S]{0,200}const on = view === 'case-study';/);
   assert.match(bar, /onClick=\{closeCaseStudy\}\s*disabled=\{caseStudyBusy\}/);

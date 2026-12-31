@@ -5,8 +5,10 @@ import type { WhatsAppAccount } from '../shared/whatsapp';
 import type { GoogleAccount } from '../shared/google';
 import type { CompanyProfile } from '../shared/companyProfile';
 import type { FloorSpots } from '../shared/floorSpots';
+import { cleanTools, type Tool } from '../shared/tools';
 import { cleanProjects, type OfficePurpose, type Project } from '../shared/projects';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
+import type { HireRequest } from '../shared/officeControl';
 import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
 import { app } from 'electron';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -94,8 +96,9 @@ export const OPS_STANDUP_BUILT_IN_FOCUSES: readonly string[] = [
 
 /** The built-in hourly ops standup. A schedule says when and which job
  *  (owner, 2026-09-25): the label names the job, and what Michael covers at a
- *  standup is its focus area (OPS_STANDUP_FOCUS), sent with each run. Shipped
- *  enabled; users can toggle it off in the Command Center. */
+ *  standup is its focus area (OPS_STANDUP_FOCUS), sent with each run. A new
+ *  office starts with it off (owner, 2026-12-31: simple first); the Office
+ *  schedule turns it on. */
 export const OPS_STANDUP_MISSION: ScheduledMission = {
   id: 'ops-standup',
   label: 'Hourly ops standup',
@@ -103,7 +106,7 @@ export const OPS_STANDUP_MISSION: ScheduledMission = {
   to: 'god',
   body: '',
   focus: OPS_STANDUP_FOCUS,
-  enabled: true
+  enabled: false
 };
 
 /** Company foundations check (office-foundations.md, eng D3): once a week,
@@ -281,6 +284,8 @@ export interface HarnessConfig {
   phoneView?: boolean;
   /** Where the owner dragged each cubicle to, per office (src/shared/floorSpots.ts). Missing = default spots. */
   floorSpots?: FloorSpots;
+  /** The tools open so far, beyond the simple start (src/shared/tools.ts). */
+  tools?: Tool[];
   /** The owner's data classes that differ from the seeded defaults
    *  (shared/dataClasses.ts): what the team may send to Research. */
   dataClasses?: Partial<Record<DataClassId, DataClassSetting>>;
@@ -385,6 +390,8 @@ export interface HarnessConfig {
   /** Schedule changes agents asked for, waiting for the owner in ASK ME. An
    *  agent never changes a schedule itself (owner, 2026-09-25). */
   scheduleRequests?: ScheduleRequest[];
+  /** People Michael asked to hire, waiting for the owner on Needs you. */
+  hireRequests?: HireRequest[];
   /** One-time guard: has the built-in hourly ops standup been seeded into an
    *  existing install's missions? Prevents re-adding it after a user deletes it. */
   opsStandupSeeded?: boolean;
@@ -809,6 +816,7 @@ export function writeConfig(patch: Partial<HarnessConfig>): HarnessConfig {
       .filter((r) => r && !seen.has(r) && (seen.add(r), true));
   }
   if ('projects' in patch) next.projects = cleanProjects(patch.projects);
+  if ('tools' in patch) next.tools = cleanTools(patch.tools);
   // The HIVE HOME needs the exact same treatment as registeredRepos above, and for
   // years it did not get it (#140). Onboarding SUGGESTS `~/HarnessAgents` and the
   // field is free text, so the common path — accept the default, press Finish —

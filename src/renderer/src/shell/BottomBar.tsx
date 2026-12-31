@@ -19,7 +19,7 @@ import { useDockCentered } from '@/hooks/useCenter';
 
 /**
  * The v2 bottom bar (branding/DESIGN.md 7.19), floating over the stage: brief
- * Michael, see the next scheduled job, and hire. The composer queues into
+ * Michael and see the next scheduled job. The composer queues into
  * Michael's terminal exactly like the composer on his Work tab: same store
  * queue, same draft, same attachment convention.
  */
@@ -34,7 +34,6 @@ export function BottomBar() {
           long message grows the composer upward. */}
       <div style={{ height: 50, display: 'flex', alignItems: 'center', gap: 14 }}>
         <NextJobChip />
-        <HireButton />
       </div>
     </div>
   );
@@ -195,23 +194,23 @@ function TalkToMichael() {
       </button>
       <div style={{ flex: 1, minWidth: 0, alignSelf: 'center', display: 'flex', flexDirection: 'column', gap: 4 }}>
         {replyTo && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--cth-ink-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--cth-ink-3)' }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('dock.replyingTo', { text: `\u2068${replyTo.text}\u2069` })}</span>
             <button onClick={() => setReplyTo(null)} aria-label={t('dock.cancelReply')} title={t('dock.cancelReply')} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontSize: 13, width: 28, height: 28, display: 'grid', placeItems: 'center', padding: 0, flexShrink: 0 }}>✕</button>
           </div>
         )}
-        {sendFailed && <div role="alert" style={{ fontSize: 11, color: 'var(--cth-ink-2)' }}>{Array.isArray(sendFailed) ? t('dock.filesNotCopied', { files: sendFailed.join(', '), godName }) : t('dock.notSentNow')}</div>}
+        {sendFailed && <div role="alert" style={{ fontSize: 12, color: 'var(--cth-ink-2)' }}>{Array.isArray(sendFailed) ? t('dock.filesNotCopied', { files: sendFailed.join(', '), godName }) : t('dock.notSentNow')}</div>}
         {attachments.length > 0 && (
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             {attachments.map((a) => (
               <span key={a.path} style={{
                 display: 'inline-flex', alignItems: 'center', gap: 4, height: 20, padding: '0 3px 0 8px',
-                borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', fontSize: 11, color: 'var(--cth-ink-2)'
+                borderRadius: 'var(--cth-r-pill)', background: 'var(--cth-neutral-soft)', fontSize: 12, color: 'var(--cth-ink-2)'
               }}>
                 {a.name}
                 <button onClick={() => setAttachments((p) => p.filter((x) => x.path !== a.path))}
                   aria-label={t('shell.removeAttachment', { name: a.name })}
-                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontSize: 10 }}>✕</button>
+                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-3)', fontSize: 12 }}>✕</button>
               </span>
             ))}
           </div>
@@ -304,7 +303,7 @@ function TalkToMichael() {
               position: 'absolute', top: -8, insetInlineEnd: -8, minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--cth-r-pill)',
               background: waiting ? 'var(--cth-coral-strong)' : 'var(--cth-indigo)', color: waiting ? 'var(--cth-on-coral)' : 'var(--cth-on-indigo)',
-              fontFamily: 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600, boxShadow: '0 0 0 2px var(--cth-card)'
+              fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600, boxShadow: '0 0 0 2px var(--cth-card)'
             }}>{count}</span>
           )}
         </button>
@@ -360,7 +359,7 @@ function NextJobChip() {
       pointerEvents: 'auto', height: 40, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 8,
       maxWidth: 360, border: 'none', borderRadius: 'var(--cth-r-lg)', cursor: 'pointer',
       background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line), var(--cth-shadow-sm)',
-      fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, color: 'var(--cth-ink-2)', whiteSpace: 'nowrap'
+      fontFamily: 'var(--cth-font-ui)', fontSize: 12, color: 'var(--cth-ink-2)', whiteSpace: 'nowrap'
     }}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" />
@@ -369,25 +368,5 @@ function NextJobChip() {
       <span style={{ fontFamily: 'var(--cth-font-mono)', fontWeight: 600, color: 'var(--cth-ink)' }}>{time}</span>
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{best.who ? `${best.who}, ${best.label}` : best.label}</span>
     </button>
-  );
-}
-
-/** The Hire button, pushed right (opens the hire wizard). Which pack a job
- *  comes from shows on each job in the wizard, not here (owner, 2026-10-03:
- *  the pack caption beside Hire looked awkward). */
-function HireButton() {
-  const { t } = useTranslation();
-  return (
-    <div style={{ marginInlineStart: 'auto', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
-      <button onClick={() => useStore.getState().setAddAgentOpen(true)} style={{
-        height: 32, padding: '0 13px', display: 'inline-flex', alignItems: 'center', gap: 6,
-        border: 'none', borderRadius: 10, cursor: 'pointer',
-        background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2), var(--cth-shadow-sm)',
-        fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink)'
-      }}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        {t('shell.hire')}
-      </button>
-    </div>
   );
 }

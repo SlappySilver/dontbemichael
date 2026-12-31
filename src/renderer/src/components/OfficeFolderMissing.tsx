@@ -138,7 +138,7 @@ export function OfficeFolderMissing({ config }: { config: HarnessConfig }) {
                       {folderName(h)}
                     </div>
                     <div style={{
-                      fontFamily: 'var(--cth-font-mono)', fontSize: 11.5, color: 'var(--cth-ink-3)',
+                      fontFamily: 'var(--cth-font-mono)', fontSize: 12, color: 'var(--cth-ink-3)',
                       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', direction: 'rtl', textAlign: 'left'
                     }}>{h}</div>
                   </div>

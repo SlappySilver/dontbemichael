@@ -99,6 +99,9 @@ export function UpdateBadge() {
   const steps = installSteps(window.cth.platform ?? 'darwin', t);
   const INK = 'var(--cth-ink-900)';
 
+  // Up to date: the version is in the menu, and this says nothing.
+  if (view.tone === 'idle' && !view.busy && !busy && !checkedOk && !started) return null;
+
   return (
     <span
       style={{ position: 'relative', display: 'inline-flex' }}
@@ -157,7 +160,7 @@ export function UpdateBadge() {
           {t('updateBadge.hoverBody')}
         </div>
         <div style={{
-          marginTop: 8, fontFamily: 'var(--cth-font-mono, monospace)', fontSize: 9,
+          marginTop: 8, fontFamily: 'var(--cth-font-mono, monospace)', fontSize: 12,
           letterSpacing: '.18em', textTransform: 'uppercase', color: 'var(--cth-ink-500)'
         }}>{t('updateBadge.onOs', { os: steps.os })}</div>
         <ol style={{ margin: '4px 0 0', paddingLeft: 18, color: 'var(--cth-ink-700)' }}>

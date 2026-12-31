@@ -1,28 +1,15 @@
 {
   "crews": {
-    "title": "Crews",
-    "hint": "Hire a whole group in one go. They join the team but don't start yet.",
     "name": {
       "app": "Build an app",
       "website": "Make a website",
       "design": "Design something",
       "automate": "Automate something",
       "game": "Make a game or mod"
-    },
-    "project": "Works on",
-    "noProject": "No project",
-    "covered": "{{name}}, already on your team",
-    "hire": "Hire this crew",
-    "join": "Put this crew on {{project}}",
-    "hired_one": "{{count}} added. Nobody has started yet.",
-    "hired_other": "{{count}} added. Nobody has started yet.",
-    "joined": "{{names}} can now work in {{project}}'s folder from their next start.",
-    "noCard": "The maker jobs are missing from this build.",
-    "noFolder": "Add a project first, so the crew has a folder to work in.",
-    "notSaved": "Couldn't put the crew on the project. Try again."
+    }
   },
   "projects": {
-    "intro": "Projects are work with a folder and a goal. Put a crew on a project from the hire screen, and they work in its folder.",
+    "intro": "Projects are work with a folder and a goal. People hired to build things work in its folder.",
     "none": "No projects yet.",
     "name": "Project name",
     "namePlaceholder": "My website",
@@ -62,7 +49,8 @@
     "restarting": "restarting…",
     "add": "add",
     "clear": "Clear",
-    "ok": "OK"
+    "ok": "OK",
+    "more": "More"
   },
   "commandBar": {
     "send": "send"
@@ -294,7 +282,6 @@
     "changeHomeTitle": "Change office folder",
     "resetTitle": "Erase this office?",
     "resetMemoryTitle": "Reset your team's memory?",
-    "close": "Close",
     "change": "Change…",
     "apply": "Applying…",
     "moveAndRestart": "Move & restart",
@@ -441,7 +428,10 @@
     "saved": "Saved",
     "saving": "Saving…",
     "unsavedChanges": "Unsaved changes",
-    "unsavedWarning": "You have unsaved settings. Close anyway and lose them?"
+    "unsavedWarning": "You have unsaved settings. Close anyway and lose them?",
+    "more": "More settings",
+    "showEverything": "Show everything",
+    "showEverythingTip": "The app starts simple, and tools appear as you use it. This shows all of them now."
   },
   "commandCenter": {
     "deliveryPaused": "paused",
@@ -781,8 +771,8 @@
       "both": "Both a business and projects"
     },
     "team": {
-      "introProjects": "Start with {{godName}} and the makers crew, who build things in your project's folder. You can hire more later.",
-      "intro": "Suggested for {{pack}}. Pick whoever you want, and you can hire more later.",
+      "introProjects": "Start with {{godName}} and the makers crew, who build things in your project's folder. {{godName}} can suggest more people later.",
+      "intro": "Suggested for {{pack}}. Pick whoever you want. {{godName}} can suggest more later.",
       "introTip": "{{godName}} hands each job to the right person on your team. Your team remembers what you tell them, asks before posting online or spending money, and you see all their work on one screen.",
       "introOther": "Start with {{godName}} and Oscar. Once your office is running, {{godName}} will ask you a few questions and suggest who else to hire.",
       "folderLineProjects": "The crew works in {{folder}}. {{godName}} keeps the plans in {{root}}.",
@@ -863,7 +853,8 @@
         "freedom": "When we work, should we just get on with it, or check with you before we change files or run commands? You can change this later in Settings.",
         "freedomResuming": "Welcome back. Should we just get on with work, or check with you before we change files or run commands?",
         "claude": "Last thing. I run on Claude Code, with your own Claude account. If it isn't on this computer I'm installing it now. Working all day uses a lot of your plan, so a Max plan suits it best.\n\nOnce this is ready, open the office. I'll be the only one there, and I'll bring people in when you have work for them.",
-        "claudeResuming": "I run on Claude Code, with your own Claude account. If it isn't on this computer I'm installing it now. Once this is ready, open the office and your team comes back in with me."
+        "claudeResuming": "I run on Claude Code, with your own Claude account. If it isn't on this computer I'm installing it now. Once this is ready, open the office and your team comes back in with me.",
+        "code": "Where's your code? Pick the folder and the team will work in it."
       },
       "kinds": {
         "business": "I run a business",
@@ -894,7 +885,8 @@
       "noNameYet": "No name yet",
       "chooseFolder": "Choose a folder",
       "change": "{{answer}}. Change this answer",
-      "changeTip": "Change this answer"
+      "changeTip": "Change this answer",
+      "noCodeYet": "Nothing yet"
     }
   },
   "office": {
@@ -1480,7 +1472,8 @@
     "tasks": "Tasks",
     "boards": "Boards",
     "tasksIntro": "Every job the team has, by stage. A ? means it waits on you: answer it on Needs you. Click a card for the details.",
-    "pulse": "Pulse"
+    "pulse": "Pulse",
+    "changes": "Changes"
   },
   "boards": {
     "empty": "Boards appear here when a manager uses helpers on a job.",
@@ -1975,7 +1968,6 @@
   "shell": {
     "reports": "Reports: {{count}}",
     "needsYou": "Needs you",
-    "nothingNeedsYou": "Nothing needs you",
     "needsYouInfo": "{{godName}} asks you only when he can't settle something himself. Answer here and the work carries on.",
     "michaelStopped": "{{godName}} isn't running. Your answers wait until {{godName}} starts again.",
     "answersWait": "Your answers open when everyone's in.",
@@ -2002,17 +1994,18 @@
     "attach": "Attach files",
     "removeAttachment": "Remove {{name}}",
     "next": "Next:",
-    "hire": "Hire",
-    "restoreTitle": "Last session's team is not back yet",
     "restoreAll": "Bring back all {{count}}",
     "restoring": "Bringing your team back...",
     "dismiss": "Leave {{name}} out",
-    "noAgentTitle": "Your office is empty",
-    "noAgentBody": "Hire your first team member to get started.",
     "send": "Send",
     "minimizeColumn": "Minimize Needs you",
     "railOpen": "Open Needs you",
-    "railOpenCount": "Open Needs you, {{count}} waiting"
+    "railOpenCount": "Open Needs you, {{count}} waiting",
+    "menu": "Menu",
+    "version": "Version {{version}}",
+    "restoreTitle_one": "{{count}} person is not back yet",
+    "restoreTitle_other": "{{count}} people are not back yet",
+    "restoreChoose": "Choose"
   },
   "studio": {
     "summary": "{{count}} people in the office",
@@ -3477,6 +3470,45 @@
       "invalid": "Not saved. Check the words, or it may be here already.",
       "gone": "This changed meanwhile. The list is up to date now.",
       "failed": "Not saved. Try again."
+    }
+  },
+  "hire": {
+    "ask": "Can I hire a new {{role}}?",
+    "askNamed": "Can I hire {{name}} as {{role}}?",
+    "failed": "Couldn't hire: {{reason}}"
+  },
+  "find": {
+    "title": "Find",
+    "placeholder": "Find a person, a task, a setting…",
+    "ask": "Ask {{godName}}: {{text}}",
+    "job": "Task",
+    "view": {
+      "office": "Your team at work",
+      "tasks": "Every job, by stage",
+      "changes": "What changed in your files",
+      "pulse": "Work done and cost",
+      "boards": "Big jobs with helpers"
+    }
+  },
+  "changes": {
+    "noProject": "Add a project to see what changes in its files.",
+    "addProject": "Add a project",
+    "project": "Project",
+    "which": "Which changes",
+    "now": "Not committed yet",
+    "loading": "Looking…",
+    "none": "No changes.",
+    "new": "New",
+    "deleted": "Deleted",
+    "binary": "This file can't be shown as text.",
+    "empty": "No lines changed.",
+    "long": "Only the start of this file is shown.",
+    "cut": "There are more changes than fit here.",
+    "why": {
+      "no-project": "This project was removed.",
+      "no-folder": "This project's folder is gone.",
+      "no-git": "This folder has no git history yet, so changes can't be shown. Ask {{godName}} to set it up.",
+      "failed": "Couldn't read the changes."
     }
   }
 }

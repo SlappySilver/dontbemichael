@@ -318,7 +318,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
             {areaName && <span className="cth-sr-only">, {t('askMe.areaQuestion', { dept: areaName })}</span>}
           </span>
         )}
-        <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>
+        <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>
           {expired && known?.completeAt ? t('foundations.card.confirmedOn', { day: day(known.completeAt) }) : ago ? t('foundations.card.needsAgo', { ago }) : t('foundations.card.needs')}
         </span>
       </div>
@@ -327,7 +327,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
         <FileText source={q} who={{ raisedBy: raiserId }} />
       </div>
       {/* A visible label, and the hint as its description (D12). */}
-      <label htmlFor={`${hintId}-box`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)', marginBottom: 4 }}>
+      <label htmlFor={`${hintId}-box`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-3)', marginBottom: 4 }}>
         {boxLabel}
         {asked?.text && filled && <span style={{ fontWeight: 500, color: 'var(--cth-indigo-text)' }}>{list ? t('foundations.card.draftedByList', { name: askedName ?? drafter }) : askedName ? t('foundations.card.draftedBy', { name: askedName }) : t('foundations.card.drafted')}</span>}
       </label>
@@ -349,7 +349,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
         }}
       />
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', marginTop: 4, flexWrap: 'wrap' }}>
-        <div id={hintId} style={{ flex: 1, minWidth: 160, fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
+        <div id={hintId} style={{ flex: 1, minWidth: 160, fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-3)' }}>
           {!list ? t('foundations.card.hint', { n: cap }) : undecided.length ? t('foundations.card.listHintUndecided') : t('foundations.card.listHint')}
           {cap - length <= COUNTER_FROM && <span style={{ marginInlineStart: 6, color: over ? 'var(--cth-coral-text)' : undefined }}>{t('foundations.card.counter', { n: length, max: cap })}</span>}
         </div>
@@ -360,15 +360,15 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
           </span>
         ) : (
           <span style={{ display: 'inline-flex', gap: 10 }}>
-            <button type="button" onClick={() => void pickFile()} disabled={busy} style={{ ...quietLink, fontSize: 11, color: 'var(--cth-indigo-text)' }}>{t('foundations.card.addFile')}</button>
-            <button type="button" onClick={() => void pickFolder()} disabled={busy} style={{ ...quietLink, fontSize: 11, color: 'var(--cth-indigo-text)' }}>{t('foundations.card.addFolder')}</button>
+            <button type="button" onClick={() => void pickFile()} disabled={busy} style={{ ...quietLink, fontSize: 12, color: 'var(--cth-indigo-text)' }}>{t('foundations.card.addFile')}</button>
+            <button type="button" onClick={() => void pickFolder()} disabled={busy} style={{ ...quietLink, fontSize: 12, color: 'var(--cth-indigo-text)' }}>{t('foundations.card.addFolder')}</button>
           </span>
         )}
       </div>
-      {changedSince && <div role="status" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-ink-2)' }}>{t('foundations.card.listChanged')}</div>}
+      {changedSince && <div role="status" style={{ marginTop: 6, fontSize: 12, lineHeight: '15px', color: 'var(--cth-ink-2)' }}>{t('foundations.card.listChanged')}</div>}
       {list && (listed.length > 0 || addedRows.length > 0 || markedRows.length > 0) && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--cth-ink-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--cth-ink-3)' }}>
             {t('foundations.card.seenTitle')}
             <InfoTip text={t('foundations.card.seenInfo')} label={t('foundations.card.seenInfoLabel')} />
           </div>
@@ -377,13 +377,13 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
               <li key={s.id} style={{ marginTop: 6 }}>
                 {isLater(s, now) ? (
                   <div role="status" style={{ ...seenLine, background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-2)' }}>
-                    <span dir="auto">{s.item}</span>: {t('foundations.card.seenBackNextWeek')} <button type="button" onClick={() => void seenDo(s, 'undoLater')} style={{ ...quietLink, fontSize: 11, textDecoration: 'underline' }}>{t('foundations.card.undo')}</button>
+                    <span dir="auto">{s.item}</span>: {t('foundations.card.seenBackNextWeek')} <button type="button" onClick={() => void seenDo(s, 'undoLater')} style={{ ...quietLink, fontSize: 12, textDecoration: 'underline' }}>{t('foundations.card.undo')}</button>
                     <CloseLine item={s.item} onClose={() => close(s.id)} />
                   </div>
                 ) : (
                   <div style={{ padding: '8px 10px', borderRadius: 'var(--cth-r-lg)', background: 'var(--cth-amber-soft)' }}>
                     <div dir="auto" title={s.item} style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '17px', color: 'var(--cth-ink)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.item}</div>
-                    <div dir="auto" style={{ marginTop: 2, fontSize: 11, lineHeight: '15px', color: 'var(--cth-amber-text)' }}>
+                    <div dir="auto" style={{ marginTop: 2, fontSize: 12, lineHeight: '15px', color: 'var(--cth-amber-text)' }}>
                       {[nameOf(s.by), s.ref ? s.ref.split(/[\\/]/).pop() : '', day(s.at)].filter(Boolean).join(' · ')}
                     </div>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
@@ -393,7 +393,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
                       <button type="button" disabled={busy} onClick={() => void seenDo(s, 'notOurs')} aria-label={t('foundations.card.seenNotOursLabel', { item: s.item })} style={{ ...quietLink, minHeight: 24 }}>{t('foundations.card.seenNotOurs')}</button>
                       <button type="button" disabled={busy} onClick={() => void seenDo(s, 'later')} aria-label={t('foundations.card.seenLaterLabel', { item: s.item })} style={{ ...quietLink, minHeight: 24 }}>{t('foundations.card.seenLater')}</button>
                     </div>
-                    {rowFailed?.id === s.id && <div role="alert" style={{ marginTop: 4, fontSize: 11, color: 'var(--cth-coral-text)' }}>{t(rowFailed.what === 'add' ? 'foundations.card.failedAdd' : rowFailed.what === 'full' ? 'foundations.card.addFull' : rowFailed.what === 'notOurs' ? 'foundations.card.failedNotOurs' : 'foundations.card.failedPutOff')}</div>}
+                    {rowFailed?.id === s.id && <div role="alert" style={{ marginTop: 4, fontSize: 12, color: 'var(--cth-coral-text)' }}>{t(rowFailed.what === 'add' ? 'foundations.card.failedAdd' : rowFailed.what === 'full' ? 'foundations.card.addFull' : rowFailed.what === 'notOurs' ? 'foundations.card.failedNotOurs' : 'foundations.card.failedPutOff')}</div>}
                   </div>
                 )}
               </li>
@@ -401,7 +401,7 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
             {addedRows.map((s) => (
               <li key={`add-${s.id}`} style={{ marginTop: 6 }}>
                 <div role="status" style={{ ...seenLine, background: 'var(--cth-green-soft)', color: 'var(--cth-green-text)' }}>
-                  <span dir="auto">{t('foundations.card.seenAdded', { item: s.item })}</span> <button type="button" onClick={() => void undoAdd(s)} style={{ ...quietLink, fontSize: 11, color: 'var(--cth-green-text)', textDecoration: 'underline' }}>{t('foundations.card.undo')}</button>
+                  <span dir="auto">{t('foundations.card.seenAdded', { item: s.item })}</span> <button type="button" onClick={() => void undoAdd(s)} style={{ ...quietLink, fontSize: 12, color: 'var(--cth-green-text)', textDecoration: 'underline' }}>{t('foundations.card.undo')}</button>
                   <CloseLine item={s.item} onClose={() => close(s.id)} />
                 </div>
               </li>
@@ -409,20 +409,20 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
             {markedRows.map((n) => (
               <li key={`not-${n.seen!.id}`} style={{ marginTop: 6 }}>
                 <div role="status" style={{ ...seenLine, background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' }}>
-                  <span dir="auto">{t('foundations.card.seenMarkedNotOurs', { item: n.item })}</span> <button type="button" onClick={() => void seenDo(n.seen!, 'undoNotOurs')} style={{ ...quietLink, fontSize: 11, color: 'var(--cth-indigo-text)', textDecoration: 'underline' }}>{t('foundations.card.undo')}</button>
+                  <span dir="auto">{t('foundations.card.seenMarkedNotOurs', { item: n.item })}</span> <button type="button" onClick={() => void seenDo(n.seen!, 'undoNotOurs')} style={{ ...quietLink, fontSize: 12, color: 'var(--cth-indigo-text)', textDecoration: 'underline' }}>{t('foundations.card.undo')}</button>
                   <CloseLine item={n.item} onClose={() => close(n.seen!.id)} />
                 </div>
               </li>
             ))}
           </ul>
           {listed.length > SEEN_SHOWN && !showAll && (
-            <button type="button" onClick={() => setShowAll(true)} style={{ ...quietLink, fontSize: 11, marginTop: 6 }}>{t('foundations.card.showMore', { count: listed.length - SEEN_SHOWN })}</button>
+            <button type="button" onClick={() => setShowAll(true)} style={{ ...quietLink, fontSize: 12, marginTop: 6 }}>{t('foundations.card.showMore', { count: listed.length - SEEN_SHOWN })}</button>
           )}
         </div>
       )}
       <div role="status" className="cth-sr-only">{said}</div>
       {refused && (
-        <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
+        <div role="alert" style={{ marginTop: 6, fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>
           {refused.error.startsWith('folder-') ? t(`foundations.card.${FOLDER_LINES[refused.error] ?? 'folderMissing'}`, { name: refused.name })
             : refused.error === 'misfit' ? t('foundations.card.fileMisfit', { name: refused.name, reason: refused.reason ?? '' })
             : refused.error === 'unreadable' ? t('foundations.card.fileUnreadable', { name: refused.name, reason: refused.reason ?? '' })
@@ -449,8 +449,8 @@ export function FoundationCard({ id, rowKey, taskId, q, askedAt, raiserId, raise
         )}
         <button type="button" onClick={notNow} disabled={busy} style={{ ...quietLink, marginInlineStart: 'auto' }}>{t('foundations.card.notNow')}</button>
       </div>
-      {failed && <div role="alert" style={{ marginTop: 6, fontSize: 11, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t(failed === 'save' ? 'foundations.card.failed' : failed === 'draft' ? 'foundations.card.failedDraft' : 'foundations.card.failedLater', { name: drafter })}</div>}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--cth-line)', fontSize: 11, color: 'var(--cth-ink-3)', flexWrap: 'wrap' }}>
+      {failed && <div role="alert" style={{ marginTop: 6, fontSize: 12, lineHeight: '15px', color: 'var(--cth-coral-text)' }}>{t(failed === 'save' ? 'foundations.card.failed' : failed === 'draft' ? 'foundations.card.failedDraft' : 'foundations.card.failedLater', { name: drafter })}</div>}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--cth-line)', fontSize: 12, color: 'var(--cth-ink-3)', flexWrap: 'wrap' }}>
         {/* A retired question is no job's: no "use this" with nobody before it. */}
         {jobs.length > 0 && <span>{t('foundations.card.usedBy', { count: jobs.length, jobs: jobList })}</span>}
         <span style={{ marginInlineStart: 'auto' }}>{t('foundations.card.weekly')}</span>
@@ -476,7 +476,7 @@ const cardStyle: CSSProperties = {
 };
 const fileChip: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 'var(--cth-r-pill)',
-  background: 'var(--cth-neutral-soft)', fontSize: 11, color: 'var(--cth-ink-2)', maxWidth: 220
+  background: 'var(--cth-neutral-soft)', fontSize: 12, color: 'var(--cth-ink-2)', maxWidth: 220
 };
 const quietLink: CSSProperties = {
   padding: 0, border: 'none', background: 'transparent', cursor: 'pointer',
@@ -486,7 +486,7 @@ const quietLink: CSSProperties = {
 const seenAddButton: CSSProperties = {
   height: 26, padding: '0 10px', borderRadius: 'var(--cth-r-md)', border: 'none', cursor: 'pointer',
   background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', color: 'var(--cth-ink)',
-  fontFamily: 'var(--cth-font-ui)', fontSize: 11.5, fontWeight: 600
+  fontFamily: 'var(--cth-font-ui)', fontSize: 12, fontWeight: 600
 };
 /** The × that closes a settled line: the line goes, the choice stays. */
 function CloseLine({ item, onClose }: { item: string; onClose: () => void }) {

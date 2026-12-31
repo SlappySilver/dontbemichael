@@ -63,6 +63,8 @@ export interface HarnessConfig {
   onboardingComplete: boolean;
   /** Where the owner dragged each cubicle (src/shared/floorSpots.ts). */
   floorSpots?: import('@shared/floorSpots').FloorSpots;
+  /** The tools open so far (src/shared/tools.ts). */
+  tools?: import('@shared/tools').Tool[];
   /** Self-identified audience. No longer asked during onboarding; still exposed
    *  in Settings as "simple mode". Mirrors src/main/config.ts. */
   audience?: 'technical' | 'non-technical';

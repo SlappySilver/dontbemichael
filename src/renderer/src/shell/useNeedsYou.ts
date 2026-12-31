@@ -1,3 +1,4 @@
+import type { HireRequest } from '@shared/officeControl';
 import type { ResearchKept } from '@shared/researchKept';
 import { useSyncExternalStore } from 'react';
 import type { ScheduleRequest } from '@shared/missions';
@@ -30,6 +31,8 @@ export interface NeedsYouFeed {
    *  than a false "Nothing needs you". A failed read keeps the last value. */
   status: 'unknown' | 'ready';
   tasks: HiveTask[];
+  /** People Michael asks to hire. */
+  hires: HireRequest[];
   /** Schedule requests Michael passed on to the owner. */
   requests: ScheduleRequest[];
   /** Questions to Research the privacy check kept words back from: one card
@@ -106,7 +109,7 @@ const CLI_LATER_KEY = 'cth.cliUpdateLaterFor';
 function readCliLater(): string | null {
   try { return window.localStorage.getItem(CLI_LATER_KEY); } catch { return null; }
 }
-let feed: NeedsYouFeed = { status: 'unknown', tasks: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
+let feed: NeedsYouFeed = { status: 'unknown', tasks: [], hires: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
 // The offers need the team and the packs, which this module does not import;
 // the app hands it the reader at start (App.tsx).
 let offersSource: (() => Promise<WorkStyleOffer[]>) | null = null;
@@ -135,6 +138,7 @@ function readOffers(force = true): void {
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let offRequests: (() => void) | null = null;
+let offHires: (() => void) | null = null;
 let offProposals: (() => void) | null = null;
 let offGitHub: (() => void) | null = null;
 let offEngine: (() => void) | null = null;
@@ -155,7 +159,7 @@ let taskReads = 0;
 let requestReads = 0;
 let ownerReads = 0;
 
-function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
+function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'hires' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
   // A poll that brings nothing new changes nothing, so nobody re-renders.
   const changed = (Object.keys(next) as Array<keyof typeof next>).some((k) => JSON.stringify(next[k]) !== JSON.stringify(feed[k]));
   if (!changed) return;
@@ -163,7 +167,7 @@ function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'requests
   const merged = { ...feed, ...next };
   feed = {
     ...merged,
-    count: merged.tasks.reduce((n, t) => n + shownQuestions(t, merged.foundations).length, 0) + merged.requests.length + merged.researchKept.length + merged.offers.length + merged.proposals.length + merged.githubHeld.length,
+    count: merged.tasks.reduce((n, t) => n + shownQuestions(t, merged.foundations).length, 0) + merged.hires.length + merged.requests.length + merged.researchKept.length + merged.offers.length + merged.proposals.length + merged.githubHeld.length,
     reports: merged.tasks.reduce((n, t) => n + openReportIndexes(t.humanQA).length, 0) + (merged.researchNotice ? 1 : 0) + (merged.knowledgeNotice ? 1 : 0) + (merged.setupNotice ? 1 : 0) + merged.degraded.length
   };
   // One more while Michael cannot start for want of his engine (get-michael-ready.md),
@@ -278,6 +282,14 @@ function readRequests(): void {
     .catch(() => { /* keep the last value */ });
 }
 
+let hireReads = 0;
+function readHires(): void {
+  const mine = ++hireReads;
+  void window.cth.listHireRequests?.()
+    .then((all) => { if (mine === hireReads) publish({ hires: Array.isArray(all) ? all : [] }); })
+    .catch(() => { /* keep the last value */ });
+}
+
 function readEngine(force = true): void {
   const every = feed.engineSetup && !(feed.engineSetup.applies && feed.engineSetup.needed) ? ENGINE_SETTLED_EVERY_MS : ENGINE_EVERY_MS;
   if (!force && Date.now() - engineReadAt < every) return;
@@ -381,10 +393,12 @@ export function subscribeNeedsYou(listener: () => void): () => void {
   if (listeners.size === 1) {
     readTasks();
     readRequests();
+    readHires();
     readProposals();
     readGitHubHeld();
     timer = setInterval(readTasks, POLL_MS);
     offRequests = window.cth.onScheduleRequestsUpdated(readRequests);
+    offHires = window.cth.onHireRequestsUpdated?.(readHires) ?? null;
     offProposals = window.cth.onMailProposalsUpdated?.(readProposals) ?? null;
     offGitHub = window.cth.onGitHubHeldUpdated?.(readGitHubHeld) ?? null;
     offEngine = window.cth.onEngineSetupChanged?.(() => readEngine()) ?? null;
@@ -415,6 +429,8 @@ export function subscribeNeedsYou(listener: () => void): () => void {
       timer = null;
       offRequests?.();
       offRequests = null;
+      offHires?.();
+      offHires = null;
       offProposals?.();
       offProposals = null;
       offGitHub?.();

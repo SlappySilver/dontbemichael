@@ -28,5 +28,5 @@ export function SidebarTabs({ current, onChange }: SidebarTabsProps) {
   const { t } = useTranslation();
   // Design v2 underline tabs (branding/DESIGN.md 7.11): Profile, Access,
   // Messages, Memory, Work.
-  return <PanelTabs tabs={TABS.map((tab) => ({ key: tab.key, label: t(tab.labelKey) }))} current={current} onChange={onChange} />;
+  return <PanelTabs tabs={TABS.map((tab) => ({ key: tab.key, label: t(tab.labelKey) }))} first={['profile', 'terminal']} current={current} onChange={onChange} />;
 }

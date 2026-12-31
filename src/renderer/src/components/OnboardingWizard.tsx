@@ -1022,7 +1022,7 @@ export function OnboardingWizard({ preview, add }: OnboardingWizardProps) {
                     ? t('onboarding.team.introProjects', { godName })
                     : businessType === OTHER_BUSINESS
                     ? t('onboarding.team.introOther')
-                    : t('onboarding.team.intro', { pack: teamPack?.displayName ?? '' })}
+                    : t('onboarding.team.intro', { pack: teamPack?.displayName ?? '', godName })}
                   {' '}<InfoTip text={t('onboarding.team.introTip', { godName })} />
                 </p>
 
@@ -1358,7 +1358,7 @@ function StepIndicator({ steps, current, noBusiness }: { steps: readonly Step[];
             {i > 0 && <span aria-hidden="true" style={{ width: 14, height: 1, background: 'var(--cth-line-2)' }} />}
             <span style={{
               width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', flexShrink: 0,
-              fontFamily: 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600,
+              fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600,
               background: done ? 'var(--cth-green)' : now ? 'var(--cth-ink)' : 'transparent',
               color: done || now ? 'var(--cth-bg)' : 'var(--cth-ink-3)',
               boxShadow: done || now ? 'none' : 'inset 0 0 0 1px var(--cth-line-2)'

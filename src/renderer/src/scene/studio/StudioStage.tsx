@@ -1,3 +1,4 @@
+import { useTool } from '@/shell/useTools';
 import { RESEARCH_ID } from '@shared/research';
 /**
  * The Office view: the studio (branding/DESIGN.md 8), the v2 replacement for the
@@ -7,7 +8,7 @@ import { RESEARCH_ID } from '@shared/research';
  * type floor. Everything shown comes from real state: agent status and action,
  * the task ledger, the mailboxes in config, live hive messages.
  */
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { useStore, actionText, liveActivity, ACTION_CLOCKING_IN, ROSTER_BOOT_HOME, type Agent } from '@/store/store';
@@ -225,7 +226,11 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   const fitW = Math.max(200, box.w - bleed);
   const vp = { w: fitW, h: Math.max(200, box.h - 60) };
   const [userView, setUserView] = useState<View | null>(null);
-  const cur = clampView(userView ?? homeView(vp), vp);
+  // With the chat open, Michael stands higher, so the chat does not cover him or his card.
+  const chatOpen = useStore((s) => s.dockOpen && !s.dockWide);
+  // Alone on the first day, Michael fills the picture instead of an empty floor.
+  const home = plan.pods.length ? homeView(vp) : clampView({ k: 1.3, cx: STAGE_W / 2, cy: STAGE_H / 2 }, vp);
+  const cur = clampView(userView ?? (chatOpen ? { ...home, cy: home.cy + (vp.h * (0.5 - 0.236)) / home.k } : home), vp);
   const k = cur.k;
   const ox = vp.w / 2 - cur.cx * k;
   const oy = vp.h / 2 - cur.cy * k;
@@ -551,7 +556,8 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
       // The grid of cards does not run under the right column (only the ring
       // does), or its last column would sit beneath it (review, 2026-10-01).
       <div ref={hostRef} style={{ position: 'absolute', inset: 0 }}>
-        <CompactGrid plan={plan} families={families} snap={snap} selected={selected} onSelect={select} missions={missions} godId={godId} />
+        <CompactGrid plan={plan} families={families} snap={snap} selected={selected} onSelect={select} missions={missions} godId={godId}
+          hub={god && <HubCard style={{ width: HUB_CARD.w }} god={god} selected={selected === god.id} onSelect={() => select(god.id)} delegated={delegated} toYou={toYou} kept={snap.kept} board={snap.board} />} />
       </div>
     );
   }
@@ -602,7 +608,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           })}
           {/* Objects, back to front. */}
           {[
-            ...DECOR.map((d) => ({ depth: d.at[0] + d.at[1], node: <Decor key={`decor-${d.at[0]}-${d.at[1]}`} kind={d.kind} at={d.at} T={T} /> })),
+            ...DECOR.filter((d) => !cubs.some(({ box: b }) => d.at[0] > b.x && d.at[0] < b.x + b.w && d.at[1] > b.y && d.at[1] < b.y + b.d)).map((d) => ({ depth: d.at[0] + d.at[1], node: <Decor key={`decor-${d.at[0]}-${d.at[1]}`} kind={d.kind} at={d.at} T={T} /> })),
             ...spots.map(({ items }) => {
               const gx0 = items[0].gx;
               const owner = items[0].channel.owner;
@@ -910,13 +916,13 @@ function MemberRow({ a, c, divider, onSelect, missions, godId }: {
         <PersonAvatar who={a} size={24} style={{ marginTop: 1 }} />
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
           <b style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '15px', letterSpacing: '-0.02em', color: a.status === 'idle' ? 'var(--cth-ink-3)' : 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingInlineEnd: 78 }}>{a.name}</b>
-          <i style={{ fontStyle: 'normal', fontSize: 10, lineHeight: '13px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{roleOf(a)}</i>
+          <i style={{ fontStyle: 'normal', fontSize: 11, lineHeight: '13px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{roleOf(a)}</i>
         </span>
         {silent
           ? <NotReportingTag style={{ position: 'absolute', insetInlineEnd: 0, top: 0 }} />
-          : <PixelBadge status={status} style={{ position: 'absolute', insetInlineEnd: 0, top: 0, fontSize: 10, lineHeight: '13px', padding: '1px 7px' }} />}
+          : <PixelBadge status={status} style={{ position: 'absolute', insetInlineEnd: 0, top: 0, fontSize: 11, lineHeight: '13px', padding: '1px 7px' }} />}
       </div>
-      <div style={{ marginTop: 5, marginBottom: 8, fontSize: 10.5, lineHeight: '14px', color: a.status === 'idle' ? 'var(--cth-ink-3)' : 'var(--cth-ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+      <div style={{ marginTop: 5, marginBottom: 8, fontSize: 12, lineHeight: '14px', color: a.status === 'idle' ? 'var(--cth-ink-3)' : 'var(--cth-ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
         title={caption}>{caption || t(QUIET.has(status) ? 'studio.nothingNow' : 'studio.noDetailsYet')}</div>
       {/* No memory gauge here (owner 2026-12-08): it read as task progress and
           an owner has nothing to do with it. A tidy-up shows as the caption,
@@ -1017,16 +1023,16 @@ function sentence(s: string): string {
 
 const deptTab: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 4,
-  fontSize: 9.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--cth-ink-2)',
+  fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--cth-ink-2)',
   background: 'var(--cth-card)', boxShadow: 'inset 0 0 0 1px var(--cth-line-2)', borderRadius: 6, padding: '2px 6px', lineHeight: '12px'
 };
 const sticky: CSSProperties = {
-  fontFamily: 'var(--cth-font-mono)', fontSize: 10, fontWeight: 600, color: '#6B5200', background: '#FFE58A',
+  fontFamily: 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600, color: '#6B5200', background: '#FFE58A',
   border: 'none', borderRadius: '2px 2px 6px 2px', width: 17, height: 17, display: 'grid', placeItems: 'center', padding: 0,
   transform: 'rotate(-5deg)', boxShadow: '0 1px 2px rgba(120,90,0,.25)', cursor: 'pointer'
 };
 const forYouBadge: CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 9.5, fontWeight: 600, lineHeight: '12px', whiteSpace: 'nowrap',
+  display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, lineHeight: '12px', whiteSpace: 'nowrap',
   color: 'var(--cth-coral-text)', background: 'var(--cth-coral-soft)', boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--cth-coral-base) 35%, transparent)',
   borderRadius: 999, padding: '2px 7px 2px 5px'
 };
@@ -1038,16 +1044,18 @@ function HubCard({ style, god, selected, onSelect, delegated, toYou, kept, board
   delegated: number; toYou: number; kept: number; board: Board;
 }) {
   const { t } = useTranslation();
+  // The counts come with the Tasks tab (shared/tools.ts): before the first job they are eight zeros.
+  const counts = useTool('tasks');
   const onBreak = useOfficeBreak();
   const godSilent = useSilentEpisode(god.id);
   const stat = (n: number, label: string, coral = false) => (
     <div style={{ padding: '6px 0 7px', textAlign: 'center' }}>
       <b style={{ display: 'block', fontFamily: 'var(--cth-font-mono)', fontSize: 16, fontWeight: 600, lineHeight: '19px', color: coral && n > 0 ? 'var(--cth-coral-text)' : 'var(--cth-ink)' }}><span key={n} className="cth-st-tick">{n}</span></b>
-      <span style={{ fontSize: 10, color: 'var(--cth-ink-3)' }}>{label}</span>
+      <span style={{ fontSize: 11, color: 'var(--cth-ink-3)' }}>{label}</span>
     </div>
   );
   const col = (n: number, label: string, key: string) => (
-    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, fontSize: 10, color: 'var(--cth-ink-3)' }}>
+    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, fontSize: 11, color: 'var(--cth-ink-3)' }}>
       <b style={{ fontFamily: 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600, color: 'var(--cth-ink)', display: 'flex', alignItems: 'center', gap: 4, lineHeight: '15px' }}>
         <i style={{ width: 6, height: 6, borderRadius: 2, background: key, display: 'block' }} /><span key={n} className="cth-st-tick">{n}</span>
       </b>{label}
@@ -1065,17 +1073,17 @@ function HubCard({ style, god, selected, onSelect, delegated, toYou, kept, board
           <PersonAvatar who={god} size={26} />
           <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
             <b style={{ fontSize: 12.5, fontWeight: 600, lineHeight: '15px', color: 'var(--cth-ink)', paddingInlineEnd: 76 }}>{god.name}</b>
-            <i style={{ fontStyle: 'normal', fontSize: 10, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>{t('studio.officeManager')}</i>
+            <i style={{ fontStyle: 'normal', fontSize: 11, color: 'var(--cth-ink-3)', whiteSpace: 'nowrap' }}>{t('studio.officeManager')}</i>
           </span>
           {godSilent
             ? <NotReportingTag style={{ position: 'absolute', insetInlineEnd: 11, top: 9 }} />
-            : <PixelBadge status={breakStatus(god, onBreak)} style={{ position: 'absolute', insetInlineEnd: 11, top: 9, fontSize: 10, lineHeight: '13px', padding: '1px 7px' }} />}
+            : <PixelBadge status={breakStatus(god, onBreak)} style={{ position: 'absolute', insetInlineEnd: 11, top: 9, fontSize: 11, lineHeight: '13px', padding: '1px 7px' }} />}
         </div>
-        <div style={{ marginTop: 6, fontSize: 10.5, lineHeight: '14px', color: 'var(--cth-ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div style={{ marginTop: 6, fontSize: 12, lineHeight: '14px', color: 'var(--cth-ink-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {god.action?.trim() ? sentence(actionText(god.action.trim(), t)) : t('studio.runningTheOffice')}
         </div>
       </button>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderTop: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
+      {counts && <><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderTop: '1px solid var(--cth-line)', background: 'var(--cth-card-2)' }}>
         {stat(delegated, t('studio.delegated'))}
         <div style={{ borderInline: '1px solid var(--cth-line)' }}>{stat(toYou, t('studio.toYou'), true)}</div>
         {stat(kept, t('studio.kept'))}
@@ -1089,7 +1097,7 @@ function HubCard({ style, god, selected, onSelect, delegated, toYou, kept, board
         {col(board.waiting, t('kanban.colWaiting'), 'var(--cth-amber)')}
         {col(board.blocked, t('studio.blocked'), 'var(--cth-coral-base)')}
         {col(board.done, t('studio.done'), 'var(--cth-green)')}
-      </button>
+      </button></>}
       {/* The outline sits over the rows: an inset shadow on the card paints
           under its children, so the filled stats and context rows hid it at
           the sides when the card was selected. */}
@@ -1144,7 +1152,7 @@ function ChannelTag({ style, posts, acc }: {
   const openFix = () => window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: 'Connections', group } }));
   const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(posts.map((p) => p.title));
   const one = posts.length === 1;
-  const name = <span style={{ fontSize: 10, lineHeight: '12px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{owner}</span>;
+  const name = <span style={{ fontSize: 11, lineHeight: '12px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{owner}</span>;
   return (
     <div role="group" aria-label={t('studio.channelTag', { channels: list, name: owner })} title={posts.map((p) => p.title).join(', ')} style={{
       ...style, padding: broken ? '5px 9px 6px' : '4px 8px', borderRadius: 10,
@@ -1156,17 +1164,17 @@ function ChannelTag({ style, posts, acc }: {
       {posts.map((p) => (
         <div key={p.id} aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 4, color: p.broken ? 'var(--cth-coral-text)' : 'var(--cth-ink-2)' }}>
           <ChannelIcon kind={p.kind} />
-          <b style={{ fontFamily: p.kind === 'chat' ? 'var(--cth-font-ui)' : 'var(--cth-font-mono)', fontSize: 11, fontWeight: 600, lineHeight: '13px', color: 'var(--cth-ink)', whiteSpace: 'nowrap' }}>{p.label}</b>
+          <b style={{ fontFamily: p.kind === 'chat' ? 'var(--cth-font-ui)' : 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600, lineHeight: '13px', color: 'var(--cth-ink)', whiteSpace: 'nowrap' }}>{p.label}</b>
           {one && <span style={{ marginInlineStart: 2, minWidth: 0, display: 'flex' }}>{name}</span>}
         </div>
       ))}
       {!one && <div aria-hidden="true" style={{ display: 'flex' }}>{name}</div>}
       {broken && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <em title={down.map((p) => p.reason).filter(Boolean).join(' ')} style={{ fontStyle: 'normal', fontSize: 10, fontWeight: 600, color: 'var(--cth-coral-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{words}</em>
+          <em title={down.map((p) => p.reason).filter(Boolean).join(' ')} style={{ fontStyle: 'normal', fontSize: 11, fontWeight: 600, color: 'var(--cth-coral-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{words}</em>
           <button onClick={openFix} style={{
             marginInlineStart: 'auto', height: 18, padding: '0 8px', border: 'none', borderRadius: 999, cursor: 'pointer',
-            background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontFamily: 'var(--cth-font-ui)', fontSize: 10, fontWeight: 600
+            background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600
           }}>{t('studio.fix')}</button>
         </div>
       )}
@@ -1176,12 +1184,14 @@ function ChannelTag({ style, posts, acc }: {
 
 /* ── Compact grid for large teams (DESIGN.md 8.9) ─────────────────────────── */
 
-function CompactGrid({ plan, families, snap, selected, onSelect, missions, godId }: {
+function CompactGrid({ plan, families, snap, selected, onSelect, missions, godId, hub }: {
+  hub: ReactNode;
   plan: ReturnType<typeof planStudio<Agent>>; families: Record<string, Family>; snap: TaskSnapshot;
   selected: string | null; onSelect: (id: string) => void; missions: ReturnType<typeof useMissions>['missions']; godId: string;
 }) {
   return (
-    <div style={{ position: 'absolute', inset: 0, overflowY: 'auto', padding: '24px 24px 110px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+    <div style={{ position: 'absolute', inset: 0, overflowY: 'auto', padding: '24px 24px 110px', display: 'flex', flexDirection: 'column', gap: 21 }}>
+      {hub}
       {plan.groups.map((g) => (
         <div key={g.dept} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(186px, 1fr))', gap: 18, paddingTop: 10 }}>
           {g.members.map((a) => (

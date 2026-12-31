@@ -264,7 +264,7 @@ test('Task detail lists questions newest first, each with when it was asked (own
   assert.match(kanban, /task\.humanQA!\.map\(\(e, i\) => \[e, i\] as const\)\.reverse\(\)\.map\(\(\[e, i\]\) => \{/, 'newest first');
   assert.match(kanban, /<div key=\{i\} style=\{\{\n\s+padding: '10px 12px'/, 'the key stays the ledger index');
   assert.match(kanban, /const ago = askedAgo\(typeof e\.askedAt === 'string' \? e\.askedAt : undefined, Date\.now\(\), i18n\.language, t\('askMe\.justNow'\)\);/);
-  assert.match(kanban, /\{t\('kanban\.question'\)\}<\/span>\n\s+\{ago && <span style=\{\{ fontSize: 11, color: 'var\(--cth-ink-3\)' \}\}>\{ago\}<\/span>\}/, 'the time beside Question, as on Ask me');
+  assert.match(kanban, /\{t\('kanban\.question'\)\}<\/span>\n\s+\{ago && <span style=\{\{ fontSize: 12, color: 'var\(--cth-ink-3\)' \}\}>\{ago\}<\/span>\}/, 'the time beside Question, as on Ask me');
 });
 
 test('a reply that does not save says so and keeps the draft', () => {

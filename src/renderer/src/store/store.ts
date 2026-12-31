@@ -1,3 +1,4 @@
+import type { Tool } from '@shared/tools';
 import { create } from 'zustand';
 import type { OfficeOpening } from '@/shell/clockingIn';
 import type { FirstDayRecord } from '@shared/firstDay';
@@ -254,6 +255,8 @@ interface State {
   activeFileTab: string | null;
   /** The fixed view the owner was on, to go back to when the last file tab closes. */
   lastFixedView: FixedView;
+  /** The tools open so far, beyond the simple start (shell/useTools.ts). */
+  tools: Tool[];
   sidebarWidth: number;
   /** The person's or Michael's panel opens wide, centered over the office
    *  (wide panel WD6): the owner's choice, remembered on this computer, never
@@ -476,9 +479,6 @@ interface State {
   /** Clear an agent's entire pending queue. */
   clearQueue: (agentId: string) => void;
   setAddAgentOpen: (open: boolean) => void;
-  /** The cast card a hire link asked Add agent to start on (dbm:hire/<card>). */
-  addAgentPick: string | null;
-  openHire: (card?: string) => void;
   /** Validated manifests waiting for one-at-a-time human review. */
   hireQueue: HireReviewQueue;
   enqueuePendingHires: (manifests: readonly HireManifest[]) => void;
@@ -534,11 +534,11 @@ function officeView(view: FloorView): { floorView?: FloorView } {
 
 /** 'case-study' is the Case study tab (docs/designs/case-study-tab.md): open
  *  while `caseStudyOpen`, never saved, like a file tab. */
-export type FloorView = 'office' | 'tasks' | 'pulse' | 'boards' | 'file' | 'case-study';
+export type FloorView = 'office' | 'tasks' | 'changes' | 'pulse' | 'boards' | 'file' | 'case-study';
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);
-    return v === 'tasks' || v === 'boards' || v === 'pulse' ? v : 'office';
+    return v === 'tasks' || v === 'boards' || v === 'pulse' || v === 'changes' ? v : 'office';
   } catch { return 'office'; }
 })();
 
@@ -936,7 +936,8 @@ const initialSidebarWidth = (() => {
     const n = v ? parseInt(v, 10) : NaN;
     if (!Number.isNaN(n) && n >= 320 && n <= 1200) return n;
   } catch { /* noop */ }
-  return 420;
+  // The golden ratio: the panel takes 38.2% of the window, the office the rest.
+  return Math.min(610, Math.max(377, Math.round((globalThis.innerWidth ?? 1100) * 0.382)));
 })();
 const initialPanelWide = (() => {
   try { return window.localStorage.getItem(LS_PANEL_WIDE) === '1'; } catch { return false; }
@@ -1073,7 +1074,8 @@ export const useStore = create<State>((set, get) => ({
     ? { caseStudyOpen: true, floorView: 'case-study', taskDetailId: null }
     : s.caseStudyBusy ? {} : { caseStudyOpen: false, floorView: s.floorView === 'case-study' ? s.lastFixedView : s.floorView })),
   activeFileTab: null,
-  lastFixedView: initialFloorView === 'tasks' || initialFloorView === 'boards' || initialFloorView === 'pulse' ? initialFloorView : 'office',
+  lastFixedView: initialFloorView,
+  tools: [],
   sidebarWidth: initialSidebarWidth,
   panelWide: initialPanelWide,
   setPanelWide: (on) => {
@@ -1492,9 +1494,7 @@ export const useStore = create<State>((set, get) => ({
       persistRestorable(restorableAgents);
       return { agents, feeds, selectedId, restorableAgents };
     }),
-  setAddAgentOpen: (open) => set(open ? { addAgentOpen: true } : { addAgentOpen: false, addAgentPick: null }),
-  addAgentPick: null,
-  openHire: (card) => set({ addAgentOpen: true, addAgentPick: card ?? null }),
+  setAddAgentOpen: (open) => set({ addAgentOpen: open }),
   hireQueue: EMPTY_HIRE_QUEUE,
   enqueuePendingHires: (manifests) => set((s) => ({
     hireQueue: enqueueHires(s.hireQueue, manifests)

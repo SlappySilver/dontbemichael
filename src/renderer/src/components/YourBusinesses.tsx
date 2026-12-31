@@ -62,7 +62,7 @@ export function YourBusinesses({ businesses, onOpen, onChanged }: {
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
                   <span title={name} style={{ fontSize: 13.5, fontWeight: 600, color: row.state === 'missing' ? 'var(--cth-ink-3)' : 'var(--cth-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-                  <span style={{ fontSize: 11.5, flex: 'none', color: row.state === 'open' ? 'var(--cth-green-text)' : 'var(--cth-ink-3)' }}>
+                  <span style={{ fontSize: 12, flex: 'none', color: row.state === 'open' ? 'var(--cth-green-text)' : 'var(--cth-ink-3)' }}>
                     {row.state === 'open' ? t('businessMenu.open')
                       : row.state === 'setup' ? t('businessMenu.setupNotFinished')
                         : row.state === 'missing' ? t('businessMenu.folderNotFound')

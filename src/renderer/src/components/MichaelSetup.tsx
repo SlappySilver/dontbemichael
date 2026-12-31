@@ -10,7 +10,8 @@ import { cleanCompanyProfile } from '@shared/companyProfile';
 import { DEFAULT_HOME } from '@shared/officeHome';
 import type { OfficePack } from '@shared/officePack';
 import { teamPlanFromRecord, type OfficeRecord } from '@shared/officeRecord';
-import type { OfficePurpose } from '@shared/projects';
+import { newProjectId, type OfficePurpose } from '@shared/projects';
+import { isMac } from '@/shell/shortcuts';
 import { cleanOwnerAnswers } from '@shared/ownerAnswers';
 import { teamPlan } from '@shared/teamPlan';
 import { AppLockup } from './AppLockup';
@@ -20,10 +21,12 @@ import { GetMichaelReady } from './GetMichaelReady';
 import { PixelButton } from './PixelButton';
 import { firstFreeHome } from './OnboardingWizard';
 
-type Step = 'found' | 'name' | 'kind' | 'uses' | 'businessName' | 'businessType' | 'freedom' | 'claude';
+type Step = 'found' | 'name' | 'kind' | 'uses' | 'code' | 'businessName' | 'businessType' | 'freedom' | 'claude';
 
 const KINDS = ['business', 'coder', 'creator', 'student', 'personal'] as const;
 const USES = ['app', 'website', 'design', 'game', 'automate', 'business', 'research'] as const;
+/** Uses that end up as files in a folder of the owner's. */
+const BUILDS = ['app', 'website', 'game', 'automate'];
 const NOBODY: [] = [];
 
 /**
@@ -60,12 +63,15 @@ export function MichaelSetup({ onComplete }: { onComplete: (config: HarnessConfi
   const [business, setBusiness] = useState<{ type?: string; words: string } | undefined>();
   const [autoMode, setAutoMode] = useState<boolean | undefined>();
 
+  /** The folder their code is in; '' when they have none yet. */
+  const [code, setCode] = useState('');
+  const builds = kind?.id === 'coder' || uses.some((u) => BUILDS.includes(u));
   const hasBusiness = kind?.id === 'business' || uses.includes('business');
   const steps = useMemo<Step[]>(() => [
     ...(found ? ['found' as const] : []),
-    ...(resuming ? [] : ['name', 'kind', 'uses', ...(hasBusiness ? ['businessName', 'businessType'] as const : [])] as Step[]),
+    ...(resuming ? [] : ['name', 'kind', 'uses', ...(builds ? ['code' as const] : []), ...(hasBusiness ? ['businessName', 'businessType'] as const : [])] as Step[]),
     'freedom', 'claude'
-  ], [found, resuming, hasBusiness]);
+  ], [found, resuming, builds, hasBusiness]);
   const [at, setAt] = useState(0);
   const step = steps[at];
   const next = () => { setError(undefined); setAt(at + 1); };
@@ -129,7 +135,7 @@ export function MichaelSetup({ onComplete }: { onComplete: (config: HarnessConfi
       } : {
         owner: cleanOwnerAnswers({ name, kind: kind?.words, uses: useWords }),
         officePurpose: purpose,
-        projects: undefined,
+        projects: builds && code ? [{ id: newProjectId(folderName(code), []), name: folderName(code), folder: code, goal: useWords.join(', ') }] : undefined,
         businessType: hasBusiness ? business?.type : undefined,
         businessName: hasBusiness ? businessName.trim() || undefined : undefined,
         businessCity: undefined,
@@ -170,6 +176,13 @@ export function MichaelSetup({ onComplete }: { onComplete: (config: HarnessConfi
     setError(undefined);
   };
 
+  const chooseCode = async () => {
+    const res = await window.cth.chooseFolder();
+    if (!res.ok) { if (res.error !== 'cancelled') setError(res.error); return; }
+    setCode(res.path);
+    next();
+  };
+
   const says = (s: Step): string => {
     switch (s) {
       case 'found': return t('onboarding.michael.ask.found', { godName, business: found?.record.businessName ?? t('onboarding.resume.unnamed') });
@@ -186,6 +199,7 @@ export function MichaelSetup({ onComplete }: { onComplete: (config: HarnessConfi
       case 'name': return name.trim() || t('onboarding.michael.skipped');
       case 'kind': return kind?.words ?? '';
       case 'uses': return useWords.join(', ');
+      case 'code': return code || t('onboarding.michael.noCodeYet');
       case 'businessName': return businessName.trim() || t('onboarding.michael.noNameYet');
       case 'businessType': return business?.words ?? '';
       case 'freedom': return autoMode ? t('onboarding.michael.freedom.auto') : t('onboarding.michael.freedom.ask');
@@ -228,6 +242,15 @@ export function MichaelSetup({ onComplete }: { onComplete: (config: HarnessConfi
           </div>
         </form>
       );
+      case 'code': return (
+        <>
+          {error && <div role="alert" style={errorBox}>{error}</div>}
+          <Choices label={says(s)}>
+            <PixelButton size="lg" onClick={() => { void chooseCode(); }}>{t('onboarding.michael.chooseFolder')}</PixelButton>
+            <PixelButton size="lg" variant="ghost" onClick={() => { setCode(''); next(); }}>{t('onboarding.michael.noCodeYet')}</PixelButton>
+          </Choices>
+        </>
+      );
       case 'businessName': return (
         <Say key={s} label={says(s)} placeholder={t('onboarding.business.namePlaceholder')} initial={businessName}
           skip={t('onboarding.michael.noNameYet')} onSay={(v) => { setBusinessName(v); next(); }} />
@@ -265,12 +288,12 @@ export function MichaelSetup({ onComplete }: { onComplete: (config: HarnessConfi
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'var(--cth-bg)', display: 'flex', flexDirection: 'column' }}>
       <div className="cth-onb-glow is-studio" aria-hidden />
-      <div className="cth-titlebar-drag" style={{ flexShrink: 0, height: 72, display: 'flex', alignItems: 'center', paddingInlineStart: 88, paddingInlineEnd: 28 }}>
+      <div className="cth-titlebar-drag" style={{ flexShrink: 0, height: 72, display: 'flex', alignItems: 'center', paddingInlineStart: isMac() ? 88 : 34, paddingInlineEnd: 34 }}>
         <AppLockup height={24} />
       </div>
       <div style={{
-        flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 560px) minmax(0, 1fr)', columnGap: 32,
-        width: '100%', maxWidth: 1440, margin: '0 auto', padding: '8px 28px 28px', boxSizing: 'border-box'
+        flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 38.2fr) minmax(0, 61.8fr)', columnGap: 34,
+        width: '100%', maxWidth: 1440, margin: '0 auto', padding: '8px 34px 34px', boxSizing: 'border-box'
       }}>
         <div role="region" aria-label={t('onboarding.michael.title', { godName })} style={{
           minHeight: 0, overflowY: 'auto', background: 'var(--cth-card)', borderRadius: 'var(--cth-r-2xl)',
@@ -353,6 +376,8 @@ function Say({ label, placeholder, initial, skip, onSay }: { label: string; plac
     </form>
   );
 }
+
+const folderName = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 const column = { display: 'flex', flexDirection: 'column', gap: 12 } as const;
 const sayRow = { display: 'flex', gap: 8, alignItems: 'center' } as const;

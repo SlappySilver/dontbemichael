@@ -632,7 +632,7 @@ export function RadioRows({ label, value, options, onChange, inline = false }: {
               onClick={() => onChange(o.value)}
               style={{ border: 'none', borderInlineStart: i === 0 ? 'none' : '1px solid var(--cth-line)', padding: '0 10px', minHeight: 28,
                 borderStartStartRadius: i === 0 ? 'var(--cth-r-sm)' : 0, borderEndStartRadius: i === 0 ? 'var(--cth-r-sm)' : 0,
-                borderStartEndRadius: i === options.length - 1 ? 'var(--cth-r-sm)' : 0, borderEndEndRadius: i === options.length - 1 ? 'var(--cth-r-sm)' : 0, fontSize: 11.5, fontFamily: 'var(--cth-font-ui)', cursor: 'pointer', background: checked ? 'var(--cth-ink)' : 'transparent', color: checked ? 'var(--cth-card)' : 'var(--cth-ink)', fontWeight: checked ? 600 : 500 }}
+                borderStartEndRadius: i === options.length - 1 ? 'var(--cth-r-sm)' : 0, borderEndEndRadius: i === options.length - 1 ? 'var(--cth-r-sm)' : 0, fontSize: 12, fontFamily: 'var(--cth-font-ui)', cursor: 'pointer', background: checked ? 'var(--cth-ink)' : 'transparent', color: checked ? 'var(--cth-card)' : 'var(--cth-ink)', fontWeight: checked ? 600 : 500 }}
             >
               {o.label}
             </button>
@@ -809,7 +809,7 @@ function GitHubRepoRows({ agentId, name, cap, integrationId }: { agentId: string
           </div>
         )
       ) : integrationId && !listFailed ? <div style={hint}>{t('github.loadingRepos')}</div> : (<>
-      {listFailed && <div role="alert" style={{ fontSize: 11.5, color: 'var(--cth-coral-text)' }}>{t('github.listFailed')}</div>}
+      {listFailed && <div role="alert" style={{ fontSize: 12, color: 'var(--cth-coral-text)' }}>{t('github.listFailed')}</div>}
       <div style={{ display: 'flex', gap: 6 }}>
         <input className="cth-input" value={typed} onChange={(e) => { setTyped(e.target.value); setError(null); }} placeholder="owner/repo" aria-label={t('github.addLabel')}
           onKeyDown={(e) => { if (e.key === 'Enter' && typed.trim() && !checking) void add(); }}
@@ -817,7 +817,7 @@ function GitHubRepoRows({ agentId, name, cap, integrationId }: { agentId: string
         <MiniButton onClick={() => void add()} disabled={!typed.trim() || checking}>{checking ? t('github.vis.checking') : t('github.add')}</MiniButton>
       </div>
       </>)}
-      {error && <div role="alert" style={{ fontSize: 11.5, color: 'var(--cth-coral-text)' }}>{t(`github.err.${error}`)}</div>}
+      {error && <div role="alert" style={{ fontSize: 12, color: 'var(--cth-coral-text)' }}>{t(`github.err.${error}`)}</div>}
     </div>
   );
 }
