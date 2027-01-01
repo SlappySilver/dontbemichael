@@ -84,7 +84,7 @@ test('Change on Access closes Edit agent through its question, then opens On a s
   const store = read('src/renderer/src/store/store.ts');
   assert.match(store, /openSchedules: \(agentId\) => \{\s*get\(\)\.setSidebarTab\('capabilities'\);\s*set\(\(s\) => \(\{ schedulesRequest: \{ agentId, seq: \(s\.schedulesRequest\?\.seq \?\? 0\) \+ 1 \} \}\)\);/);
   const caps = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(caps, /if \(!schedulesRequest \|\| schedulesRequest\.agentId !== agent\.id\) return;\s*clearSchedulesRequest\(\);\s*setCollapsed\(\(c\) => \(\{ \.\.\.c, schedules: false \}\)\);/);
+  assert.match(caps, /if \(!schedulesRequest \|\| schedulesRequest\.agentId !== agent\.id\) return;\s*clearSchedulesRequest\(\);\s*setOpen\(true\);/);
   assert.match(caps, /if \(!scrollToSchedules \|\| !schedulesRef\.current\) return;/, 'waits for the group to exist');
   assert.ok(caps.indexOf('if (!scrollToSchedules') < caps.indexOf('if (!config) return null;'), 'the scroll hook runs before the early return');
   assert.match(caps, /<div ref=\{schedulesRef\} data-schedules-group/);

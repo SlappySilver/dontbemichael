@@ -1,10 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 /**
- * One line in Settings > Connections > Virtual Office connections
- * (docs/designs/connections-grouped-mockup.html): a connection's name, state,
+ * One line in Settings > Connections: a connection's name, state,
  * a short summary and its main button, with its own screen folded below.
- * The group (AppConnections) draws the white list and the lines between.
+ * The page (Connections) draws the white list and the lines between.
  */
 export const connectionLine: CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, padding: '12px 14px'
@@ -20,13 +19,10 @@ export const lineName: CSSProperties = {
 };
 
 const GLYPHS: Record<ConnectionKind, { mono: string; bg: string }> = {
-  mailboxes: { mono: '✉', bg: '#6B5878' },
   google: { mono: 'G', bg: '#4285F4' },
-  github: { mono: 'GH', bg: '#24292F' },
-  whatsapp: { mono: 'W', bg: '#25D366' },
-  other: { mono: '+', bg: '#8B5CF6' }
+  github: { mono: 'GH', bg: '#24292F' }
 };
-export type ConnectionKind = 'mailboxes' | 'google' | 'github' | 'whatsapp' | 'other';
+export type ConnectionKind = 'google' | 'github';
 
 /** The small square mark at the start of a line. */
 export function LineGlyph({ kind }: { kind: ConnectionKind }) {

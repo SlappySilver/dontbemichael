@@ -185,27 +185,6 @@ test('the job check starts on the job step, and Review reuses it', () => {
   assert.match(modal, /const runCheck = async \(job: JobProfile = profile, sig = checkSig\)/);
 });
 
-test('a hire can be bound to one connection, and starts with only that connector', () => {
-  // Value: protects=binding Creed to HubSpot makes him the CRM data analyst: Michael routes HubSpot data work to him and he holds HubSpot and nothing else; fails_when=the option is missing, the grant comes after the spawn, a failed grant still hires, or a failed spawn keeps the grant; why_new=owner 2026-10-03; seam=source pin
-  const H = loadTs('src/shared/hireTemplates.ts');
-  assert.deepEqual(H.bindingLines('the data in HubSpot', 'Creed'), { own: 'Only the data in HubSpot.', others: 'Not for the data in HubSpot; that goes to Creed.' });
-  const modal = read('src/renderer/src/components/AddAgentModal.tsx');
-  assert.match(modal, /const bindConnectors = offeredConnectors\(config\.claudeConnectors\?\.list\)\s*\.map\(\(c\) => \(\{ key: c\.key, on: connectorOn\(config, c\.key\), signIn: c\.status === 'needs-sign-in' \}\)\)/, 'every connector on the account is listed');
-  assert.match(modal, /setConnectionScope\(key \? tr\('addAgent\.wizard\.connectionScope', \{ name: key \}\) : ''\);/, 'the scope starts as "the data in <connector>", editable');
-  assert.match(modal, /onBindConnection=\{\(\) => \{ if \(bindConnector && bindConnectors\.some\(\(c\) => c\.key === bindConnector && c\.on\)\) applyBinding\(connectionScope, undefined, bindConnector\); \}\}/);
-  const submit = modal.slice(modal.indexOf('const id = hireAgentId(name);'), modal.indexOf('const spawnRes = await window.cth.spawnPty'));
-  assert.match(submit, /if \(binding\?\.connectorKey\) \{\s*const res = await \(isQuickBooksKey\(binding\.connectorKey\)[\s\S]*?: window\.cth\.connectorsSetGrant\(id, binding\.connectorKey, true\)\)/, 'granted before the spawn');
-  assert.match(submit, /if \(!res\?\.ok\) \{[\s\S]*?setError\(tr\('capabilities\.saveFailed'\)\); return;/, 'a failed grant stops the hire');
-  assert.match(submit, /: window\.cth\.connectorsSetGrant\(id, binding\.connectorKey, false\)\)\.catch/, 'a failed spawn takes it back');
-  assert.match(modal, /disabled=\{p\.bindConnectors\.length === 0\} title=\{p\.bindConnectors\.length === 0 \? t\('addAgent\.wizard\.noConnection'\) : undefined\}/);
-  for (const loc of ['en']) {
-    const w = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).addAgent.wizard;
-    for (const k of ['bindConnection', 'pickConnection', 'connectionScope', 'connectionScopeLabel', 'noConnection', 'boundConnection', 'boundConnectionReadOnly', 'connectionOff', 'connectionSignIn']) assert.ok(w[k], `${loc} ${k}`);
-    assert.doesNotMatch(JSON.stringify(w), /[–—]/, loc);
-  }
-  assert.equal(JSON.parse(read('src/renderer/src/i18n/locales/en.json')).addAgent.wizard.connectionScope, 'the data in {{name}}');
-});
-
 test('when a bound hire leaves, their bound work goes back to the teammates', () => {
   // Value: protects=Michael never routes to someone who left: teammates lose their "Not for ...; that goes to <Name>." lines; fails_when=a leaving hire's lines stay, another person's or a pack's lines are touched, a crash or quit strips them, or the forget button skips it; why_new=owner 2026-10-03; seam=source pin for the call sites
   const H = loadTs('src/shared/hireTemplates.ts');
@@ -232,17 +211,6 @@ test('when a bound hire leaves, their bound work goes back to the teammates', ()
   assert.match(read('src/renderer/src/components/CommandCenterPanel.tsx'), /onClick=\{\(\) => \{ void releaseBindingsOf\(a\.id\)\.finally\(\(\) => removeArchivedAgent\(a\.id\)\); \}\}/, 'forgetting releases');
   // A crash or a quit does not release.
   assert.doesNotMatch(read('src/renderer/src/hooks/useHive.ts'), /releaseBindingsOf/);
-});
-
-test('every connector is offered for a binding: switched off ones greyed, QuickBooks read only', () => {
-  // Value: protects=the wizard never decides which connectors a hire may be bound to; fails_when=a switched on connector (QuickBooks) is left out, a switched off one is hidden instead of greyed, it can be bound while off, or QuickBooks is granted more than read only; why_new=owner 2026-10-03: "nothing should be hidden"; seam=source pin
-  const modal = read('src/renderer/src/components/AddAgentModal.tsx');
-  assert.doesNotMatch(modal.slice(modal.indexOf('const bindConnectors ='), modal.indexOf('const [bindConnector,')), /filter/, 'nothing filtered out');
-  assert.match(modal, /<option key=\{c\.key\} value=\{c\.key\} disabled=\{!c\.on\}>/, 'switched off: shown, not bindable');
-  assert.match(modal, /bindConnectors\.some\(\(c\) => c\.key === bindConnector && c\.on\)/, 'only a switched on one binds');
-  // A hire saves for its new id before the spawn, so it says it is hiring (issue 132).
-  assert.match(modal, /isQuickBooksKey\(binding\.connectorKey\)\s*\? window\.cth\.quickbooksSetAccess\(id, \{ enabled: true, changes: false \}, \{ hiring: true \}\)/, 'QuickBooks bound read only');
-  assert.match(modal, /window\.cth\.quickbooksSetAccess\(id, \{ enabled: false, changes: false \}, \{ hiring: true \}\)/, 'and taken back if the spawn fails');
 });
 
 test('binding clears an earlier overlap message, and the message names every way to bind', () => {

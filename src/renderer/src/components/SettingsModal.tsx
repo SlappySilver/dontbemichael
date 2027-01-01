@@ -5,8 +5,7 @@ import { ResearchPrivacySettings } from './ResearchPrivacySettings';
 import { PhoneViewSettings } from './PhoneViewSettings';
 import { cleanDataClassOverrides } from '../../../shared/dataClasses';
 import type { PlaceGroup } from '@shared/settingsPlaces';
-import { ClaudeConnectorsSettings } from './ClaudeConnectorsSettings';
-import { AppConnections } from './AppConnections';
+import { Connections } from './Connections';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { fieldLabel, groupName, hint, panelStyle } from './fieldText';
 import { useDialog } from '@/shell/useDialog';
@@ -16,7 +15,7 @@ import { agentModels, type HarnessConfig } from '@/store/config';
 import { useStore } from '@/store/store';
 import { clearLocalState, restoreLocalState, snapshotLocalState } from '@/store/localState';
 import { plainReasonKey } from '@/store/plainReason';
-import { SHOW_GOOGLE, SHOW_MAILBOXES, SHOW_SIMPLE_MODE_SWITCH, SHOW_WHATSAPP } from '@shared/buildFeatures';
+import { SHOW_SIMPLE_MODE_SWITCH } from '@shared/buildFeatures';
 import { InfoTip } from './InfoTip';
 import { OfficeGuardNotice, type OfficeGuard } from './OfficeGuardNotice';
 import { YourBusinesses } from './YourBusinesses';
@@ -47,7 +46,7 @@ export interface SettingsModalProps {
   place?: SettingsPlace;
 }
 
-export interface SettingsPlace { section?: Section; group?: PlaceGroup; add?: boolean; seq: number }
+export interface SettingsPlace { section?: Section; group?: PlaceGroup; seq: number }
 
 /** The v2 field (DESIGN.md 7.9). Its ring and indigo focus ring come from the
  *  `cth-input` class every caller sets. */
@@ -117,11 +116,11 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
   const [activeSection, setActiveSection] = useState<Section>(initialSection && VISIBLE_SECTIONS.includes(initialSection) ? initialSection : 'General');
   // The group a place asked for: switched to, scrolled into view, unfolded
   // (Mailboxes) and highlighted for 2 s, once per seq.
-  const [groupFocus, setGroupFocus] = useState<{ group: PlaceGroup; add?: boolean; seq: number } | null>(null);
+  const [groupFocus, setGroupFocus] = useState<{ group: PlaceGroup; seq: number } | null>(null);
   useEffect(() => {
     if (!place) return;
     if (place.section && VISIBLE_SECTIONS.includes(place.section)) setActiveSection(place.section);
-    setGroupFocus(place.group ? { group: place.group, add: place.add, seq: place.seq } : null);
+    setGroupFocus(place.group ? { group: place.group, seq: place.seq } : null);
   }, [place?.seq]);
   useEffect(() => {
     if (!groupFocus) return;
@@ -1207,22 +1206,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                   {activeSection === 'Phone view' && <PhoneViewSettings />}
 
                   {activeSection === 'Connections' && (
-                    <>
-                      {/* The app's own connections first, as one group
-                          (docs/designs/connections-grouped-mockup.html, owner
-                          2026-12-09): Mailboxes, Google, GitHub, WhatsApp and
-                          other services, each a line with its screen folded in place. */}
-                      <AppConnections focus={groupFocus ?? undefined} />
-
-                      {/* Claude connectors (docs/designs/claude-connectors.md,
-                          design D2): every connector on the owner's Claude account,
-                          off until turned on here; who may use one is on each
-                          agent's Access tab. QuickBooks and Gmail are rows in it. */}
-                      <div data-settings-group="claude-connectors" style={{ scrollMarginTop: 8 }}>
-                        <ClaudeConnectorsSettings />
-                      </div>
-
-                    </>
+                    <Connections />
                   )}
 
                   {/* Danger zone: loud on purpose (owner, 2026-10-02). A tinted red card

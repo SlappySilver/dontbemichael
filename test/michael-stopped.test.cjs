@@ -150,15 +150,6 @@ test('the floor stops waiting for a stopped member, says Michael stopped, and Ne
   }
 });
 
-test('a new office never gets the connectors update card, and the card is a report to read', () => {
-  // Value: protects=a first time owner is not told connectors "are now off" that were never on, and the card clears with Got it; fails_when=setup leaves the carry-over to run, or the card waits for an answer Michael must route; why_new=owner 2026-10-30; seam=source pins; no_claim=the carry-over rules themselves (claude-connectors tests)
-  assert.match(read('src/renderer/src/components/OnboardingWizard.tsx'), /connectorsMigrated: true,/);
-  const main = read('src/main/index.ts');
-  const card = main.slice(main.indexOf('function connectorsUpgradeCard('), main.indexOf("console.error('[connectors] ask me card:'"));
-  assert.match(card, /status: 'done',/);
-  assert.match(card, /kind: 'report'/);
-});
-
 test('the exit line reads only the end of the tail, and says nothing it cannot back', () => {
   // Value: protects=business text from a long session never reads as the reason, and the closed cause stays true; fails_when=the whole tail is scanned, the fallback goes, or the cap goes; why_new=ship review; seam=none; no_claim=wording of other engines' errors
   const talk = ['we had an error in the invoice', 'not logged in customers cannot pay', ...Array.from({ length: 12 }, (_, i) => `line ${i}`)].join('\n');

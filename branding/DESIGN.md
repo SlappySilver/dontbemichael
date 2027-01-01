@@ -442,6 +442,10 @@ The owner's two rules (2026-12-31). They win over anything below that disagrees.
   buttons sit at the bottom under the thumb, Decline and Approve split 1 to 1.618. Later puts
   a question at the back. Settings holds one notification switch and Disconnect. Nothing else
   goes on the phone. Emails to approve stay on the PC, as mail never leaves it.
+- **Connections is Google and GitHub, nothing else** (owner, 2027-01-01;
+  `src/shared/teamConnectors.ts`, `Connections.tsx`): one line and one Connect button each,
+  for the whole team, no per member switches. A line asks for more only when it can't
+  connect by itself, one step at a time.
 
 ### 5.1 Grid [Both]
 

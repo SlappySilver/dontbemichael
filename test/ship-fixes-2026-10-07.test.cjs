@@ -243,7 +243,6 @@ test('screens: the dock polls only while open and shown, and the badge, inputs a
   assert.equal((card.match(/className="cth-input"/g) || []).length, 4, 'all four fields');
   assert.match(card, /t\('askMe\.mailFailed'\)/);
   const tab = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(tab, /if \(senders\.length\) setConfirmRemove\(true\); else stopWatching\(\);/);
   assert.match(tab, /const forward = 'ArrowRight';/);
   assert.doesNotMatch(tab, /overflow: 'hidden'/);
   assert.doesNotMatch(tab, /cth-paper-200|cth-mint/);
@@ -253,7 +252,7 @@ test('screens: the dock polls only while open and shown, and the badge, inputs a
   for (const loc of ['en']) {
     const l = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`));
     assert.doesNotMatch(l.dock.empty, /\n/, `${loc} dock empty state is one line`);
-    for (const [sec, k] of [['askMe', 'mailFailed'], ['capabilities', 'removeWatchedSure']]) {
+    for (const [sec, k] of [['askMe', 'mailFailed']]) {
       assert.equal(typeof l[sec][k], 'string', `${loc} ${sec}.${k}`);
       assert.doesNotMatch(l[sec][k], /[–—]| - /, `${loc} ${sec}.${k} has no dash`);
     }
@@ -360,7 +359,6 @@ test('pass 3 pins: card fields reset the browser look, kinds keep their own dire
   const card = read('src/renderer/src/components/MailProposalCards.tsx');
   assert.match(card, /padding: '6px 8px', border: 'none', outline: 'none',\n  background: 'var\(--cth-card\)', color: 'var\(--cth-ink\)',/);
   const tab = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(tab, /<span dir="auto">\{r\.kind\}<\/span>/);
   assert.doesNotMatch(tab, /<div dir="auto" style=\{\{ flex: 1/);
   assert.match(read('src/main/index.ts'), /try \{ ensureClaudePermissionsAccepted\(dir\); \} catch/);
   // The count is on the 34 px conversation button, past the 28 px minimum.

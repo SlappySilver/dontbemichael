@@ -25,21 +25,6 @@ test('each step opens Google\'s own page, on the account typed in', () => {
     assert.equal(googleStepUrl(GOOGLE_TWO_STEP_URL, notYet), GOOGLE_TWO_STEP_URL, `no account for "${notYet}"`);
 });
 
-test('the dialog shows the three cards for Google, and the old paragraph only for Other', () => {
-  const dialog = read('src/renderer/src/components/AddMailboxDialog.tsx');
-  assert.match(dialog, /\{isGoogleProvider\(provider\) && <GoogleSteps address=\{address\} \/>\}/);
-  assert.match(dialog, /\{provider === 'other' && \(\s+<div[^>]*>\s+\{t\(`mailboxes\.help\.\$\{provider\}`\)\}/);
-  assert.match(dialog, /onClick=\{open\(GOOGLE_TWO_STEP_URL\)\}>\{t\('mailboxes\.google\.step1Open'\)\}/);
-  assert.match(dialog, /onClick=\{open\(GOOGLE_APP_PASSWORDS_URL\)\}>\{t\('mailboxes\.google\.step2Open'\)\}/);
-  assert.match(dialog, /void window\.cth\.openExternal\(googleStepUrl\(base, address\)\)/);
-  for (const loc of ['en']) {
-    const g = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).mailboxes.google;
-    for (const k of ['step1Title', 'step1Line', 'step1Open', 'step2Title', 'step2Line', 'step2Open', 'step2Admin', 'step3Title', 'step3Line'])
-      assert.ok(g[k], `${loc} ${k}`);
-    assert.ok(g.step2Admin.includes('GSuite'), `${loc}: the GSuite admin note`);
-  }
-});
-
 test('a normal Google password is told to use an app password, not that app passwords stopped working', () => {
   // Value: protects=the owner learns which password Google wants; fails_when=Google's phrase falls back into provider-blocked; why_new=bug fix (eng review D2); seam=none; no_claim=none beyond protects
   const google = classifyMailError({ responseText: '[ALERT] Application-specific password required: https://support.google.com/accounts/answer/185833 (Failure)' });

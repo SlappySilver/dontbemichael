@@ -66,14 +66,6 @@ test('helpers: tools attached, scopes, grants dropped with an account', () => {
   assert.deepEqual(affected, ['ana']);
 });
 
-test('Michael\'s roster and the profile name the Google accounts a member holds', () => {
-  const cfg = office({ ana: { google: { g1: { calendar: 'change', drive: 'read' } } } });
-  const items = agentAccessSummary(cfg, 'ana', false);
-  assert.deepEqual(items.filter((i) => i.kind === 'google'), [{ kind: 'google', email: 'office@example.com', levels: { calendar: 'change', drive: 'read' } }]);
-  assert.match(accessLine(items), /Google office@example\.com: Calendar read and change, Drive read only \(Settings, Connections, Google/);
-  assert.equal(agentAccessSummary(cfg, 'bo', false).length, 0);
-});
-
 test('md-google is one of the app\'s own servers for the connector gate', () => {
   assert.deepEqual(mcpTarget({}, 'mcp__md-google__calendar_list_events', {}), { kind: 'app' });
   assert.deepEqual(mcpTarget({}, 'ListMcpResourcesTool', { server: 'md-google' }), { kind: 'app' });

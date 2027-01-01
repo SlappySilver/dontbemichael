@@ -27,8 +27,6 @@ import { BUILD_ENGINES } from '@shared/agentProvider';
 import { splitAgentRole } from '@shared/agentRole';
 import { FIRST_TASK_EDITED_MAX } from '@shared/firstTask';
 import { teamAccent } from '@shared/teamPlan';
-import { mailboxHolder } from '@shared/mailboxes';
-import { connectorOn, isQuickBooksKey, offeredConnectors } from '@shared/claudeConnectors';
 import { Select } from './triggers/ui';
 import {
   NEW_JOB_KEY,
@@ -60,7 +58,7 @@ import { jobFingerprint, type JobChangeEntry } from '@shared/jobChange';
 import { JobChangeReview, type ReviseOk, type ReviseRun } from './JobChangeReview';
 import { Field, JobParts, Panel, fieldLabel, jobPartsFold, readBody } from './fieldText';
 import { useResolvedGodName } from '@/hooks/useResolvedGodName';
-import { SHOW_IMPORT_HIRE, SHOW_ENGINE_PICKER, SHOW_MAILBOXES } from '@shared/buildFeatures';
+import { SHOW_IMPORT_HIRE, SHOW_ENGINE_PICKER } from '@shared/buildFeatures';
 import { seedStarterJobs } from '@/shell/seedStarterJobs';
 import { sendTypedFirstTask } from '@/shell/typedFirstTask';
 
@@ -118,10 +116,7 @@ const joinPath = (root: string, name: string) => `${root.replace(/[\\/]+$/, '')}
 const TOPIC_MAX = 120;
 
 /** A binding that makes an overlapping job particular (D6). */
-/** `connectorKey`: a connection binding (owner, 2026-10-03: "his only access
- *  would be to HubSpot"). The hire is given that one Claude connector before
- *  it starts, and holds no other. */
-interface Binding { scope: string; mailboxId?: string; connectorKey?: string; others: string[] }
+interface Binding { scope: string; others: string[] }
 
 export interface AddAgentModalProps {
   onClose: () => void;
@@ -370,8 +365,7 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
   }), [team, config.agentCapabilities, mailboxes]);
   const [binding, setBinding] = useState<Binding | null>(null);
   const profile: JobProfile = {
-    name: hireWho, title: title.trim(), routing: routing.trim(), workStyle: instructions,
-    mailbox: mailboxAddress(binding?.mailboxId)
+    name: hireWho, title: title.trim(), routing: routing.trim(), workStyle: instructions
   };
   // The check judges what to send, never the title: renaming "Sales Director"
   // to "Sales Director1" must not clear an overlap (owner, 2026-09-27).
@@ -449,31 +443,14 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
   // send reads like a teammate's is flagged even before or after the AI check.
   const overlapNames = [...new Set([...(verdict?.overlapsWith ?? []), ...ruleOverlaps])];
 
-  const [bindMode, setBindMode] = useState<'mailbox' | 'topic' | 'connection' | null>(null);
+  const [bindMode, setBindMode] = useState<'topic' | null>(null);
   const [topic, setTopic] = useState('');
-  const [bindMailbox, setBindMailbox] = useState('');
-  const freeMailboxes = mailboxes.filter((m) => !mailboxHolder(config.agentCapabilities, m.id));
-  // Every connector on the owner's Claude account is listed (owner, 2026-10-03:
-  // "do not let system decide which connector make available ... nothing
-  // should be hidden"), but a mailbox: mail goes only through the app's own
-  // (owner, 2026-10-30). Those switched on can be bound; those switched off
-  // show greyed with where to turn them on. A binding grants its most
-  // restrictive access: QuickBooks read only.
-  const bindConnectors = offeredConnectors(config.claudeConnectors?.list)
-    .map((c) => ({ key: c.key, on: connectorOn(config, c.key), signIn: c.status === 'needs-sign-in' }))
-    .sort((a, b) => Number(b.on) - Number(a.on));
-  const [bindConnector, setBindConnector] = useState('');
-  const [connectionScope, setConnectionScope] = useState('');
-  const pickConnector = (key: string): void => {
-    setBindConnector(key);
-    setConnectionScope(key ? tr('addAgent.wizard.connectionScope', { name: key }) : '');
-  };
-  const applyBinding = (scope: string, mailboxId?: string, connectorKey?: string): void => {
+  const applyBinding = (scope: string): void => {
     const s = scope.trim().slice(0, TOPIC_MAX);
     if (!s) return;
     const lines = bindingLines(s, name.trim());
     setRouting((r) => appendOnce(binding ? r.replace(bindingLines(binding.scope, name.trim()).own, '').trim() : r, lines.own));
-    setBinding({ scope: s, mailboxId, connectorKey, others: overlapNames });
+    setBinding({ scope: s, others: overlapNames });
     setBindMode(null);
     // The overlap is resolved: an "overlaps a teammate" message from an earlier
     // Next no longer applies (owner, 2026-10-03: it stayed after binding).
@@ -617,31 +594,6 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
     const id = hireAgentId(name);
     const ptyId = `pty-${id}`;
     const description = hireRole(title, routing);
-    // Give back what a binding granted (a mailbox, a connector) when the hire fails.
-    const releaseBindingAccess = (): void => {
-      if (binding?.mailboxId) void window.cth.mailSetCapabilities(id, { email: { enabled: false, mailboxes: [], send: false } }).catch(() => undefined);
-      if (binding?.connectorKey) {
-        void (isQuickBooksKey(binding.connectorKey)
-          ? window.cth.quickbooksSetAccess(id, { enabled: false, changes: false }, { hiring: true })
-          : window.cth.connectorsSetGrant(id, binding.connectorKey, false)).catch(() => undefined);
-      }
-    };
-    // A mailbox binding is set before the spawn, so the agent starts with it.
-    if (binding?.mailboxId) {
-      // On Send on approval, as a mailbox added on the Access tab starts (owner, 2026-10-30).
-      const res = await window.cth.mailSetCapabilities(id, { email: { enabled: true, mailboxes: [binding.mailboxId], send: false, sending: 'approval' } }).catch(() => null);
-      if (!res?.ok) { setBusy(false); setError(tr('capabilities.saveFailed')); return; }
-    }
-    // So is a connection binding: the agent starts holding that one connector.
-    if (binding?.connectorKey) {
-      const res = await (isQuickBooksKey(binding.connectorKey)
-        ? window.cth.quickbooksSetAccess(id, { enabled: true, changes: false }, { hiring: true })
-        : window.cth.connectorsSetGrant(id, binding.connectorKey, true)).catch(() => null);
-      if (!res?.ok) {
-        releaseBindingAccess();
-        setBusy(false); setError(tr('capabilities.saveFailed')); return;
-      }
-    }
     const [exe, ...args] = tokenizeCommand(command.trim());
     const spawnRes = await window.cth.spawnPty({
       id: ptyId,
@@ -665,7 +617,6 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
     }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e), cwd: undefined }));
     if (!spawnRes.ok) {
       // Give back what the failed hire was holding.
-      releaseBindingAccess();
       setBusy(false);
       setError(spawnRes.error ?? 'spawn failed');
       return;
@@ -1075,19 +1026,9 @@ export function AddAgentModal({ onClose, config, onConfigChange }: AddAgentModal
                 onRecheck={() => { void runCheck(); }}
                 bindMode={bindMode}
                 setBindMode={setBindMode}
-                freeMailboxes={freeMailboxes.map((m) => ({ id: m.id, address: m.address }))}
-                bindMailbox={bindMailbox}
-                setBindMailbox={setBindMailbox}
                 topic={topic}
                 setTopic={setTopic}
-                onBindMailbox={() => { const a = mailboxAddress(bindMailbox); if (a) applyBinding(tr('addAgent.wizard.mailboxScope', { address: a }), bindMailbox); }}
                 onBindTopic={() => applyBinding(topic)}
-                bindConnectors={bindConnectors}
-                bindConnector={bindConnector}
-                setBindConnector={pickConnector}
-                connectionScope={connectionScope}
-                setConnectionScope={setConnectionScope}
-                onBindConnection={() => { if (bindConnector && bindConnectors.some((c) => c.key === bindConnector && c.on)) applyBinding(connectionScope, undefined, bindConnector); }}
                 onClearBinding={clearBinding}
               />
             </>
@@ -1292,22 +1233,11 @@ interface DistinctBoxProps {
   name: string;
   team: Agent[];
   onRecheck: () => void;
-  bindMode: 'mailbox' | 'topic' | 'connection' | null;
-  setBindMode: (m: 'mailbox' | 'topic' | 'connection' | null) => void;
-  freeMailboxes: Array<{ id: string; address: string }>;
-  bindMailbox: string;
-  setBindMailbox: (id: string) => void;
+  bindMode: 'topic' | null;
+  setBindMode: (m: 'topic' | null) => void;
   topic: string;
   setTopic: (t: string) => void;
-  onBindMailbox: () => void;
   onBindTopic: () => void;
-  /** Every connector on the Claude account; only those switched on can be bound. */
-  bindConnectors: Array<{ key: string; on: boolean; signIn: boolean }>;
-  bindConnector: string;
-  setBindConnector: (key: string) => void;
-  connectionScope: string;
-  setConnectionScope: (s: string) => void;
-  onBindConnection: () => void;
   onClearBinding: () => void;
 }
 
@@ -1348,7 +1278,6 @@ function DistinctBox(p: DistinctBoxProps) {
       {p.binding ? (
         <>
           <span>{t('addAgent.wizard.boundTo', { name: p.name, scope: p.binding.scope })}</span>
-          {p.binding.connectorKey && <span>{t(isQuickBooksKey(p.binding.connectorKey) ? 'addAgent.wizard.boundConnectionReadOnly' : 'addAgent.wizard.boundConnection', { name: p.name, connector: p.binding.connectorKey })}</span>}
           {p.team.filter((m) => p.binding!.others.includes(m.name)).map((m) => (
             <span key={m.id} style={helperStyle}>{t('addAgent.wizard.otherLine', { name: m.name, line: others })}</span>
           ))}
@@ -1359,34 +1288,9 @@ function DistinctBox(p: DistinctBoxProps) {
           <span>{t('addAgent.wizard.makeParticular', { name: p.name })}</span>
           {p.verdict?.suggestion && <span style={helperStyle}>{t('addAgent.wizard.suggestion', { text: p.verdict.suggestion })}</span>}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {SHOW_MAILBOXES && <button type="button" onClick={() => p.setBindMode('mailbox')} style={chip(p.bindMode === 'mailbox', p.freeMailboxes.length === 0)} disabled={p.freeMailboxes.length === 0} title={p.freeMailboxes.length === 0 ? t('addAgent.wizard.noFreeMailbox') : undefined}>{t('addAgent.wizard.bindMailbox')}</button>}
             <button type="button" onClick={() => p.setBindMode('topic')} style={chip(p.bindMode === 'topic')}>{t('addAgent.wizard.bindTopic')}</button>
-            <button type="button" onClick={() => p.setBindMode('connection')} style={chip(p.bindMode === 'connection', p.bindConnectors.length === 0)} disabled={p.bindConnectors.length === 0} title={p.bindConnectors.length === 0 ? t('addAgent.wizard.noConnection') : undefined}>{t('addAgent.wizard.bindConnection')}</button>
             <button type="button" onClick={p.onRecheck} style={chip(false)}>{t('addAgent.wizard.checkAgain')}</button>
           </div>
-          {SHOW_MAILBOXES && p.bindMode === 'mailbox' && (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-              <select value={p.bindMailbox} onChange={(e) => p.setBindMailbox(e.target.value)} aria-label={t('addAgent.wizard.bindMailbox')} className="cth-input" style={{ ...inputStyle, width: 'auto' }}>
-                <option value="">{t('capabilities.pickMailbox')}</option>
-                {p.freeMailboxes.map((m) => <option key={m.id} value={m.id}>{m.address}</option>)}
-              </select>
-              <PixelButton variant="secondary" size="sm" onClick={p.onBindMailbox} disabled={!p.bindMailbox}>{t('addAgent.wizard.bind')}</PixelButton>
-            </div>
-          )}
-          {p.bindMode === 'connection' && (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-              <select value={p.bindConnector} onChange={(e) => p.setBindConnector(e.target.value)} aria-label={t('addAgent.wizard.bindConnection')} className="cth-input" style={{ ...inputStyle, width: 'auto' }}>
-                <option value="">{t('addAgent.wizard.pickConnection')}</option>
-                {p.bindConnectors.map((c) => (
-                  <option key={c.key} value={c.key} disabled={!c.on}>
-                    {!c.on ? t('addAgent.wizard.connectionOff', { name: c.key }) : c.signIn ? t('addAgent.wizard.connectionSignIn', { name: c.key }) : c.key}
-                  </option>
-                ))}
-              </select>
-              {p.bindConnector && <input value={p.connectionScope} maxLength={TOPIC_MAX} onChange={(e) => p.setConnectionScope(e.target.value)} aria-label={t('addAgent.wizard.connectionScopeLabel', { name: p.name })} placeholder={t('addAgent.wizard.connectionScopeLabel', { name: p.name })} className="cth-input" style={{ ...inputStyle, flex: 1 }} />}
-              <PixelButton variant="secondary" size="sm" onClick={p.onBindConnection} disabled={!p.bindConnector || !p.connectionScope.trim()}>{t('addAgent.wizard.bind')}</PixelButton>
-            </div>
-          )}
           {p.bindMode === 'topic' && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
               <input value={p.topic} maxLength={TOPIC_MAX} onChange={(e) => p.setTopic(e.target.value)} placeholder={t('addAgent.wizard.topicPlaceholder')} aria-label={t('addAgent.wizard.bindTopic')} className="cth-input" style={{ ...inputStyle, flex: 1 }} />

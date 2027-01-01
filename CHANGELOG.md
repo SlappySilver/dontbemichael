@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 Virtual Office (called Don't Be Michael until 0.10.0) keeps its own version line, starting at 0.0.1.
 
+## [0.13.0] (2027-01-01)
+
+### Changed
+- **Connections is two lines: Google and GitHub.** One Connect button each, for the whole team, whoever joins later too. Google uses the Google services on your Claude account; GitHub uses the sign in already on your computer.
+- **The team never sends for you.** In Google it reads, writes documents and leaves drafts; sending, sharing, inviting and deleting stay with you. On GitHub every change waits for your approval.
+- A member's Access tab is now **Schedule**, the one thing left on it.
+
+### Fixed
+- **The team's conversations no longer show up in your Claude app.** The office keeps them in its own folder, with the same Claude sign in. Claude plugins and personal rules you set up for yourself no longer reach the team either.
+
+### Removed
+- Every other connection: the app's own mailboxes, WhatsApp, other services, and the other connectors on your Claude account. Nobody on the team can use them.
+
 ## [0.12.0] (2026-12-31)
 
 ### Changed

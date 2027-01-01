@@ -122,7 +122,7 @@ export function ProfileTab({ agent }: { agent: Agent }) {
       : i.kind === 'send-only' ? t('capabilities.sendOnlyUse', { address: i.address, sending: t(SENDING_LABEL_KEY[i.sending]) })
       : i.kind === 'quickbooks' ? `QuickBooks (${t(i.changes ? 'capabilities.booksCanChange' : 'capabilities.booksReadOnly')})`
         : i.kind === 'whatsapp' ? t('whatsapp.title')
-        : i.kind === 'google' ? `${i.email} (${t('google.title')})`
+        : i.kind === 'google' ? `${i.email} (Google)`
         : i.key;
 
   return (

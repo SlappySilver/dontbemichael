@@ -20,15 +20,7 @@ import { quickbooksCapability } from './quickbooks';
 import { SHOW_GITHUB } from './buildFeatures';
 import { isGitHubConnectorUrl, namesGitHub } from './github';
 import { MCP_INTEGRATION_PREFIX } from './integrations';
-
-/** Whether the owner allowed the email and calendar connected to their Claude
- *  account with the old "Your Claude account" switch (mcpDefaults['email-calendar'],
- *  saved by an older build). Read once, for the carry-over to per-agent Gmail
- *  and Calendar grants (docs/designs/claude-connectors.md, D9); agents are gated
- *  by the connector rules. Only an explicit yes counts: a missing entry is off. */
-export function emailCalendarAllowed(mcpDefaults: { [id: string]: { enabled: boolean } } | undefined): boolean {
-  return mcpDefaults?.['email-calendar']?.enabled === true;
-}
+import { googleRefusal, isGoogleKey } from './teamConnectors';
 
 /** `unreachable`: the check failed to connect (a network or server failure),
  *  which signing in again would not fix. */
@@ -148,17 +140,17 @@ export function isEmailCalendarKey(key: string): boolean {
   return /^(gmail|google calendar)$/i.test(key.trim());
 }
 
-/** A mailbox on the Claude account (Gmail, Outlook, Yahoo Mail...). Email
- *  reaches the team only through the mailboxes connected in the app (owner,
- *  2026-10-30), so these are never offered, never on and always denied. */
+/** A mailbox on the Claude account other than Gmail (Outlook, Yahoo Mail...):
+ *  never offered, never on and always denied. Gmail comes with Google
+ *  (shared/teamConnectors.ts), to read and draft. */
 export function isMailConnectorKey(key: string): boolean {
   const k = key.trim();
-  return /mail$/i.test(k) || /^(microsoft )?outlook$/i.test(k);
+  return !isGoogleKey(k) && (/mail$/i.test(k) || /^(microsoft )?outlook$/i.test(k));
 }
 
-/** The connectors the owner sees and can switch: all but a mailbox. */
+/** The connectors on the Claude account the app uses: Google's. */
 export function offeredConnectors(list: ClaudeConnector[] | null | undefined): ClaudeConnector[] {
-  return (list ?? []).filter((c) => !isMailConnectorKey(c.key));
+  return (list ?? []).filter((c) => isGoogleKey(c.key));
 }
 
 /** Whether the owner has a connector on. QuickBooks keeps its own switch. */
@@ -311,7 +303,7 @@ export function connectorAccess(
   }
   const { key } = target;
   if (isMailConnectorKey(key)) {
-    return { ok: false, reason: `Email goes only through the office mailboxes connected in the app, never ${key} on the owner's Claude account. ${TELL_MICHAEL}` };
+    return { ok: false, reason: `The office uses only Gmail for email, never ${key}. ${TELL_MICHAEL}` };
   }
   const listed = (list ?? []).some((c) => c.key === key);
   // QuickBooks keeps its own switch and rules: the hook's QuickBooks gate
@@ -326,80 +318,9 @@ export function connectorAccess(
   if (!connectorGranted(cfg, agentId, key, roleReadsBooks)) {
     return { ok: false, reason: `The owner has not given you ${key} in your Capabilities. ${TELL_MICHAEL}` };
   }
+  if (isGoogleKey(key)) {
+    const reason = googleRefusal(toolName.slice(connectorRule(key).length + 2), input);
+    if (reason) return { ok: false, reason };
+  }
   return { ok: true };
-}
-
-/** The connectors on the owner's Claude account this member was not given,
- *  so it can ask for one instead of failing (owner D9, 2026-11-21). Mail
- *  connectors are left out: email goes only through the app. GitHub is left out
- *  too: the app has its own GitHub integration (owner, 2026-11-23). Null when none. */
-export function ungrantedConnectorsLine(cfg: ConnectorConfig, agentId: string, roleReadsBooks: boolean): string | null {
-  const names = (cfg.claudeConnectors?.list ?? [])
-    .filter((c) => !isMailConnectorKey(c.key) && !isGitHubKey(cfg, c.key) && !connectorGranted(cfg, agentId, c.key, roleReadsBooks))
-    .map((c) => c.key)
-    .sort((a, b) => a.localeCompare(b));
-  if (names.length === 0) return null;
-  return `CONNECTORS YOU COULD ASK FOR. The owner's Claude account has these connectors you were not given: ${names.join(', ')}. When a task needs one of them, or any other outside service, do not try another way: tell Michael which service and why (house rule 11).`;
-}
-
-/** A fresh read against the saved state: keeps switches and grants across a
- *  rename (same address, new name), and returns the keys that moved. */
-export function renamedKeys(prev: ClaudeConnector[] | null | undefined, next: ClaudeConnector[]): Array<{ from: string; to: string }> {
-  const out: Array<{ from: string; to: string }> = [];
-  if (!prev) return out;
-  const nextKeys = new Set(next.map((c) => c.key));
-  for (const old of prev) {
-    if (nextKeys.has(old.key) || !old.url) continue;
-    const moved = next.find((c) => c.url === old.url && !prev.some((p) => p.key === c.key));
-    if (moved) out.push({ from: old.key, to: moved.key });
-  }
-  return out;
-}
-
-/** Connectors the owner turned on or granted that are gone from the account. */
-export function removedKeys(cfg: ConnectorConfig): string[] {
-  const list = cfg.claudeConnectors?.list;
-  if (!list) return [];
-  const present = new Set(list.map((c) => c.key));
-  const out = new Set<string>();
-  for (const [k, on] of Object.entries(cfg.connectorsOn ?? {})) if (on && !present.has(k)) out.add(k);
-  for (const caps of Object.values(cfg.agentCapabilities ?? {})) for (const k of caps?.connectors ?? []) if (!present.has(k)) out.add(k);
-  for (const k of out) if (isMailConnectorKey(k)) out.delete(k);
-  return [...out].sort((a, b) => a.localeCompare(b));
-}
-
-/** The one-time carry-over (owner, 2026-10-02, D9), run at the first good read.
- *  QuickBooks keeps its own switch and each agent's choice, untouched. The old
- *  "Your Claude account" switch, when on, turns Google Calendar on and grants
- *  it to every agent (Michael included), who could all use it before; Gmail
- *  no longer, as mail goes through the app's mailboxes (owner, 2026-10-30).
- *  Every other connector starts off. `switchedOff` names the connected
- *  ones agents could reach before the update and no longer can (E2). */
-export function connectorCarryOver(
-  cfg: ConnectorConfig & { mcpDefaults?: { [id: string]: { enabled: boolean } } },
-  list: ClaudeConnector[],
-  agentIds: string[]
-): { connectorsOn: { [key: string]: boolean }; agentCapabilities: { [agentId: string]: AgentCapabilities }; switchedOff: string[] } {
-  const connectorsOn = { ...(cfg.connectorsOn ?? {}) };
-  const agentCapabilities = { ...(cfg.agentCapabilities ?? {}) };
-  const calendar = list.filter((c) => isEmailCalendarKey(c.key) && !isMailConnectorKey(c.key)).map((c) => c.key);
-  // Agents could reach the Claude account's Gmail only with the old switch on.
-  const hadMail = emailCalendarAllowed(cfg.mcpDefaults);
-  if (hadMail && calendar.length) {
-    for (const k of calendar) connectorsOn[k] = true;
-    for (const id of agentIds) {
-      const caps = agentCapabilities[id] ?? {};
-      agentCapabilities[id] = { ...caps, connectors: [...new Set([...(caps.connectors ?? []), ...calendar])] };
-    }
-  }
-  const switchedOff = agentIds.length
-    ? list.filter((c) => c.status === 'connected' && !isQuickBooksKey(c.key) && !calendar.includes(c.key) && (hadMail || !isMailConnectorKey(c.key))).map((c) => c.key)
-    : [];
-  return { connectorsOn, agentCapabilities, switchedOff };
-}
-
-/** Keys found now that the owner has not seen in Settings yet. */
-export function unseenKeys(list: ClaudeConnector[] | null | undefined, seen: string[] | undefined): string[] {
-  if (!list) return [];
-  return offeredConnectors(list).map((c) => c.key).filter((k) => !(seen ?? []).includes(k));
 }

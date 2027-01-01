@@ -113,9 +113,42 @@ test('main sets the folder once, at start, before anything reads it; checks and 
   assert.ok(set > main.indexOf('adoptOpenOffice();'), 'after the open office is known');
   for (const first of ['new MailService(', 'app.whenReady().then(']) assert.ok(set < main.indexOf(first), `before ${first}`);
   // The checks' sign in points at the same folder (empty is Claude's default: T4).
-  assert.match(read('src/main/hiddenClaude.ts'), /CLAUDE_SECURESTORAGE_CONFIG_DIR: process\.env\.CLAUDE_CONFIG_DIR \?\? '',/);
+  assert.match(read('src/main/hiddenClaude.ts'), /CLAUDE_SECURESTORAGE_CONFIG_DIR: process\.env\.CLAUDE_SECURESTORAGE_CONFIG_DIR \?\? process\.env\.CLAUDE_CONFIG_DIR \?\? '',/);
   // No reader of Claude's own files is left on a fixed ~/.claude.
   assert.doesNotMatch(read('src/main/hive.ts'), /join\(homedir\(\), '\.claude', 'settings/);
   assert.doesNotMatch(read('src/main/config.ts'), /join\(home, '\.claude\.json'\)|join\(home, '\.claude'\)/);
   assert.doesNotMatch(read('src/main/claudeAccount.ts'), /homedir\(\), '\.claude\.json'/);
+});
+
+test('every other office talks in the app\'s own folder with the owner\'s sign in, so the Claude app never lists it', (t) => {
+  // Value: protects=the team stays out of the owner's Claude app (owner, 2027-01-01); fails_when=the folder or the sign in's home is not set, a later run resets the account record, or a terminal drops the variable; why_new=owner 2027-01-01; seam=none; no_claim=that Claude Code honours the variable (tried by hand)
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'app-claude-')), 'claude');
+  t.after(() => fs.rmSync(path.dirname(dir), { recursive: true, force: true }));
+  const env = {};
+  claudeHome.useAppClaudeFolder(dir, env);
+  assert.deepEqual(env, { CLAUDE_CONFIG_DIR: dir, CLAUDE_SECURESTORAGE_CONFIG_DIR: '' }, 'empty is Claude\'s default sign in');
+  fs.writeFileSync(path.join(dir, '.claude.json'), '{"kept":true}');
+  const own = { CLAUDE_CONFIG_DIR: '/mine' };
+  claudeHome.useAppClaudeFolder(dir, own);
+  assert.equal(own.CLAUDE_SECURESTORAGE_CONFIG_DIR, '/mine', 'a folder the owner exported keeps its sign in');
+  assert.equal(fs.readFileSync(path.join(dir, '.claude.json'), 'utf8'), '{"kept":true}');
+  assert.match(read('src/main/ptyEnv.ts'), /CLAUDE_CONFIG_KEEP = new Set\(\[[^\]]*'CLAUDE_SECURESTORAGE_CONFIG_DIR'/);
+  const main = read('src/main/index.ts');
+  assert.ok(main.indexOf('dropInheritedClaudeVars(process.env)') < main.indexOf("useAppClaudeFolder(join(app.getPath('userData'), 'claude'))"), 'set after the inherited ones go');
+});
+
+test('a conversation from before moves into the app\'s folder, and the owner\'s own stay', (t) => {
+  // Value: protects=Michael goes on where they left off and leaves the Claude app, without touching the owner's own conversations; fails_when=it is copied not moved, another one moves too, or an office with its own login reaches into ~/.claude; why_new=owner 2027-01-01; seam=none
+  const { bringSessionHome } = loadTs('src/main/transcript.ts');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'move-home-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const old = path.join(root, 'old', 'projects', 'C--Office'); const now = path.join(root, 'app', 'projects', 'C--Office');
+  fs.mkdirSync(old, { recursive: true });
+  for (const f of ['team', 'mine']) fs.writeFileSync(path.join(old, `${f}.jsonl`), f);
+  bringSessionHome('team', { CLAUDE_CONFIG_DIR: path.join(root, 'app') });
+  assert.ok(fs.existsSync(path.join(old, 'team.jsonl')), 'its own login: nothing to bring');
+  const env = { CLAUDE_CONFIG_DIR: path.join(root, 'app'), CLAUDE_SECURESTORAGE_CONFIG_DIR: path.join(root, 'old') };
+  bringSessionHome('team', env); bringSessionHome('team', env); bringSessionHome(undefined, env); bringSessionHome('../mine', env);
+  assert.deepEqual(fs.readdirSync(old), ['mine.jsonl']);
+  assert.equal(fs.readFileSync(path.join(now, 'team.jsonl'), 'utf8'), 'team');
 });

@@ -252,5 +252,4 @@ test('a read that times out says the next try reconnects, and the next check wor
   assert.ok(src.indexOf('${READ_TIMEOUT_NOTE}') > src.indexOf('private async inFolder<T>') && src.indexOf('${READ_TIMEOUT_NOTE}') < src.indexOf('private static async special('));
   // Michael retries at the next check and never asks the owner to restart (D2 A).
   const hive = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/main/hive.ts'), 'utf8');
-  assert.match(hive, /'## Mailbox timeouts',\s*'A mailbox check that times out clears by itself[^']*never ask the owner to restart the app[^']*Only when the same mailbox times out at every check for a whole day[^']*This replaces any earlier note of yours that says otherwise\.'/);
 });

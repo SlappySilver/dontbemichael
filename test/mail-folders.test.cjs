@@ -169,8 +169,8 @@ test('Michael sees each member\'s mail access and its Settings screen, whichever
   const mailbox = { kind: 'mailbox', address: 'office@x.com', sending: 'draft' };
   const hubspot = { kind: 'connector', key: 'HubSpot' };
   assert.equal(accessLine([mailbox]), 'mailbox office@x.com (connected in Settings, Connections, Mailboxes; draft only, set on their Access tab, Email, Sending)');
-  assert.equal(accessLine([hubspot]), 'Claude connectors HubSpot (Settings, Connections, Claude connectors)');
-  assert.equal(accessLine([mailbox, hubspot, { kind: 'quickbooks', changes: false }]), 'mailbox office@x.com (connected in Settings, Connections, Mailboxes; draft only, set on their Access tab, Email, Sending); Claude connectors HubSpot, QuickBooks read only (Settings, Connections, Claude connectors)');
+  assert.equal(accessLine([hubspot]), 'HubSpot (Settings, Connections, Google)');
+  assert.equal(accessLine([mailbox, hubspot, { kind: 'quickbooks', changes: false }]), 'mailbox office@x.com (connected in Settings, Connections, Mailboxes; draft only, set on their Access tab, Email, Sending); HubSpot, QuickBooks read only (Settings, Connections, Google)');
   assert.equal(accessLine([]), null);
 
   const os = require('node:os');
@@ -186,9 +186,9 @@ test('Michael sees each member\'s mail access and its Settings screen, whichever
   ] }));
   const access = { pam: accessLine([mailbox, hubspot]), kelly: accessLine([hubspot]), oscar: null };
   const r = hive.teamRoster((id) => access[id]);
-  assert.match(r.full, /- Pam \(pam\), Executive Admin; uses: mailbox office@x\.com \(connected in Settings, Connections, Mailboxes; draft only, set on their Access tab, Email, Sending\); Claude connectors HubSpot \(Settings, Connections, Claude connectors\)/);
-  assert.match(r.full, /- Kelly \(kelly\), Support; uses: Claude connectors HubSpot \(Settings, Connections, Claude connectors\)/);
-  assert.match(r.full, /- Oscar \(oscar\), Finance; uses: no mail or connectors/);
+  assert.match(r.full, /- Pam \(pam\), Executive Admin; uses: mailbox office@x\.com \(connected in Settings, Connections, Mailboxes; draft only, set on their Access tab, Email, Sending\); HubSpot \(Settings, Connections, Google\)/);
+  assert.match(r.full, /- Kelly \(kelly\), Support; uses: HubSpot \(Settings, Connections, Google\)/);
+  assert.match(r.full, /- Oscar \(oscar\), Finance; uses: no connectors/);
   access.oscar = accessLine([mailbox]);
   assert.notEqual(hive.teamRoster((id) => access[id]).layoutKey, r.layoutKey, 'a new grant resends the full roster');
   assert.doesNotMatch(hive.teamRoster().full, /uses:/, 'without access the roster reads as before');

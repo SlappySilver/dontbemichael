@@ -186,24 +186,6 @@ test('the owner\'s edits read as removed and added lines, and nothing when uncha
   assert.doesNotMatch(d, /[+-] (Hi|Bye)/);
 });
 
-test('the Access tab saves Send on approval, and the flag stays in step for older readers', () => {
-  // Value: protects=the third choice survives main's checks; fails_when=approval is dropped or saved with send true; why_new=new choice; seam=fake admin
-  const state = { cfg: { mailboxes: [box('ceo')], agentCapabilities: {} } };
-  const admin = { getConfig: () => state.cfg, saveConfig: (p) => { state.cfg = { ...state.cfg, ...p }; }, setSecret: () => ({ ok: true }), deleteSecret: () => {} };
-  setAgentCapabilities(admin, 'pam', { email: { enabled: true, mailboxes: ['ceo'], send: false, sending: 'approval' } });
-  assert.deepEqual(state.cfg.agentCapabilities.pam.email, { enabled: true, mailboxes: ['ceo'], send: false, sending: 'approval' });
-  const tab = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  // Three choices on every mailbox row, in this order (owner, 2026-10-07: a mailbox list).
-  assert.match(tab, /const sendingOptions = \(\['send', 'approval', 'draft'\] as const\)\.map\(\(m\) => \(\{ value: m, label: sendingLabel\(m\) \}\)\);/);
-  assert.match(tab, /const sendingLabel = \(m: SendingMode\): string => t\(SENDING_LABEL_KEY\[m\]\);/);
-  assert.deepEqual(Object.entries(loadTs('src/renderer/src/components/sendingLabels.ts').SENDING_LABEL_KEY), [['send', 'capabilities.canSend'], ['approval', 'capabilities.sendOnApproval'], ['draft', 'capabilities.draftOnly']]);
-  for (const loc of ['en']) {
-    const l = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`));
-    for (const k of ['sendOnApproval', 'sendOnApprovalDesc']) assert.ok(l.capabilities[k], `${loc} capabilities.${k}`);
-    for (const k of ['mailTitle', 'mailFrom', 'mailTo', 'mailCc', 'mailSubject', 'mailBody', 'mailChanges', 'mailDecline', 'mailNote', 'mailSendNote', 'mailCancel']) assert.ok(l.askMe[k], `${loc} askMe.${k}`);
-  }
-});
-
 test('no work style, pack card or tool text hard codes never sending; the Sending setting decides', () => {
   // Value: protects=Can send and Send on approval are never contradicted by text an agent reads; fails_when=a pack says always draft, Pam's card promises never replying, the tools lack propose, or the hook drops the proposal id; why_new=owner 2026-10-05; seam=source pin
   for (const f of fs.readdirSync(path.resolve(__dirname, '..', 'resources/packs')).filter((n) => n.endsWith('.json'))) {
@@ -308,24 +290,6 @@ test('the fit check treats the email as data and reads only FITS or NO', () => {
   assert.deepEqual(parseStandingFit('NO: it promises a date.'), { fits: false, reason: 'it promises a date.' });
   assert.equal(parseStandingFit('Yes, it fits'), null);
   assert.equal(parseStandingFit('FITS because it is about orders'), null);
-});
-
-test('the card offers the tick only when the agent offered it, and the Access tab lists and revokes', () => {
-  // Value: protects=the owner sees and controls every standing approval; fails_when=the card always shows the tick, or the Access tab loses Revoke; why_new=new UI; seam=source pin
-  const card = read('src/renderer/src/components/MailProposalCards.tsx');
-  assert.match(card, /\{p\.offerStanding && !asking && \(/);
-  assert.match(card, /const \[standOn, setStandOn\] = useState\(false\);/, 'off until the owner ticks it');
-  const tab = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  // Listed in every mode, so the owner can always see and revoke them.
-  assert.match(tab, /\{current && <StandingApprovals agentId=\{agent\.id\} mailbox=\{current\} \/>\}/);
-  assert.match(tab, /window\.cth\.revokeMailStanding\(r\.id\)/);
-  assert.match(read('resources/md-mail-mcp.cjs'), /offer_standing: \{ type: 'string'/);
-  assert.match(read('resources/md-mail-mcp.cjs'), /standing: \{ type: 'string'/);
-  assert.match(read('src/main/hooks.ts'), /\[input\.proposal, input\.standing\]\.find/);
-  for (const loc of ['en']) {
-    const l = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`));
-    assert.ok(l.askMe.mailStanding && l.capabilities.standingTitle && l.capabilities.standingLast && l.capabilities.standingRevoke, loc);
-  }
 });
 
 test('an approved email whose send may have gone out stays sending and is not sent again (issue 101)', async (t) => {

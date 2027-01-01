@@ -29,23 +29,3 @@ test('mailboxHolder finds the agent with email on and that mailbox picked, excep
   assert.equal(mailboxHolder(undefined, 'sales'), undefined);
 });
 
-test('the tab asks before moving a held mailbox and marks who holds each one', () => {
-  const tab = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(tab, /if \(holderOf\(id\)\) \{ setMoving\(id\); return; \}/, 'picking a held mailbox asks first');
-  assert.match(tab, /if \(!res\.ok && res\.heldBy && next\.mailboxes\[0\]\) \{ setMoving\(next\.mailboxes\[0\]\); return; \}/, 'a race with another save asks too');
-  assert.match(tab, /save\(\{ \.\.\.email, enabled: true, mailboxes: \[moving\], send: false, sending: 'approval' \}, true\)/, 'Move it confirms the move');
-  assert.match(tab, /onClick=\{\(\) => setMoving\(null\)\}>\{t\('capabilities\.keepIt'\)\}/);
-  assert.match(tab, /holder \? t\('capabilities\.heldBy', \{ name: nameOf\(holder\) \}\)/);
-  assert.match(tab, /mailboxHolder\(config\.agentCapabilities, id, agent\.id\)/);
-});
-
-test('the move strings exist in every language, without dashes', () => {
-  for (const loc of ['en']) {
-    const c = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).capabilities;
-    for (const k of ['heldBy', 'moveMailbox', 'moveMailboxFree', 'moveIt', 'keepIt']) {
-      assert.equal(typeof c[k], 'string', `${loc}: capabilities.${k}`);
-      assert.doesNotMatch(c[k], /[–—]| - /, `${loc}: capabilities.${k} has a dash`);
-    }
-    for (const v of ['{{from}}', '{{address}}', '{{to}}']) assert.ok(c.moveMailbox.includes(v), `${loc}: moveMailbox names ${v}`);
-  }
-});

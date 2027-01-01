@@ -14,7 +14,6 @@ const loadTs = require('./load-ts.cjs');
 const {
   PROVIDER_PRESETS, guessServers, mailboxIdFor, secretRefForMailbox, mailAccess, agentMailboxes, mailToolsJustAttached
 } = loadTs('src/shared/mailboxes.ts');
-const { emailCalendarAllowed } = loadTs('src/shared/claudeConnectors.ts');
 const { MailService, MailError, handleMailRequest, classifyMailError, saveMailbox, removeMailbox, setAgentCapabilities, cannotStoreReason } = loadTs('src/main/mail.ts');
 
 const server = { host: 'h', port: 993, secure: true };
@@ -73,15 +72,12 @@ function setup(over = {}) {
 
 // ── shared/mailboxes.ts helpers ─────────────────────────────────────────────
 
-test('helpers and the access rule edges: server guesses, the Claude account switch, ids, a read with no mailbox, email off', () => {
+test('helpers and the access rule edges: server guesses, ids, a read with no mailbox, email off', () => {
   assert.deepEqual(guessServers('me@Shop.Example.com'), {
     imap: { host: 'mail.shop.example.com', port: 993, secure: true },
     smtp: { host: 'mail.shop.example.com', port: 465, secure: true }
   });
   assert.equal(guessServers('no-at-sign').imap.host, 'mail.example.com', 'no domain yet: a placeholder, not a crash');
-  assert.equal(emailCalendarAllowed(undefined), false);
-  assert.equal(emailCalendarAllowed({ 'email-calendar': { enabled: false } }), false);
-  assert.equal(emailCalendarAllowed({ 'email-calendar': { enabled: true } }), true);
   assert.equal(mailboxIdFor('!!!'), 'mailbox', 'nothing usable in the address');
   assert.equal(mailboxIdFor('a@b'), 'a-b');
   assert.equal(mailboxIdFor('x', []), 'mb-x', 'a one character base is not a valid slug');

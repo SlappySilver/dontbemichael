@@ -223,36 +223,12 @@ test('the hook shim refuses MCP calls when it cannot reach the app, and leaves o
   }
 });
 
-test('the one-time carry-over keeps the owner\'s yes and names what the update turned off (D9, E2)', () => {
-  const list = LIST.list;
-  const mailOn = C.connectorCarryOver({ mcpDefaults: { 'email-calendar': { enabled: true } }, quickbooksClaude: true }, list, ['pam', 'god']);
-  assert.deepEqual(mailOn.connectorsOn, { 'Google Calendar': true }, 'never Gmail: mail goes through the app\'s mailboxes');
-  for (const id of ['pam', 'god']) assert.deepEqual(mailOn.agentCapabilities[id].connectors, ['Google Calendar'], `${id}, Michael included`);
-  assert.deepEqual(mailOn.switchedOff, ['Claude Docs', 'Intuit TurboTax', 'HubSpot', 'Google Drive', 'Gmail'], 'connected, not carried over; not QuickBooks, not Windsor (needs sign in)');
-  const mailOff = C.connectorCarryOver({}, list, ['pam']);
-  assert.deepEqual(mailOff.connectorsOn, {});
-  assert.equal(mailOff.agentCapabilities.pam, undefined);
-  assert.deepEqual(C.connectorCarryOver({}, list, []).switchedOff, [], 'a new office had nothing to lose: no card');
-  const main = read('src/main/index.ts');
-  // Once, after a read that found connectors, in an open office (red team, 2026-10-02).
-  assert.match(main, /if \(!cfg\.connectorsMigrated && hive\.enabled\(\) && carryable\) \{/);
-  assert.match(main, /if \(carried\.switchedOff\.length\) connectorsUpgradeCard\(carried\.switchedOff\);/);
-  assert.match(main, /if \(connectors\.length === 0 && connectorsEmptyReads < 2 && \(\(prev\?\.list\?\.length \?\? 0\) > 0 \|\| \(!cfg\.connectorsMigrated && emailCalendarAllowed\(cfg\.mcpDefaults\)\)\)\) \{/, 'an account that lists no connector after one that did is not answering, unless it says so twice in a row');
-});
-
-test('a read that fails keeps the last good list; renames keep switches and grants; removed and new are told apart', async (t) => {
+test('a read that fails keeps the last good list; one read at a time', async (t) => {
   const main = read('src/main/index.ts');
   assert.match(main, /writeConfig\(\{ claudeConnectors: \{ list: prev\?\.list \?\? null, servers: prev\?\.servers, readAt: prev\?\.readAt, failedAt: Date\.now\(\) \} \}\);/);
   assert.match(main, /\.catch\(\(e\) => \{\s*connectorsEmptyReads = 0;\s*console\.error\('\[connectors\] read:', e\);\s*try \{ connectorsReadFailed\(/, 'a read that throws is a failed read too');
-  assert.match(main, /if \(connectorsSeen\?\.includes\(from\)\) connectorsSeen = connectorsSeen\.map/, 'a rename keeps the seen mark');
   assert.match(main, /void refreshClaudeConnectors\('start'\);/, 'read at app start (D11)');
   assert.match(main, /if \(connectorsRead\) return connectorsRead;/, 'one read at a time');
-  const prev = [{ key: 'Drive', url: 'https://drive', status: 'connected' }, { key: 'Gone', url: 'https://gone', status: 'connected' }];
-  const next = [{ key: 'Google Drive', url: 'https://drive', status: 'connected' }];
-  assert.deepEqual(C.renamedKeys(prev, next), [{ from: 'Drive', to: 'Google Drive' }]);
-  assert.deepEqual(C.removedKeys({ claudeConnectors: { list: next }, connectorsOn: { Gone: true }, agentCapabilities: { pam: { connectors: ['Other'] } } }), ['Gone', 'Other']);
-  assert.deepEqual(C.unseenKeys(next, ['Google Drive']), []);
-  assert.deepEqual(C.unseenKeys(next, undefined), ['Google Drive'], 'first visit: everything is new');
   if (process.platform === 'win32') return;
   const { readClaudeMcpList } = loadTs('src/main/claudeMcpList.ts');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'conn-cli-'));
@@ -285,51 +261,9 @@ test('a change to an agent\'s connectors restarts it when idle, or at once with 
   const hive = read('src/renderer/src/hooks/useHive.ts');
   assert.match(hive, /if \(a\?\.ptyId\) useStore\.getState\(\)\.setPendingRestart\(agentId, \{ at: Date\.now\(\), reason: 'connectors' \}\);/);
   const cap = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(cap, /\{!pending\.now && <MiniButton onClick=\{restartNow\}>\{t\('capabilities\.restartNow'\)\}<\/MiniButton>\}/);
-  assert.match(cap, /pending\.failed \? t\('capabilities\.restartFailed', \{ name \}\)\s*: pending\.now \? t\('capabilities\.restarting', \{ name \}\)/, 'Restart now shows it is restarting, and a failure says so');
+  assert.match(cap, /\{!pending\.now && <MiniButton onClick=.*>\{t\('capabilities\.restartNow'\)\}<\/MiniButton>\}/);
+  assert.match(cap, /pending\.failed \? 'capabilities\.restartFailed' : pending\.now \? 'capabilities\.restarting'/, 'Restart now shows it is restarting, and a failure says so');
   assert.match(hive, /if \(cur\) setPendingRestart\(agentId, \{ \.\.\.cur, now: false, failed: true \}\);/, 'a failed restart gives Restart now back');
-});
-
-test('Settings: the connector list folds, starts closed, opens for something new or a failed read (design D3)', () => {
-  const ui = read('src/renderer/src/components/ClaudeConnectorsSettings.tsx');
-  assert.match(ui, /const \[open, setOpen\] = useState\(false\);/);
-  assert.match(ui, /if \(state\.failedAt \|\| unseenKeys\(state\.list, config\.connectorsSeen\)\.length\) setOpen\(true\);/);
-  assert.match(ui, /void window\.cth\.connectorsRefresh\('settings'\)/, 'opening Settings reads the account again (D11)');
-  // Marking the list seen must not answer its own echo: every save comes back
-  // as a fresh config object (ship review, 2026-10-02: an endless write loop).
-  assert.match(ui, /\}, \[open, listKeys\]\);/);
-  assert.match(read('src/main/index.ts'), /if \(keys && keys\.join\('\\n'\) !== \(cfg\.connectorsSeen \?\? \[\]\)\.join\('\\n'\)\) writeConfig\(\{ connectorsSeen: keys \}\);/);
-  assert.match(ui, /<button type="button" aria-expanded=\{open\} aria-controls=\{listId\}/);
-  assert.match(ui, /<Toggle on=\{on\} label=\{t\('connectors\.allow', \{ name: c\.key \}\)\}/);
-  assert.ok(ui.indexOf('{removed.map(') < ui.indexOf('{list.map('), 'removed ones first');
-  assert.match(ui, /t\('connectors\.signIn'\)/, 'needs sign in shows the way (E3)');
-  assert.match(ui, /\) : unreachable \? \(\s*<span style=\{hint\}>\{t\('connectors\.unreachable'\)\}<\/span>/, 'a connector that failed to connect is not sent to sign in');
-});
-
-test('Access tab: one Claude connectors card with a row per connector that is on (design D4)', () => {
-  const cap = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(cap, /title=\{t\('capabilities\.connectors'\)\}/);
-  assert.match(cap, /<Toggle on=\{on\} label=\{t\('capabilities\.canUseConnector', \{ name, connector: c\.key \}\)\}/);
-  assert.match(cap, /\{t\('capabilities\.connectorsNone'\)\}\{' '\}\s*<button type="button" onClick=\{openSettings\} style=\{link\}>\{t\('capabilities\.connectorsTurnOn'\)\}<\/button>/);
-  assert.ok(cap.indexOf("title={t('capabilities.email')}") < cap.indexOf("title={t('capabilities.connectors')}"), 'the app\'s own Email card stays above');
-  assert.match(cap, /\{c\.status === 'unreachable' && <span style=\{hint\}>\{t\('capabilities\.unreachable'\)\}<\/span>\}/, 'a failed connection says so, not sign in');
-});
-
-test('connector copy exists in every language and has no dashes', () => {
-  const keys = {
-    connectors: ['title', 'intro', 'reading', 'summaryNone', 'summaryOne', 'summaryCount', 'removedCount', 'refresh', 'refreshing', 'readFailed', 'readFailedSince', 'tryAgain', 'empty', 'addAtClaude', 'removed', 'clear', 'signIn', 'unreachable', 'connected', 'allow'],
-    capabilities: ['connectors', 'connectorsBlurb', 'connectorsSummary', 'connectorsNone', 'connectorsTurnOn', 'canUseConnector', 'needsSignIn', 'unreachable', 'booksRoleDefault', 'connectorsPending', 'restartNow']
-  };
-  for (const loc of ['en']) {
-    const j = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`));
-    assert.equal(j.quickbooksSettings, undefined, `${loc}: the QuickBooks section is gone`);
-    for (const [sec, ks] of Object.entries(keys)) {
-      for (const k of ks) {
-        assert.ok(j[sec][k], `${loc} ${sec}.${k}`);
-        assert.doesNotMatch(j[sec][k], /[—–]| - /, `${loc} ${sec}.${k}`);
-      }
-    }
-  }
 });
 
 // ─── Ship audit (2026-10-02): behaviour the source checks above only describe ───
@@ -384,31 +318,6 @@ test('md-mail with no agent id is refused; a connector saved as needs sign in wo
   assert.equal(LIST.list.find((c) => c.key === 'Windsor.ai').status, 'needs-sign-in');
   assert.ok(!denied(await f.call('mcp__claude_ai_Windsor_ai__get_data')), 'the saved status can be stale: signing in at claude.ai is enough');
   assert.match(reason(await f.call('mcp__claude_ai_Windsor_ai__get_data', 'oscar')), /not given you Windsor\.ai/);
-});
-
-// Value: protects=the one-time carry-over keeps what each agent already had (its QuickBooks choice and other grants) and adds Calendar once; fails_when=connectorCarryOver replaces an agent's capabilities or connectors instead of merging, or duplicates a key already granted; why_new=the existing carry-over test starts from empty capabilities only; seam=none
-test('the carry-over merges into what each agent already has, QuickBooks untouched, no key twice (D9)', () => {
-  const qb = { enabled: true, mode: 'read' };
-  const cfg = {
-    mcpDefaults: { 'email-calendar': { enabled: true } },
-    connectorsOn: { HubSpot: true },
-    agentCapabilities: { pam: { quickbooks: qb, connectors: ['HubSpot', 'Gmail'], email: { enabled: true, mailboxes: ['sales'], send: false } } }
-  };
-  const r = C.connectorCarryOver(cfg, LIST.list, ['pam', 'oscar']);
-  assert.deepEqual(r.connectorsOn, { HubSpot: true, 'Google Calendar': true });
-  assert.deepEqual(r.agentCapabilities.pam.quickbooks, qb, 'QuickBooks keeps each agent\'s choice');
-  assert.deepEqual(r.agentCapabilities.pam.email, cfg.agentCapabilities.pam.email, 'the app\'s own mailboxes too');
-  assert.deepEqual(r.agentCapabilities.pam.connectors, ['HubSpot', 'Gmail', 'Google Calendar']);
-  assert.deepEqual(r.agentCapabilities.oscar.connectors, ['Google Calendar']);
-  assert.deepEqual(cfg.agentCapabilities.pam.connectors, ['HubSpot', 'Gmail'], 'the saved config is not changed in place');
-});
-
-// Value: protects=a rename only moves switches and grants to a name the account did not have before; fails_when=renamedKeys drops the "not already in prev" guard (a connector that changed address onto another's would take its grants) or follows an empty address; why_new=the existing rename test covers only the plain rename; seam=none
-test('a rename never hands grants to a connector that was already there, and needs an address (D11)', () => {
-  const prev = [{ key: 'Drive', url: 'https://drive', status: 'connected' }, { key: 'Docs', url: 'https://docs', status: 'connected' }];
-  assert.deepEqual(C.renamedKeys(prev, [{ key: 'Docs', url: 'https://drive', status: 'connected' }]), [], 'Docs was already on the account');
-  assert.deepEqual(C.renamedKeys([{ key: 'Old', url: '', status: 'connected' }], [{ key: 'New', url: '', status: 'connected' }]), [], 'no address, no rename');
-  assert.deepEqual(C.renamedKeys(null, [{ key: 'New', url: 'https://x', status: 'connected' }]), [], 'first read: nothing moved');
 });
 
 // ─── Ship review fixes (2026-10-02) ───
@@ -547,8 +456,6 @@ test('the Claude path survives quotes, and an incomplete run can only add', () =
   const main = read('src/main/index.ts');
   assert.match(main, /connectors = \[\.\.\.connectors, \.\.\.\(prev\?\.list \?\? \[\]\)\.filter\(\(c\) => !seen\.has\(c\.key\) && !\(c\.url && urls\.has\(c\.url\)\)\)\];/, 'an incomplete run keeps every connector the last good read had');
   assert.match(main, /servers = \[\.\.\.new Set\(\[\.\.\.servers, \.\.\.\(prev\?\.servers \?\? \[\]\)\]\)\];/, 'and every server, so none leaves the deny list');
-  assert.match(main, /if \(!cfg\.connectorsMigrated && hive\.enabled\(\) && carryable\) \{/, 'the carry-over waits for a list good enough to carry');
-  assert.match(main, /const carryable = emailOn\s*\? listed && \(r\.complete \|\| r\.list\.connectors\.some\(\(c\) => isEmailCalendarKey\(c\.key\)\)\)\s*: r\.complete \|\| listed;/, 'an empty list never uses up the Gmail carry-over');
   assert.match(main, /!\(c\.url && urls\.has\(c\.url\)\)/, 'an incomplete run still lets a rename through');
 });
 
@@ -615,18 +522,3 @@ test('GitHub calls pass the connector grant, then the member\'s repo rows and mo
   assert.match(reason(await call('get_file_contents', { owner: 'acme', repo: 'site', path: 'a' })), /not given you GitHub/);
 });
 
-test('GitHub is never suggested as a Claude connector: the app has its own GitHub integration', () => {
-  // Value: protects=members and Michael point the owner at the app's GitHub token integration, not Claude's GitHub connector; fails_when=the ungranted line lists GitHub or rule 11 loses the exception; why_new=owner 2026-11-23; seam=none; no_claim=how a live model reads the rule
-  const cfg = {
-    claudeConnectors: { list: [{ key: 'GitHub', url: 'https://api.githubcopilot.com/mcp/' }, { key: 'Code host', url: 'https://api.githubcopilot.com/mcp/x' }, { key: 'HubSpot', url: 'https://mcp.hubspot.com/' }] },
-    agentCapabilities: {}
-  };
-  const line = C.ungrantedConnectorsLine(cfg, 'nick', false);
-  assert.match(line, /HubSpot/);
-  assert.doesNotMatch(line, /GitHub|Code host/);
-  assert.equal(C.ungrantedConnectorsLine({ claudeConnectors: { list: [cfg.claudeConnectors.list[0]] } }, 'nick', false), null);
-  const { CONNECTOR_LOOKUP_HOUSE_RULE } = loadTs('src/main/hive.ts');
-  assert.match(CONNECTOR_LOOKUP_HOUSE_RULE, /GitHub is the exception/);
-  assert.match(CONNECTOR_LOOKUP_HOUSE_RULE, /Settings, Connections, Integrations/);
-  assert.match(CONNECTOR_LOOKUP_HOUSE_RULE, /Never suggest Claude's GitHub connector/);
-});

@@ -98,7 +98,7 @@ import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsBossWallDecision, windows
 import { REFUSAL_WEB_TOOL, REFUSAL_WEB_TOOL_OFF, RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_SANDBOX_ONLY, RESEARCH_UNCHECKED_TOOL, researchText } from '../shared/research';
 import { folderLayoutFor, projectFoldersFor } from './officeFile';
 import { expandTilde } from './fs';
-import { CONNECTOR_UNDECIDED, connectorAccess, connectorGranted, isGitHubKey, mcpTarget, MCP_RESOURCE_TOOLS, ungrantedConnectorsLine } from '../shared/claudeConnectors';
+import { CONNECTOR_UNDECIDED, connectorAccess, connectorGranted, isGitHubKey, mcpTarget, MCP_RESOURCE_TOOLS } from '../shared/claudeConnectors';
 import { mcpIntegrationId } from '../shared/integrations';
 import { localGitContext } from '../shared/localGit';
 import { cleanGitHubCapability, githubAccess, githubContext, githubToolName, isGitHubConnectorUrl, namesGitHub, type VisibilityNow } from '../shared/github';
@@ -1220,7 +1220,7 @@ export class HookServer {
         const local = codeDir ? localGitContext(cap.repos.map((r) => r.repo), codeDir) : null;
         // With working copies, the GitHub note says git runs there (and only there).
         const gh = hasGitHub ? githubContext(cap, !!local) : null;
-        text = [gh, local, ungrantedConnectorsLine(cfg, agentId, books)].filter(Boolean).join('\n\n') || null;
+        text = [gh, local].filter(Boolean).join('\n\n') || null;
       } catch { text = null; }
       const sessionId = p.session_id ?? null;
       const delivered = this.deliveredToolsByAgent.get(agentId);

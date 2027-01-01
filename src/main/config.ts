@@ -349,7 +349,7 @@ export interface HarnessConfig {
   godModel?: string;
   /** Read only: the default MCP switches an older build saved. Nothing writes
    *  it now; the one-time Claude connectors carry-over reads its
-   *  'email-calendar' entry (emailCalendarAllowed in claudeConnectors.ts). */
+   *  'email-calendar' entry. */
   mcpDefaults?: { [id: string]: { enabled: boolean } };
   /** Mailboxes connected in Settings (docs/designs/multi-mailbox.md). Metadata
    *  only; each app password lives in the secret store under `mail:<id>`. */
@@ -369,6 +369,9 @@ export interface HarnessConfig {
    *  2026-09-29; one row in the connector list since 2026-10-02). Off or absent
    *  refuses everyone. */
   quickbooksClaude?: boolean;
+  /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
+  teamGoogle?: boolean;
+  teamGithub?: { login: string; repos: Array<{ repo: string; visibility: 'public' | 'private' }> };
   /** The last read of the connectors on the owner's Claude account
    *  (shared/claudeConnectors.ts). Absent until the first read. */
   claudeConnectors?: ClaudeConnectorsState;

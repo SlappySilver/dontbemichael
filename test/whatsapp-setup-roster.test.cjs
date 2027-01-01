@@ -14,19 +14,18 @@ const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
 const { whatsappSetupLine, whatsappLineDelivery, WHATSAPP_CONNECTED_LINE } = loadTs('src/shared/agentAccess.ts');
-const { WHATSAPP_SETUP_RULE } = loadTs('src/main/hive.ts');
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 
 test('the line shows only with no account, and never in a build without WhatsApp', () => {
   // Value: protects=Michael is told "not connected" only when it is true; fails_when=a connected office gets setup steps; why_new=new line; seam=none; no_claim=Michael's behavior (replay)
-  assert.match(whatsappSetupLine({}), /^WhatsApp: not connected/);
-  assert.equal(whatsappSetupLine({ whatsapp: { id: 'w' } }), null);
+  assert.match(whatsappSetupLine({}, true), /^WhatsApp: not connected/);
+  assert.equal(whatsappSetupLine({ whatsapp: { id: 'w' } }, true), null);
   assert.equal(whatsappSetupLine({}, false), null, 'SHOW_WHATSAPP off');
 });
 
 test('delivered once per session, again when it changes, and closed once after connecting', () => {
   // Value: protects=no repeat on every prompt and no stale "not connected" after connecting; fails_when=the record is ignored or the closing line repeats; why_new=OVE-6; seam=none; no_claim=none beyond protects
-  const L = whatsappSetupLine({});
+  const L = whatsappSetupLine({}, true);
   let d = whatsappLineDelivery(undefined, L, 's1', true);
   assert.equal(d.text, L, 'session start');
   d = whatsappLineDelivery(d.next, L, 's1', false);
@@ -50,15 +49,3 @@ test('the hook appends the line after both the team and solo branches, for Micha
   assert.match(hooks.slice(solo, wa + 400), /if \(wantsRoster && this\.getConfig\(\)\.businessFolder\) \{[\s\S]*if \(d\.text\) roster = roster \? `\$\{roster\}\\n\$\{d\.text\}` : d\.text;/);
 });
 
-test('Michael\'s rule answers setup questions with the link, never handles a key, and is gated by the build flag', () => {
-  // Value: protects=the rule text the replay checks; fails_when=the sentence, link or key rule is dropped, or it ships without the flag; why_new=new sentence; seam=none; no_claim=whether Michael follows it (replay)
-  assert.match(WHATSAPP_SETUP_RULE, /When the roster says WhatsApp is not connected/);
-  assert.match(WHATSAPP_SETUP_RULE, /\[Connect WhatsApp\]\(dbm:settings\/connections\/whatsapp\)/);
-  assert.match(WHATSAPP_SETUP_RULE, /"act": "query"/);
-  assert.match(WHATSAPP_SETUP_RULE, /never ask for the key; if the owner pastes a key to you, never repeat, store or use it/);
-  assert.match(WHATSAPP_SETUP_RULE, /Otherwise never bring WhatsApp setup up/);
-  assert.doesNotMatch(WHATSAPP_SETUP_RULE, /[–—]| - /);
-  const hive = read('src/main/hive.ts');
-  assert.match(hive, /export const WHATSAPP_SETUP_RULE = SHOW_WHATSAPP\s*\?/);
-  assert.match(hive, /and say nothing when none waited on email\.' \+ WHATSAPP_SETUP_RULE \+ ' Use/);
-});

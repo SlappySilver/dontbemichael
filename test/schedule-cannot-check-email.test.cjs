@@ -58,13 +58,6 @@ test('both schedule views pass the note to the row, and every locale has the wor
   }
 });
 
-test('a Gmail grant on the Claude account does not count as a way to check email', () => {
-  // Value: protects=the schedule warning stays true now that mail goes only through the app's mailboxes; fails_when=the warning is hushed for a member with an old Gmail grant, whose run the hook would refuse; why_new=owner 2026-10-30; seam=none
-  const { connectorOn } = loadTs('src/shared/claudeConnectors.ts');
-  assert.equal(connectorOn({ connectorsOn: { Gmail: true } }, 'Gmail'), false);
-  assert.equal(cannotCheckEmail(mk(), off), true);
-});
-
 test('a member whose mailbox was removed in Settings is told they cannot check email', () => {
   // Value: protects=no silent wasted turn after a mailbox is deleted; fails_when=only the email switch is read, not the mailbox the mail tools need; why_new=#348 review (LK-Bharadwaja's case); seam=none
   const { agentMailboxes } = loadTs('src/shared/mailboxes.ts');

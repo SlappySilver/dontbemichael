@@ -38,6 +38,8 @@ const CLAUDE_MARKER_RE = /^CLAUDE(CODE|_)/;
  */
 const CLAUDE_CONFIG_KEEP = new Set([
   'CLAUDE_CONFIG_DIR',
+  // Where the sign in is, when the folder above is the app's own (claudeHome.ts).
+  'CLAUDE_SECURESTORAGE_CONFIG_DIR',
   'CLAUDE_CODE_OAUTH_TOKEN',
   'CLAUDE_CODE_USE_BEDROCK',
   'CLAUDE_CODE_USE_VERTEX'

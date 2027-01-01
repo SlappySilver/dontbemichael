@@ -314,6 +314,9 @@ export interface HarnessConfig {
   /** The QuickBooks row's switch under Settings > Connections > Claude connectors.
    *  Off or absent refuses everyone. Mirrors src/main/config.ts. */
   quickbooksClaude?: boolean;
+  /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
+  teamGoogle?: boolean;
+  teamGithub?: { login: string; repos: Array<{ repo: string; visibility: 'public' | 'private' }> };
   /** Connectors on the owner's Claude account, as last read. Mirrors src/main/config.ts. */
   claudeConnectors?: ClaudeConnectorsState;
   /** The connectors the owner turned on, by key (QuickBooks: quickbooksClaude). */
@@ -934,15 +937,6 @@ const api = {
     ipcRenderer.on('connectors:reading', listener);
     return () => ipcRenderer.removeListener('connectors:reading', listener);
   },
-  /** The owner's switch for one connector. */
-  connectorsSetOn: (key: string, on: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('connectors:setOn', key, on),
-  /** Give or take one connector from one agent. */
-  connectorsSetGrant: (agentId: string, key: string, granted: boolean): Promise<{ ok: boolean }> =>
-    ipcRenderer.invoke('connectors:setGrant', agentId, key, granted),
-  /** Forget a connector that left the Claude account. */
-  connectorsClear: (key: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('connectors:clear', key),
-  /** The owner saw the list: nothing in it is new any more. */
-  connectorsSeen: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('connectors:seen'),
   /** Research, the one team member on the internet (shared/research.ts). */
   researchStatus: (): Promise<{ on: boolean; live: boolean; waiting: number; notice: boolean }> => ipcRenderer.invoke('research:status'),
   /** What the privacy check kept back from team members' questions (shared/researchKept.ts). */
@@ -1010,10 +1004,6 @@ const api = {
   },
   /** Agents that may use QuickBooks, Read only, before the owner chooses (Oscar). */
   quickbooksRoleDefaults: (): Promise<string[]> => ipcRenderer.invoke('quickbooks:roleDefaults'),
-  /** Save one agent's QuickBooks capability (through the owner's Claude account).
-   *  Refused for an id not on the team, unless `hiring` says it is a new hire's. */
-  quickbooksSetAccess: (agentId: string, cap: { enabled: boolean; changes: boolean }, opts?: { hiring?: boolean }): Promise<{ ok: boolean }> =>
-    ipcRenderer.invoke('quickbooks:setAccess', agentId, cap, opts),
   /** Received and sent messages for an agent's Messages tab, newest first, redacted. */
   hiveHistory: (id: string): Promise<Array<RedactedMessage & { dir: 'in' | 'out' }>> => ipcRenderer.invoke('hive:history', id),
 
@@ -1481,13 +1471,13 @@ const api = {
   /** "Don't show me these" on a notice card (owner-items-reach-ask-me.md D2). */
   skipNotice: (taskId: string, index: number): Promise<{ ok: boolean }> => ipcRenderer.invoke('hive:skipNotice', taskId, index),
   /** Send on approval: emails waiting for the owner on Ask me, and the owner's decision. */
-  /** GitHub repos and modes (docs/designs/github-connector-modes.md). */
-  githubCheckRepo: (typed: string): Promise<{ repo: string | null; visibility: 'public' | 'private' | 'unknown' }> => ipcRenderer.invoke('github:checkRepo', typed),
   /** git on this computer, for members' local git (null when missing). */
   gitVersion: (again: boolean): Promise<{ version: string | null }> => ipcRenderer.invoke('git:version', again),
-  githubListRepos: (integrationId: string): Promise<{ ok: boolean; repos: Array<{ repo: string; visibility: 'public' | 'private' }>; status?: number }> => ipcRenderer.invoke('github:listRepos', integrationId),
+  /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
+  teamGoogle: (on: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('team:google', on),
+  teamGithubConnect: (token?: string): Promise<{ ok: boolean; needsToken?: boolean; error?: string }> => ipcRenderer.invoke('team:githubConnect', token),
+  teamGithubDisconnect: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('team:githubDisconnect'),
   githubVisibility: (repos: string[]): Promise<Record<string, 'public' | 'private' | 'unknown'>> => ipcRenderer.invoke('github:visibility', repos),
-  githubSetRepos: (agentId: string, cap: GitHubCapability): Promise<{ ok: boolean; github?: GitHubCapability }> => ipcRenderer.invoke('github:setRepos', agentId, cap),
   onGitHubVisibility: (cb: () => void): (() => void) => {
     const listener = (): void => cb();
     ipcRenderer.on('github:visibility', listener);

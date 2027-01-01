@@ -109,7 +109,7 @@ import { backfilled, runBackfill } from './pulseBackfill';
 import { readTeamMemory } from './teamMemory';
 import { readClaudePlan } from './claudeAccount';
 import { planPrice, PLAN_LABELS, PLAN_PRICES } from '../shared/claudePlan';
-import { claudeProjectsRoot, projectDir, projectDirs, readContextTokens, seedSessionTranscript, resolveSessionCwd } from './transcript';
+import { claudeProjectsRoot, projectDir, projectDirs, readContextTokens, seedSessionTranscript, bringSessionHome, resolveSessionCwd } from './transcript';
 import { listIssues } from './github';
 import { AUTO_COMPACT_WINDOW_TOKENS } from '../shared/triggers';
 import { TelemetryCollector } from './telemetry';
@@ -156,9 +156,9 @@ import { terminalOverflowEvent } from '../shared/terminalOverflow';
 import { PROVIDER_PRESETS, grantPaused, hasMailTools, mailAccess, mailboxAddress, secretRefForMailbox, sendOnlyGrant, sendingFor, sendingMode, sendingWords, type SendingMode } from '../shared/mailboxes';
 import { levelFor } from '../shared/agentDefinition';
 import { claudeBinFor, readClaudeMcpList } from './claudeMcpList';
-import { GIT_MCP_SERVER, GOOGLE_MCP_SERVER, INTEGRATIONS_MCP_SERVER, WHATSAPP_MCP_SERVER, connectorCarryOver, emailCalendarAllowed, isEmailCalendarKey, isMailConnectorKey, isQuickBooksKey, renamedKeys, spawnConnectorPlan, usableConnectors, type SpawnConnectorPlan } from '../shared/claudeConnectors';
+import { GIT_MCP_SERVER, GOOGLE_MCP_SERVER, INTEGRATIONS_MCP_SERVER, WHATSAPP_MCP_SERVER, spawnConnectorPlan, usableConnectors, type SpawnConnectorPlan } from '../shared/claudeConnectors';
 import { quickbooksAccessToSave } from '../shared/quickbooks';
-import { cleanGitHubCapability, githubAccess, isGitHubConnectorUrl, normalizeRepo, reposFromListing } from '../shared/github';
+import { cleanGitHubCapability, githubAccess, isGitHubConnectorUrl, MAX_REPOS, normalizeRepo, reposFromListing, type ListedRepo } from '../shared/github';
 import { GitHubHeldStore, RepoVisibilityCache, VISIBILITY_REFRESH_MS } from './githubConnector';
 import { agentIntegrations, fillSavedCall, mcpProbeRequest, hasIntegrationTools, integrationLevel, mcpIntegrationsFor, mcpServerName, validateBaseUrl, buildAuthHeaders, resolveUpstreamUrl, secretRefFor, withIntegrationLevel, withoutIntegration, INTEGRATION_TEMPLATES } from '../shared/integrations';
 import { RosterStore } from './roster';
@@ -227,6 +227,8 @@ import { createMailboxNotes, newlyHeld, GRANT_NOTES_FILE, type PendingGrant } fr
 import { PromptSubmits, confirmSubmit } from '../shared/submitConfirm';
 import { createBootWatchdog, type BootWatchdog } from './bootWatchdog';
 import { dropInheritedClaudeVars } from './inheritedEnv';
+import { useAppClaudeFolder } from './claudeHome';
+import { GITHUB_INTEGRATION_ID, teamGrants } from '../shared/teamConnectors';
 import { MAX_PUBLIC_TERMS, allowedPublicTerms, cleanPublicTerm, cleanPublicTerms, publicProfile } from '../shared/publicTerms';
 import { dismissNotice, emptyDegraded, noteStart, shownNotices, type DegradedNotice } from '../shared/degradedNotices';
 
@@ -267,13 +269,16 @@ try {
 // one of them follows it (they read CLAUDE_CONFIG_DIR: ptyEnv.ts keeps it for
 // agents, hiddenClaude.ts points checks' sign in at it, claudeHome.ts for the
 // app's own files). A switch relaunches, so it never changes mid run.
+// Every other office keeps the owner's sign in but not their folder: what the team
+// says is written to the app's own one, so the owner's Claude app, which lists every
+// conversation in ~/.claude, never shows it (owner, 2026-12-11 and 2027-01-01).
 try {
   const ownClaude = officeClaudeDir();
   if (ownClaude) {
     mkdirSync(ownClaude, { recursive: true });
     process.env.CLAUDE_CONFIG_DIR = ownClaude;
     console.log('[offices] this business uses its own Claude login');
-  }
+  } else useAppClaudeFolder(join(app.getPath('userData'), 'claude'));
 } catch (e) { console.error('[offices] own Claude login:', e); }
 
 // Automatic failure reports: notices what used to fail silently and keeps it
@@ -3947,6 +3952,8 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     opts.cwd = desk;
     if (opts.hive) opts.hive = { ...opts.hive, cwd: desk };
   }
+  // Google and GitHub reach whoever starts, a new hire too.
+  if (opts.hive?.id && opts.hive.role !== 'worker') syncTeamConnectors([opts.hive.id]);
   const connectorPlan = opts.hive && claudeProvider && !isResearch ? connectorStart(readConfig(), opts.hive.id) : undefined;
   // An office agent's Claude session keeps its scratch files and command
   // output in its own folder, never in the shared /tmp that Research's shell
@@ -4194,6 +4201,7 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     // `.jsonl` is copied across. Only attach `--resume` if the transcript is
     // actually present (already or after the copy); otherwise fall back to a fresh
     // session rather than launching a `--resume` against a missing id.
+    bringSessionHome(hive.lastSession(opts.hive.id));
     const explicitSid = typeof opts.resumeSessionId === 'string' ? opts.resumeSessionId.trim() : '';
     // Newest instructions: the conversation is continued only when it began with the instructions about to be given.
     // A typed session id and requireResume (Restart and Continue) are always continued (the owner asked for that one).
@@ -5490,72 +5498,78 @@ ipcMain.handle('whatsapp:decide', async (evt, id: unknown, how: unknown, body: u
 });
 /** Roles that may use QuickBooks, Read only, before the owner chooses. */
 ipcMain.handle('quickbooks:roleDefaults', () => [...booksReadRoleIds()]);
-/** Save one agent's QuickBooks capability. The hook reads it on the agent's
- *  next call, so nothing restarts. Only for a team member, or the new id of a
- *  hire in progress (issue 132); anything else writes nothing. */
-ipcMain.handle('quickbooks:setAccess', (_evt, agentId: unknown, cap: unknown, opts: unknown) => {
-  const onTeam = (id: string): boolean => { try { return Object.prototype.hasOwnProperty.call(hive.registry().agents, id); } catch { return false; } };
-  if (agentId === RESEARCH_ID) return { ok: false };
-  const quickbooks = quickbooksAccessToSave(agentId, cap, onTeam, (opts as { hiring?: unknown } | undefined)?.hiring === true);
-  if (!quickbooks) return { ok: false };
-  const id = agentId as string;
-  const cfg = readConfig();
-  const caps = cfg.agentCapabilities ?? {};
-  writeConfig({ agentCapabilities: { ...caps, [id]: { ...(caps[id] ?? {}), quickbooks } } });
-  return { ok: true };
-});
 // ─── GitHub repos and modes (docs/designs/github-connector-modes.md) ───
 // The repo rows narrow a member's GitHub connector grant; the hook reads them
 // on every call, so no restart is needed.
-ipcMain.handle('github:checkRepo', async (_evt, typed: unknown) => {
-  const repo = normalizeRepo(typed);
-  if (!repo) return { repo: null, visibility: 'unknown' };
-  return { repo, visibility: await repoVisibility.check(repo) };
-});
-// The repos a GitHub token integration can reach, for the picker on a
-// member's Access tab (owner, 2026-11-25: pick from a list, not typing). The
-// token goes only to api.github.com, and never to the renderer.
 ipcMain.handle('git:version', async (_evt, again: unknown) => ({ version: await localGit.version(again === true) }));
-ipcMain.handle('github:listRepos', async (_evt, integrationId: unknown) => {
-  if (typeof integrationId !== 'string' || !integrationId) return { ok: false, repos: [] };
-  const rec = integrations.getRecord(integrationId);
-  if (!rec || rec.kind !== 'mcp' || !isGitHubConnectorUrl(rec.baseUrl)) return { ok: false, repos: [] };
-  const secret = integrations.getSecret(rec.secretRef);
-  if (!secret) return { ok: false, repos: [], status: 401 };
-  const pages: unknown[] = [];
-  try {
-    for (let page = 1; page <= 5; page++) {
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 15_000);
-      const r = await fetch(`https://api.github.com/user/repos?per_page=100&sort=full_name&page=${page}`, {
-        headers: { authorization: `Bearer ${secret}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'dontbemichael-app' },
-        redirect: 'manual', signal: ac.signal
-      });
-      clearTimeout(timer);
-      if (!r.ok) return { ok: false, repos: [], status: r.status };
-      const body = await r.json();
-      pages.push(body);
-      if (!Array.isArray(body) || body.length < 100) break;
-    }
-  } catch { return { ok: false, repos: [] }; }
-  const repos = reposFromListing(pages);
-  for (const r of repos) repoVisibility.note(r.repo, r.visibility);
-  return { ok: true, repos };
+// ─── Google and GitHub for the whole team (shared/teamConnectors.ts) ───
+/** Give every member, or one starting now, what the owner connected and nothing else. */
+function syncTeamConnectors(ids: string[] = Object.keys(hive.registry().agents ?? {})): void {
+  const patch = teamGrants(readConfig(), ids);
+  if (patch) writeConfig(patch);
+}
+/** The sign in GitHub's own tool already has on this computer. */
+const ghToken = (): Promise<string> => new Promise((done) => {
+  try { execFile('gh', ['auth', 'token', '--hostname', 'github.com'], { timeout: 10_000, windowsHide: true }, (err, out) => done(err ? '' : String(out).trim())); } catch { done(''); }
 });
+/** Whose token this is and the repos it reaches, the last used first. The token
+ *  goes only to api.github.com. Throws with GitHub's status, or none offline. */
+async function githubAccount(token: string): Promise<{ login: string; repos: ListedRepo[] }> {
+  const get = async (path: string): Promise<unknown> => {
+    const r = await fetch(`https://api.github.com${path}`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'dontbemichael-app' },
+      redirect: 'manual', signal: AbortSignal.timeout(15_000)
+    });
+    if (!r.ok) throw Object.assign(new Error(`GitHub answered ${r.status}`), { status: r.status });
+    return r.json();
+  };
+  const [user, page] = await Promise.all([get('/user'), get(`/user/repos?per_page=${MAX_REPOS}&sort=pushed`)]);
+  const repos = reposFromListing([page]);
+  for (const r of repos) repoVisibility.note(r.repo, r.visibility);
+  return { login: String((user as { login?: unknown }).login ?? ''), repos };
+}
+ipcMain.handle('team:google', async (_evt, on: unknown) => {
+  writeConfig({ teamGoogle: on === true });
+  syncTeamConnectors();
+  if (on === true) await refreshClaudeConnectors('google');
+  return { ok: true };
+});
+ipcMain.handle('team:githubConnect', async (_evt, typed: unknown) => {
+  if (!integrations.canStoreSecrets()) return { ok: false, error: cannotStoreReason() };
+  const own = typeof typed === 'string' ? typed.trim() : '';
+  const token = own || await ghToken();
+  if (!token) return { ok: false, needsToken: true };
+  try {
+    const teamGithub = await githubAccount(token);
+    const t = INTEGRATION_TEMPLATES.find((x) => x.idSuggestion === GITHUB_INTEGRATION_ID)!;
+    const saved = integrations.upsertRecord({ id: GITHUB_INTEGRATION_ID, kind: t.kind, label: 'GitHub', baseUrl: t.baseUrl, authType: t.authType, enabled: true, secretRef: secretRefFor(GITHUB_INTEGRATION_ID) });
+    if (!saved.ok) return { ok: false, error: saved.error };
+    const kept = integrations.setSecret(secretRefFor(GITHUB_INTEGRATION_ID), token);
+    if (!kept.ok) return { ok: false, error: kept.error };
+    writeConfig({ teamGithub });
+    syncTeamConnectors();
+    return { ok: true };
+  } catch (e) {
+    const refused = (e as { status?: number }).status === 401;
+    return { ok: false, needsToken: refused, error: refused && own ? 'badToken' : refused ? undefined : 'offline' };
+  }
+});
+ipcMain.handle('team:githubDisconnect', () => {
+  integrations.removeRecord(GITHUB_INTEGRATION_ID);
+  writeConfig({ teamGithub: undefined });
+  syncTeamConnectors();
+  return { ok: true };
+});
+/** Repos made since: read again at each launch, quietly. */
+async function refreshGithubRepos(): Promise<void> {
+  const token = readConfig().teamGithub && integrations.getSecret(secretRefFor(GITHUB_INTEGRATION_ID));
+  if (!token) return;
+  try { const teamGithub = await githubAccount(token); if (readConfig().teamGithub) { writeConfig({ teamGithub }); syncTeamConnectors(); } } catch (e) { console.error('[github] repos:', (e as Error).message); }
+}
 ipcMain.handle('github:visibility', (_evt, repos: unknown) => {
   const out: Record<string, string> = {};
   for (const r of Array.isArray(repos) ? repos.slice(0, 200) : []) { const n = normalizeRepo(r); if (n) out[n] = repoVisibility.peek(n); }
   return out;
-});
-ipcMain.handle('github:setRepos', (_evt, agentId: unknown, cap: unknown) => {
-  if (typeof agentId !== 'string' || !agentId || agentId === RESEARCH_ID) return { ok: false };
-  try { if (!Object.prototype.hasOwnProperty.call(hive.registry().agents, agentId)) return { ok: false }; } catch { return { ok: false }; }
-  const github = cleanGitHubCapability(cap);
-  const cfg = readConfig();
-  const caps = cfg.agentCapabilities ?? {};
-  writeConfig({ agentCapabilities: { ...caps, [agentId]: { ...(caps[agentId] ?? {}), github } } });
-  repoVisibility.refreshAll(github.repos.map((r) => r.repo));
-  return { ok: true, github };
 });
 ipcMain.handle('githubHeld:list', () => githubHeld.waiting().filter((h) => memberPresent(h.agentId)));
 ipcMain.handle('githubHeld:decide', (_evt, id: unknown, decision: unknown, note: unknown) => {
@@ -5599,53 +5613,18 @@ function refreshClaudeConnectors(why: string): Promise<void> {
         connectors = [...connectors, ...(prev?.list ?? []).filter((c) => !seen.has(c.key) && !(c.url && urls.has(c.url)))];
         servers = [...new Set([...servers, ...(prev?.servers ?? [])])];
       }
-      // Enough of a list for the one-time carry-over: a complete run, or one
-      // that lists connectors (older Claude Code exits non-zero whenever a
-      // server fails). With the old Gmail switch on it must list a connector
-      // at all, and a partial run must list Gmail or Calendar: an empty or cut
-      // off list would use up the carry-over and lose that yes for good.
-      const emailOn = emailCalendarAllowed(cfg.mcpDefaults);
-      const listed = r.list.connectors.length > 0;
-      const carryable = emailOn
-        ? listed && (r.complete || r.list.connectors.some((c) => isEmailCalendarKey(c.key)))
-        : r.complete || listed;
       // A read that lists the owner's own servers but no connector at all,
       // after one that had some, is the account not answering (offline, signed
-      // out), not every connector removed. The same before the carry-over of
-      // the old Gmail switch, which needs the connectors to grant.
+      // out), not every connector removed.
       // Two such reads in a row are believed: the account really has none.
       connectorsEmptyReads = connectors.length === 0 ? connectorsEmptyReads + 1 : 0;
-      if (connectors.length === 0 && connectorsEmptyReads < 2 && ((prev?.list?.length ?? 0) > 0 || (!cfg.connectorsMigrated && emailCalendarAllowed(cfg.mcpDefaults)))) {
+      if (connectors.length === 0 && connectorsEmptyReads < 2 && (prev?.list?.length ?? 0) > 0) {
         connectorsReadFailed(`${why}, no connectors listed`, started);
         return;
       }
       console.log(`[connectors] read (${why}): ${connectors.length} connectors, ${servers.length} other servers in ${Date.now() - started} ms`);
-      // A renamed connector (same address) keeps its switch, grants and seen mark.
-      let connectorsOn = { ...(cfg.connectorsOn ?? {}) };
-      let agentCapabilities = { ...(cfg.agentCapabilities ?? {}) };
-      let connectorsSeen = cfg.connectorsSeen;
-      for (const { from, to } of renamedKeys(prev?.list, connectors)) {
-        if (from in connectorsOn) { connectorsOn[to] = connectorsOn[from]; delete connectorsOn[from]; }
-        for (const [id, caps] of Object.entries(agentCapabilities)) {
-          if (caps?.connectors?.includes(from)) agentCapabilities[id] = { ...caps, connectors: caps.connectors.map((k) => (k === from ? to : k)) };
-        }
-        if (connectorsSeen?.includes(from)) connectorsSeen = connectorsSeen.map((k) => (k === from ? to : k));
-        console.log(`[connectors] ${from} is now ${to}; its switch and grants moved`);
-      }
-      const patch: Partial<HarnessConfig> = { claudeConnectors: { list: connectors, servers, readAt: Date.now() }, connectorsSeen };
-      // The one-time carry-over needs the office's team and a whole list, so it
-      // waits for an open office and a complete read (D9).
-      if (!cfg.connectorsMigrated && hive.enabled() && carryable) {
-        const reg = hive.registry();
-        const agentIds = [...new Set([...Object.keys(reg.agents ?? {}), ...(reg.godId ? [reg.godId] : [])])];
-        const carried = connectorCarryOver({ ...cfg, connectorsOn, agentCapabilities }, connectors, agentIds);
-        connectorsOn = carried.connectorsOn;
-        agentCapabilities = carried.agentCapabilities;
-        patch.connectorsMigrated = true;
-        if (carried.switchedOff.length) connectorsUpgradeCard(carried.switchedOff);
-        console.log(`[connectors] carried over: ${agentIds.length} agents, switched off: ${carried.switchedOff.join(', ') || 'none'}`);
-      }
-      writeConfig({ ...patch, connectorsOn, agentCapabilities });
+      writeConfig({ claudeConnectors: { list: connectors, servers, readAt: Date.now() } });
+      if (hive.enabled()) syncTeamConnectors();
     })
     .catch((e) => {
       connectorsEmptyReads = 0;
@@ -5655,30 +5634,6 @@ function refreshClaudeConnectors(why: string): Promise<void> {
     .finally(() => { connectorsRead = null; connectorsPush(); });
   connectorsPush();
   return connectorsRead;
-}
-
-/** E2: one Ask me card after the update naming the connectors agents could
- *  use before and now cannot, until the owner turns them on. A report to
- *  read, cleared with Got it: there is nothing to answer, and an answer would
- *  wait on Michael (owner, 2026-10-30: turning one on left the card up). */
-function connectorsUpgradeCard(keys: string[]): void {
-  try {
-    const now = new Date().toISOString();
-    hive.addTask({
-      id: 'claude-connectors-update',
-      title: 'Claude connectors are now off',
-      status: 'done',
-      dependsOn: [],
-      priority: 2,
-      createdAt: now,
-      humanQA: [{
-        q: `**${keys.join(', ')} ${keys.length === 1 ? 'is' : 'are'} now off for the team.**\n\nAgents used to reach every connector on your Claude account. Now each one is off until you turn it on in [Settings, Connections, Claude connectors](dbm:settings/connections/claude-connectors), and give it to the team members who need it on their Access tab.`,
-        askedAt: now,
-        raisedBy: 'god',
-        kind: 'report'
-      }]
-    });
-  } catch (e) { console.error('[connectors] ask me card:', e); }
 }
 
 /** What each running agent started with, by terminal: its connector plan. A
@@ -5721,22 +5676,6 @@ ipcMain.handle('connectors:reading', () => connectorsRead !== null);
 ipcMain.handle('connectors:pendingRestarts', () => {
   const cfg = readConfig();
   return [...new Set([...connectorPlans.values()].filter((rec) => connectorStart(cfg, rec.agentId).sig !== rec.sig).map((rec) => rec.agentId))];
-});
-/** The owner's switch for one connector (QuickBooks keeps quickbooksClaude). */
-ipcMain.handle('connectors:setOn', (_evt, key: unknown, on: unknown) => {
-  if (typeof key !== 'string' || !key || isMailConnectorKey(key)) return { ok: false };
-  if (isQuickBooksKey(key)) { writeConfig({ quickbooksClaude: on === true }); return { ok: true }; }
-  writeConfig({ connectorsOn: { ...(readConfig().connectorsOn ?? {}), [key]: on === true } });
-  return { ok: true };
-});
-/** Give or take one connector from one agent. */
-ipcMain.handle('connectors:setGrant', (_evt, agentId: unknown, key: unknown, granted: unknown) => {
-  if (typeof agentId !== 'string' || !agentId || agentId === RESEARCH_ID || typeof key !== 'string' || !key || isQuickBooksKey(key) || (granted === true && isMailConnectorKey(key))) return { ok: false };
-  const caps = readConfig().agentCapabilities ?? {};
-  const cur = caps[agentId]?.connectors ?? [];
-  const connectors = granted === true ? [...new Set([...cur, key])] : cur.filter((k) => k !== key);
-  writeConfig({ agentCapabilities: { ...caps, [agentId]: { ...(caps[agentId] ?? {}), connectors } } });
-  return { ok: true };
 });
 /** Research (shared/research.ts, issue #230): is it on, and how many asks
  *  wait for it (turning it off sends them back, design review D7). */
@@ -5850,25 +5789,6 @@ ipcMain.handle('degraded:dismiss', (_evt, agentId: unknown) => {
 ipcMain.handle('research:noticeSeen', () => {
   const cfg = readConfig();
   if (cfg.research?.notice) writeConfig({ research: { ...cfg.research, notice: false } });
-  return { ok: true };
-});
-/** Forget a connector that left the Claude account: its switch and grants. */
-ipcMain.handle('connectors:clear', (_evt, key: unknown) => {
-  if (typeof key !== 'string' || !key) return { ok: false };
-  const cfg = readConfig();
-  const connectorsOn = { ...(cfg.connectorsOn ?? {}) };
-  delete connectorsOn[key];
-  const agentCapabilities = Object.fromEntries(Object.entries(cfg.agentCapabilities ?? {}).map(([id, caps]) =>
-    [id, caps?.connectors?.includes(key) ? { ...caps, connectors: caps.connectors.filter((k) => k !== key) } : caps]));
-  writeConfig({ connectorsOn, agentCapabilities });
-  return { ok: true };
-});
-/** The owner opened the list: what they saw is no longer new. */
-ipcMain.handle('connectors:seen', () => {
-  const cfg = readConfig();
-  const keys = cfg.claudeConnectors?.list?.map((c) => c.key);
-  // Only a change is saved: every save tells the renderer, which must not loop.
-  if (keys && keys.join('\n') !== (cfg.connectorsSeen ?? []).join('\n')) writeConfig({ connectorsSeen: keys });
   return { ok: true };
 });
 /** An agent's handoff history, received and sent, for its Messages tab. */
@@ -7661,6 +7581,7 @@ function bootstrapHiveServices(): void {
   sweepOldPastes(officeDataPath('pastes'), PASTE_KEEP_MS, Date.now(), JSON.stringify(roster.read()?.queues ?? {}));
   // Read the Claude account's connectors in the background (D11).
   void refreshClaudeConnectors('start');
+  void refreshGithubRepos();
   // Waiting schedule requests reach Michael, and ones he leaves undecided
   // reach the owner (sweepScheduleRequests).
   try { sweepScheduleRequests(); } catch (e) { console.error('[schedules] request sweep failed', e); }

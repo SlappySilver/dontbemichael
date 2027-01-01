@@ -217,7 +217,7 @@ function isolatedConfigDir(cwd: string, auth: Record<string, string>): { dir: st
     dir,
     env: {
       CLAUDE_CONFIG_DIR: dir,
-      CLAUDE_SECURESTORAGE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR ?? '',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR ?? '',
       // A fresh folder would fetch the whole plugin marketplace on every check.
       CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1'
     }

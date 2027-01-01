@@ -24,25 +24,3 @@ test('one Google tile; a mailbox saved as Google Workspace still has its servers
   assert.match(read('src/main/mail.ts'), /if \(rec\.provider !== 'gmail' && rec\.provider !== 'google-workspace'\) \{/, 'Gmail files Sent itself, for both');
 });
 
-test('rows say Gmail for gmail.com and GSuite for a company domain', () => {
-  // Value: protects=a company mailbox on Google is not called Gmail; fails_when=the label ignores the address; why_new=one tile for both; seam=none; no_claim=none beyond protects
-  assert.equal(googleLabel('sam@gmail.com'), 'Gmail');
-  assert.equal(googleLabel(' Sam@GoogleMail.com '), 'Gmail');
-  assert.equal(googleLabel('office@northwind.example'), 'GSuite');
-  assert.equal(googleLabel('a@gmail.com.example.org'), 'GSuite', 'only the real domain');
-  assert.match(read('src/renderer/src/components/MailboxesSettings.tsx'),
-    /isGoogleProvider\(m\.provider\) \? googleLabel\(m\.address\) : PROVIDER_PRESETS\[m\.provider\]\.label/);
-});
-
-test('the dialog: the tile reads Gmail or GSuite, and Fix opens a Workspace mailbox on it', () => {
-  const dialog = read('src/renderer/src/components/AddMailboxDialog.tsx');
-  assert.match(dialog, /useState<MailProvider>\(fix\?\.provider === 'google-workspace' \? 'gmail' : \(fix\?\.provider \?\? providerForAddress\(start\) \?\? 'gmail'\)\)/);
-  assert.match(dialog, /p === 'gmail' \? t\('mailboxes\.googleTile'\)/);
-  for (const loc of ['en']) {
-    const m = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).mailboxes;
-    assert.ok(m.googleTile.includes('Gmail') && m.googleTile.includes('GSuite'), loc);
-    // Google's help is now the step cards (test/mailbox-google-steps.test.cjs).
-    assert.equal(m.help['google-workspace'], undefined, `${loc}: no second Google help`);
-    assert.equal(m.help.gmail, undefined, `${loc}: the paragraph gave way to step cards`);
-  }
-});

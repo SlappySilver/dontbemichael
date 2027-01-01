@@ -117,6 +117,6 @@ export function accessLine(items: AccessItem[]): string | null {
     if (i.kind === 'send-only') parts.push(`sends only from ${i.address} (Settings, Connections, Mailboxes; ${sendingWords(i.sending)}, set on their Access tab, Email${i.paused ? '; paused: nobody reads it now' : ''})`);
   }
   const connectors = items.flatMap((i) => (i.kind === 'connector' ? [i.key] : i.kind === 'quickbooks' ? [`QuickBooks ${i.changes ? 'with changes' : 'read only'}`] : []));
-  if (connectors.length) parts.push(`Claude connectors ${connectors.join(', ')} (Settings, Connections, Claude connectors)`);
+  if (connectors.length) parts.push(`${connectors.join(', ')} (Settings, Connections, Google)`);
   return parts.length ? parts.join('; ') : null;
 }

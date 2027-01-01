@@ -37,17 +37,6 @@ test('every step has its words, a page step has its button, and no dashes', () =
   }
 });
 
-test('the dialog shows the cards for these three, and the paragraph only for Other', () => {
-  // Value: protects=the cards are on screen for each service and the old paragraph is gone for them; fails_when=the cards are unmounted or the paragraph comes back; why_new=new cards; seam=source pin; no_claim=the look (live check in the dev app)
-  const dialog = read('src/renderer/src/components/AddMailboxDialog.tsx');
-  assert.match(dialog, /const steps = appPasswordSteps\(provider, address\);/);
-  assert.match(dialog, /\{steps && <AppPasswordSteps provider=\{provider\} pages=\{steps\} \/>\}/);
-  assert.match(dialog, /void window\.cth\.openExternal\(url\)/);
-  assert.match(dialog, /\{provider === 'other' && \(/);
-  const help = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).mailboxes.help;
-  assert.deepEqual(Object.keys(help), ['other']);
-});
-
 test('a Zoho address outside the US gets its own region, anything else the .com pages', () => {
   // Value: protects=an EU, India or Australia owner lands on the right screen, not a home page; fails_when=the region is dropped or applied to another service; why_new=review on #727; seam=none; no_claim=Zoho keeping these hosts (hand check)
   assert.deepEqual(appPasswordSteps('zoho', 'a@zoho.eu'), ['https://mail.zoho.eu/zm/#settings/all/mailaccounts', 'https://accounts.zoho.eu/home#security/app_password', null]);

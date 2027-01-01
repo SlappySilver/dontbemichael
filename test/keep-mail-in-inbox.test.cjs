@@ -350,19 +350,14 @@ test('Pulse keeps the kept flag on organized rows and says so', () => {
   assert.match(hive, /\.\.\.\(moved\.kept \? \{ kept: true \} : \{\}\)/);
 });
 
-test('the words: Settings switch, tool text and Pulse, with no dashes', () => {
+test('the words: tool text and Pulse, with no dashes', () => {
   // Value: protects=the owner can find and read the choice, and agents see it in the tools; fails_when=a string is missing, the switch is not on each row, or a dash slips into copy; why_new=new; seam=none
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
-  const words = [en.mailboxes.keepInInbox, en.mailboxes.keepInInboxFor, en.mailboxes.keepInInboxInfo, en.pulse.organized.kept, en.pulse.organized.keptLabelled];
+  const words = [en.pulse.organized.kept, en.pulse.organized.keptLabelled];
   for (const w of words) {
     assert.equal(typeof w, 'string');
     assert.doesNotMatch(w, /[–—]| - /, w);
   }
-  const ui = read('src/renderer/src/components/MailboxesSettings.tsx');
-  assert.match(ui, /<Toggle on=\{!!m\.keepInInbox\}/);
-  assert.match(ui, /window\.cth\.mailSetKeepInInbox\(id, keep\)/);
-  assert.match(ui, /if \(!ok\) setFailed\(true\);\n  \};/, 'a save never hides an earlier failure');
-  assert.doesNotMatch(ui, /setFailed\(!ok\)/);
   assert.match(read('src/preload/index.ts'), /mailSetKeepInInbox: \(id: string, keep: boolean\)/);
   assert.match(read('src/main/index.ts'), /ipcMain\.handle\('mail:setKeepInInbox'/);
   const mcp = read('resources/md-mail-mcp.cjs');

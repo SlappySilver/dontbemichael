@@ -24,7 +24,7 @@ export const placeChipStyle: CSSProperties = {
  *  covers the app while open, so no chip can be clicked behind it. */
 export function openPlace(place: Place): void {
   if (place.kind === 'settings') {
-    window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: place.section, group: place.group, add: place.add } }));
+    window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: place.section, group: place.group } }));
     return;
   }
   if (place.card === 'job') { useStore.getState().requestEditAgent(place.agentId); return; }

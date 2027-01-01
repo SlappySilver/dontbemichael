@@ -33,18 +33,17 @@ test('Michael\'s No fit card links: a member\'s job, and no link to hire', () =>
 
 test('a dbm: link names only our own places; anything else is words', () => {
   // Value: protects=only real, visible places become buttons; fails_when=an unknown or hidden place parses or a member id carries a path; why_new=new link scheme; seam=none; no_claim=none beyond protects
-  assert.deepEqual(parsePlace('dbm:settings/connections/mailboxes'), { kind: 'settings', section: 'Connections', group: 'mailboxes' });
-  assert.deepEqual(parsePlace('dbm:settings/connections/mailboxes/add'), { kind: 'settings', section: 'Connections', group: 'mailboxes', add: true });
+  assert.deepEqual(parsePlace('dbm:settings/connections/google'), { kind: 'settings', section: 'Connections', group: 'google' });
   assert.deepEqual(parsePlace('DBM:settings/agents'), { kind: 'settings', section: 'Agents' });
-  assert.deepEqual(parsePlace('dbm:member/nick/access/email'), { kind: 'member', agentId: 'nick', card: 'email' });
+  assert.deepEqual(parsePlace('dbm:member/nick/access/schedules'), { kind: 'member', agentId: 'nick', card: 'schedules' });
   // The Access tab alone and each of its sections (owner, 2026-12-01: "her Access tab" for a connector opened Settings).
   assert.deepEqual(parsePlace('dbm:member/pam/access'), { kind: 'member', agentId: 'pam', card: 'access' });
-  for (const section of ['connectors', 'integrations', 'schedules'])
+  for (const section of ['schedules'])
     assert.deepEqual(parsePlace(`dbm:member/pam/access/${section}`), { kind: 'member', agentId: 'pam', card: section }, section);
-  for (const bad of ['dbm:settings/voice', 'dbm:settings/skills', 'dbm:settings/connections/slack', 'dbm:settings/agents/mailboxes', 'dbm:settings/connections/claude-connectors/add',
+  for (const bad of ['dbm:settings/voice', 'dbm:settings/skills', 'dbm:settings/connections/slack', 'dbm:settings/connections/mailboxes', 'dbm:settings/connections/google/add', 'dbm:member/nick/access/email', 'dbm:settings/agents/mailboxes', 'dbm:settings/connections/claude-connectors/add',
     'dbm:settings/nope', 'dbm:member/../x/access/email', 'dbm:member/nick/access/billing', 'dbm:member/nick/access/connectors/x', 'dbm:elsewhere', 'https://example.com', '', null])
     assert.equal(parsePlace(bad), null, String(bad));
-  for (const href of ['dbm:settings/research-privacy', 'dbm:settings/connections/claude-connectors', 'dbm:settings/connections/mailboxes/add', 'dbm:member/oscar/access/email', 'dbm:member/oscar/access', 'dbm:member/oscar/access/connectors'])
+  for (const href of ['dbm:settings/research-privacy', 'dbm:settings/connections/github', 'dbm:member/oscar/access', 'dbm:member/oscar/access/schedules'])
     assert.equal(placeHref(parsePlace(href)), href, 'round trip');
   assert.ok(!Object.values(PLACE_SECTIONS).includes('Voice'), 'there is no Voice section');
   assert.ok(!Object.values(PLACE_SECTIONS).includes('Skills'), 'Skills is hidden in this build');
@@ -67,8 +66,7 @@ test('the link filter lets dbm: through and still drops every other unsafe schem
 test('the words Settings, <our section>[, <group>] become the same link; other apps\' paths stay words', async () => {
   // Value: protects=old replies and app cards get buttons without misfiring on HubSpot or hidden sections; fails_when=the guard, longest match or stop rule regresses; why_new=new spotter; seam=none; no_claim=none beyond protects
   const spot = (t) => spotPlaces(t).map((f) => [t.slice(f.start, f.end), placeHref(f.place)]);
-  assert.deepEqual(spot('Open Settings, Connections, Mailboxes and choose Fix.'), [['Settings, Connections, Mailboxes', 'dbm:settings/connections/mailboxes']]);
-  assert.deepEqual(spot('turn it on in Settings, Connections, Claude connectors, and give it'), [['Settings, Connections, Claude connectors', 'dbm:settings/connections/claude-connectors']]);
+  assert.deepEqual(spot('Open Settings, Connections, Google and choose Fix.'), [['Settings, Connections, Google', 'dbm:settings/connections/google']]);
   assert.deepEqual(spot('go to Settings > Agents to change it'), [['Settings > Agents', 'dbm:settings/agents']]);
   assert.deepEqual(spot('Settings → Research & privacy'), [['Settings → Research & privacy', 'dbm:settings/research-privacy']]);
   assert.deepEqual(spot('Settings, Connections, Slack'), [['Settings, Connections', 'dbm:settings/connections']], 'stops at the first word not in the table');
@@ -78,11 +76,11 @@ test('the words Settings, <our section>[, <group>] become the same link; other a
   const { unified } = require('unified');
   const remarkParse = require('remark-parse').default;
   const tree = unified().use(remarkParse).use(remarkSettingsLinks).runSync(unified().use(remarkParse).parse(
-    'Go to Settings, Connections, Mailboxes. Not `Settings, Agents` in code, nor [Settings, Agents](https://x.example).'));
+    'Go to Settings, Connections, Google. Not `Settings, Agents` in code, nor [Settings, Agents](https://x.example).'));
   const links = [];
   const walk = (n) => { if (n.type === 'link') links.push([n.url, n.children.map((c) => c.value).join('')]); (n.children ?? []).forEach(walk); };
   walk(tree);
-  assert.deepEqual(links, [['dbm:settings/connections/mailboxes', 'Settings, Connections, Mailboxes'], ['https://x.example', 'Settings, Agents']], 'code and existing links untouched');
+  assert.deepEqual(links, [['dbm:settings/connections/google', 'Settings, Connections, Google'], ['https://x.example', 'Settings, Agents']], 'code and existing links untouched');
 });
 
 test('Michael hears about a new mailbox and a new reader, once each, after the reader can work', () => {
@@ -182,22 +180,18 @@ test('the roster names mailboxes nobody reads yet', () => {
   assert.match(read('src/main/hooks.ts'), /const unheld = unheldMailboxesLine\(cfg, this\.memberPresent\);\n\s+if \(r && unheld\) \{ r\.full = `\$\{r\.full\}\\n\$\{unheld\}`; r\.layoutKey = `\$\{r\.layoutKey\}\|\$\{unheld\}`; \}/);
 });
 
-test('Michael\'s rules: links for places, a query with Connect your email, follow ups, silence', () => {
+test('Michael\'s rules: links for places, a query with Connect Google or GitHub', () => {
   // Value: protects=the behavior change the owner approved reaches Michael; fails_when=the rule text drifts or the template is not filled in; why_new=behavior change; seam=none; no_claim=model compliance (hand check)
   const rule = placeLinkRule();
-  assert.match(rule, /\[Settings, Connections, Mailboxes\]\(dbm:settings\/connections\/mailboxes\)/);
-  assert.match(rule, /Mailboxes \(mailboxes\)/);
+  assert.match(rule, /\[Settings, Connections, Google\]\(dbm:settings\/connections\/google\)/);
+  assert.match(rule, /Google \(google\), GitHub \(github\)/);
   assert.ok(!/Voice/.test(rule));
   assert.ok(!/Skills/.test(rule));
   const hive = read('src/main/hive.ts');
   assert.equal((hive.match(/' \+ PLACE_LINK_RULE \+ '/g) ?? []).length, 2, 'Ask me and the dock rules both carry it');
   assert.doesNotMatch(hive, /\$\{PLACE_LINK_RULE\}/, 'never left as literal text in a quoted string');
-  assert.match(hive, /needs email and no team member can read email \(no mailbox on the roster\)/);
-  assert.match(hive, /answer with "act": "query" saying so plainly and end with \[Connect your email\]\(dbm:settings\/connections\/mailboxes\/add\)/);
-  assert.match(hive, /say nothing when none waited on email/);
-  const main = read('src/main/index.ts');
-  assert.match(main, /Open \[Settings, Connections, Mailboxes\]\(dbm:settings\/connections\/mailboxes\) and choose Fix/);
-  assert.match(main, /\[Settings, Connections, Claude connectors\]\(dbm:settings\/connections\/claude-connectors\)/);
+  assert.match(hive, /needs Google or GitHub and it is not connected \(house rule 11\)/);
+  assert.match(hive, /answer with "act": "query" saying so plainly and end with \[Connect Google\]\(dbm:settings\/connections\/google\)/);
 });
 
 test('wiring: notes on new mailboxes and new readers, delivery on session start, private file reset and copied', () => {
@@ -213,32 +207,22 @@ test('wiring: notes on new mailboxes and new readers, delivery on session start,
   assert.match(read('src/main/homeFolder.ts'), /'mailbox-grant-notes\.json', 'organized\.jsonl'/);
 });
 
-test('wiring: a button opens Settings at the group or a member\'s Access tab at Email', () => {
+test('wiring: a button opens Settings at the group or a member\'s Access tab', () => {
   // Value: protects=one click lands on the right place, unfolded and highlighted; fails_when=the payload, seq, anchors or focus requests are dropped; why_new=new deep link fields; seam=none (source checks); no_claim=the scroll itself (hand check)
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /setSettingsPlace\(\(p\) => \(\{ section: d\?\.section, group: d\?\.group, add: d\?\.add, seq: \(p\?\.seq \?\? 0\) \+ 1 \}\)\);/);
+  assert.match(app, /setSettingsPlace\(\(p\) => \(\{ section: d\?\.section, group: d\?\.group, seq: \(p\?\.seq \?\? 0\) \+ 1 \}\)\);/);
   assert.match(app, /place=\{settingsPlace\}/);
   const modal = read('src/renderer/src/components/SettingsModal.tsx');
   assert.match(modal, /\}, \[place\?\.seq\]\);/, 'a new request moves an open Settings');
-  assert.match(modal, /<div data-settings-group="claude-connectors"/);
-  assert.match(modal, /<AppConnections focus=\{groupFocus \?\? undefined\} \/>/);
-  const group = read('src/renderer/src/components/AppConnections.tsx');
-  assert.match(group, /<div data-settings-group=\{group\}/, 'each line is a place');
-  assert.match(group, /<Line group="mailboxes"><MailboxesSettings focus=\{at\('mailboxes'\)\} \/><\/Line>/);
-  assert.match(group, /useEffect\(\(\) => \{ if \(focus && MINE\.has\(focus\.group\)\) setOpen\(true\); \}, \[focus\?\.seq\]\);/, 'a link into the group opens it');
   // The owner's own section switch ends the place: coming back never reopens Add a mailbox or highlights again (review, 2026-10-27).
   assert.match(modal, /onClick=\{\(\) => \{ setActiveSection\(section\); setGroupFocus\(null\); \}\}/);
   assert.match(modal, /classList\.add\('cth-place-highlight'\)/);
-  const mail = read('src/renderer/src/components/MailboxesSettings.tsx');
-  assert.match(mail, /setOpen\(true\);\s+if \(focus\.add\) setDialog\(\{\}\);/);
   assert.match(read('src/renderer/src/store/store.ts'), /ccTabRequest: \{ tab: 'capabilities', seq \},\s+\.\.\.personTab\('capabilities'\),\s+accessRequest: \{ agentId, \.\.\.\(section \? \{ section \} : \{\}\), seq:/);
-  const caps = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(caps, /setCollapsed\(\(c\) => \(\{ \.\.\.c, \[section\]: false \}\)\);/, 'the linked section unfolds');
-  assert.match(caps, /const ref = \{ email: emailRef, connectors: connectorsRef, integrations: integrationsRef, schedules: schedulesRef \}\[scrollToSection\];/, 'and comes into view');
-  for (const g of ['email', 'connectors', 'integrations', 'schedules']) assert.match(caps, new RegExp(`<div ref=\\{${g}Ref\\} data-${g}-group`), g);
+  const two = read('src/renderer/src/components/Connections.tsx');
+  for (const g of ['google', 'github']) assert.match(two, new RegExp(`data-settings-group="${g}"`), g);
+  assert.match(read('src/renderer/src/components/CapabilitiesTab.tsx'), /if \(accessRequest\.section\) \{ setOpen\(true\); setScrollToSchedules\(true\); \}/);
   assert.match(read('src/renderer/src/markdown/PlaceChip.tsx'), /useStore\.getState\(\)\.openAgentAccess\(place\.agentId, place\.card === 'access' \? undefined : place\.card\)/);
-  assert.match(placeLinkRule(), /A member's Access tab is dbm:member\/<their id>\/access, and one section of it dbm:member\/<their id>\/access\/<section>, the sections email, connectors, integrations, schedules/, 'Michael is told every Access tab link');
-  assert.match(placeLinkRule(), /a connector not yet connected to Claude is connected first in Settings, Connections, Claude connectors, so link that too/, 'and still links Settings when the connector is not connected yet');
+  assert.match(placeLinkRule(), /A member's Schedule tab is dbm:member\/<their id>\/access\/schedules/, 'Michael is told the Schedule tab link');
   assert.match(read('src/renderer/src/components/FileChip.tsx'), /fileChip=\{paths\.length \? fileChip : undefined\} placeLinks folderTeam=\{team\} \/>/, 'agent text spots words; documents do not');
   for (const loc of ['en']) assert.ok(JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).markdown.openPlace.includes('{{place}}'), loc);
 });

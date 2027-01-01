@@ -1734,11 +1734,9 @@ test('Research is told the app moves an answered message, not to move it itself'
   assert.match(text, /a message that needs no answer is moved there once you have read it/);
 });
 
-test('rule 11: an outside service the team cannot reach is a Claude connector question first, looked up by Research', () => {
+test('rule 11: an outside service the team cannot reach is Google or GitHub, or a plain no', () => {
   // Value: protects=an owner who names a service (we use git) is offered the Claude connector, not manual work; fails_when=rule 11 drops out of the office rules or loses the lookup; why_new=owner 2026-11-22; seam=none; no_claim=how the model follows it (prompt text only)
-  assert.match(OFFICE_HOUSE_RULES, /^11\. When work needs an outside service/m);
-  assert.match(OFFICE_HOUSE_RULES, /never ask the owner to do the work by hand as the first answer/);
-  assert.match(OFFICE_HOUSE_RULES, /Michael asks Pete \("to": "research", "act": "query"\), with the service name only, whether Claude has a connector/);
-  const { researchText } = loadTs('src/shared/research.ts');
-  assert.match(researchText(OFFICE_HOUSE_RULES, 'Quinn'), /Michael asks Quinn \("to": "research"/);
+  assert.match(OFFICE_HOUSE_RULES, /^11\. The office connects to two outside services, Google/m);
+  assert.match(OFFICE_HOUSE_RULES, /\[Connect Google\]\(dbm:settings\/connections\/google\) or \[Connect GitHub\]\(dbm:settings\/connections\/github\)/);
+  assert.match(OFFICE_HOUSE_RULES, /No other service can be connected: say so plainly/);
 });

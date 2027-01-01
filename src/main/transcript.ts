@@ -1,4 +1,4 @@
-import { closeSync, cpSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { estimateCostUsd, normalizeModel } from './pricing';
@@ -98,6 +98,24 @@ export function projectDir(cwd: string): string {
  *    session instead of launching a broken `--resume`.
  *
  *  Best-effort: any fs error yields false rather than throwing into the spawn. */
+/** Before 0.13.0 the team talked in the owner's own Claude folder, where the
+ *  owner's Claude app lists it. Move this conversation into the app's folder, so
+ *  it goes on here and leaves there. Nothing else in that folder is touched. */
+export function bringSessionHome(sessionId: string | undefined, env: NodeJS.ProcessEnv = process.env): void {
+  const before = env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
+  if (before === undefined || !env.CLAUDE_CONFIG_DIR || !sessionId || !/^[\w-]{1,128}$/.test(sessionId)) return;
+  const from = path.join(before || path.join(os.homedir(), '.claude'), 'projects');
+  try {
+    for (const dir of readdirSync(from)) {
+      const file = path.join(from, dir, `${sessionId}.jsonl`);
+      const to = path.join(env.CLAUDE_CONFIG_DIR, 'projects', dir);
+      if (!existsSync(file) || existsSync(path.join(to, `${sessionId}.jsonl`))) continue;
+      mkdirSync(to, { recursive: true });
+      renameSync(file, path.join(to, `${sessionId}.jsonl`));
+    }
+  } catch (e) { console.error('[resume] conversation not moved:', e); }
+}
+
 /** A Claude session id is a UUID. Renderer-supplied ids flow into `path.join`, so
  *  reject anything outside this charset before using one as a path component (a
  *  crafted id like `../../x` would otherwise traverse out of the project dirs). */

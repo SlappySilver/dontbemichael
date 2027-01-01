@@ -1,5 +1,6 @@
 // Mirrors src/main/config.ts. Kept as a renderer-side type-only module
 // so we don't have to reach into the preload package to type-check.
+import type { ListedRepo } from '@shared/github';
 import type { ResearchConfig } from '@shared/research';
 import type { DataClassId, DataClassSetting } from '@shared/dataClasses';
 import type { ClaudeConnectorsState } from '@shared/claudeConnectors';
@@ -148,6 +149,9 @@ export interface HarnessConfig {
   /** The QuickBooks row's switch under Settings > Connections > Claude connectors.
    *  Off or absent refuses everyone. Mirrors src/main/config.ts. */
   quickbooksClaude?: boolean;
+  /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
+  teamGoogle?: boolean;
+  teamGithub?: { login: string; repos: ListedRepo[] };
   /** Connectors on the owner's Claude account, as last read (src/main/config.ts). */
   claudeConnectors?: ClaudeConnectorsState;
   /** The connectors the owner turned on, by key (QuickBooks: quickbooksClaude). */

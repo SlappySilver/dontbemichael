@@ -11,6 +11,7 @@
  *
  * Plain node, no electron import, so it tests as a node module.
  */
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -29,4 +30,17 @@ export function claudeSettingsDir(home: string = homedir(), env: NodeJS.ProcessE
 export function claudeJsonFile(home: string = homedir(), env: NodeJS.ProcessEnv = process.env): string {
   const d = claudeConfigDir(env);
   return d ? join(d, '.claude.json') : join(home, '.claude.json');
+}
+
+/** Run Claude from `dir` for this whole app run, signed in as the owner already is.
+ *  CLAUDE_SECURESTORAGE_CONFIG_DIR keeps the sign in where it was (empty means the
+ *  default ~/.claude). It is not documented; measured on 2.1.309 and 2.1.358
+ *  (2027-01-01). If a later Claude drops it, the app asks the owner to sign in. */
+export function useAppClaudeFolder(dir: string, env: NodeJS.ProcessEnv = process.env): void {
+  mkdirSync(dir, { recursive: true });
+  const account = join(dir, '.claude.json');
+  // Its first run questions are the owner's, answered long ago.
+  if (!existsSync(account)) writeFileSync(account, JSON.stringify({ hasCompletedOnboarding: true }), { mode: 0o600 });
+  env.CLAUDE_SECURESTORAGE_CONFIG_DIR = env.CLAUDE_CONFIG_DIR ?? '';
+  env.CLAUDE_CONFIG_DIR = dir;
 }

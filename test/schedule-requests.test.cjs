@@ -121,7 +121,7 @@ test('new schedule strings exist in every language', () => {
       'loadError', 'saveFailed', 'sure', 'deleteIt', 'keep', 'addedBy', 'runAria', 'closedGroup', 'closedNote', 'relayHint'],
     askMe: ['scheduleTitle', 'scheduleAdd', 'scheduleUpdate', 'schedulePause', 'scheduleResume', 'scheduleDelete', 'scheduleStale', 'approve', 'decline'],
     agentDetail: ['killConfirmSchedules', 'killConfirmSchedulesPlural'],
-    capabilities: ['schedules', 'schedulesBlurb', 'schedulesOn', 'schedulesNone', 'emailBlurb', 'emailNone', 'pickMailbox', 'addMailbox']
+    capabilities: ['schedules', 'schedulesBlurb', 'schedulesOn', 'schedulesNone']
   };
   for (const loc of ['en']) {
     const d = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`));

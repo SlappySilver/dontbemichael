@@ -1,6 +1,6 @@
 /**
  * "Settings, Connections, Mailboxes" in agent text becomes the same link an
- * agent writes as `[…](dbm:settings/connections/mailboxes)`, which
+ * agent writes as `[…](dbm:settings/connections/google)`, which
  * MarkdownPreview draws as a button (docs/designs/settings-links-in-replies.md).
  *
  * The comma, ">", "›" and "→" forms are read. Only our own section names count,

@@ -212,17 +212,6 @@ test('the Test button speaks MCP to an MCP server: a POSTed initialize, never a 
   assert.match(handler, /rec\.kind === 'mcp' \? mcpProbeRequest\(\)/);
 });
 
-test('the repo list uses the integration\'s own token, only to api.github.com, and keeps it out of the window', () => {
-  // Value: protects=the token never leaves main or goes to another host; fails_when=the handler forwards to the record's baseUrl or returns the secret; why_new=repo picker; seam=source pin; no_claim=a live call
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src/main/index.ts'), 'utf8');
-  const h = src.slice(src.indexOf("ipcMain.handle('github:listRepos'"), src.indexOf("ipcMain.handle('github:visibility'"));
-  assert.match(h, /rec\.kind !== 'mcp' \|\| !isGitHubConnectorUrl\(rec\.baseUrl\)/);
-  assert.match(h, /fetch\(`https:\/\/api\.github\.com\/user\/repos\?/);
-  assert.equal((h.match(/fetch\(/g) ?? []).length, 1);
-  assert.match(h, /return \{ ok: true, repos \}/);
-  assert.doesNotMatch(h, /repos, secret|secret \}/);
-});
-
 test('a GitHub connection asks for the actions toolset; other MCP servers get no toolsets header', { timeout: 10_000 }, async (t) => {
   // Value: protects=members see GitHub's Actions tools (CI runs and logs) through the token connection; fails_when=the header is missing for GitHub or leaks to another server; why_new=owner 2026-11-26; seam=fake fetch; no_claim=GitHub's live server
   const calls = [];

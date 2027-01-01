@@ -37,11 +37,3 @@ test('the service its domain names, none for a company domain', () => {
   assert.equal(m.providerForAddress('hello@harborpine.example'), null);
 });
 
-test('the dialog starts on it when adding, never when fixing', () => {
-  const dlg = read('src/renderer/src/components/AddMailboxDialog.tsx');
-  assert.match(dlg, /const start = fix \? '' : \(suggestedAddress \?\? ''\);/);
-  assert.match(dlg, /\(fix\?\.provider \?\? providerForAddress\(start\) \?\? 'gmail'\)/);
-  assert.match(dlg, /useState\(fix\?\.address \?\? start\)/);
-  assert.match(read('src/renderer/src/components/MailboxesSettings.tsx'),
-    /suggestedAddress=\{dialog\.fix \? undefined : suggestedMailboxAddress\(config\.companyProfile\?\.email, config\.mailboxes \?\? \[\]\)\}/);
-});

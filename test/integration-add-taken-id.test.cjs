@@ -68,20 +68,3 @@ test('editing an integration still saves over its own id', () => {
   assert.equal(I.getSecret('int:stripe'), 'sk-first', 'an edit with no new key leaves the key alone');
 });
 
-test('the form sends whether an integration is new, and shows its own words when the id is taken', () => {
-  // Value: protects=the add flag reaches main from the Connections form, and the refusal reads in the owner's language; fails_when=a hop drops the flag (form, client, preload, IPC) or the raw English sentence shows; why_new=the IPC took no flag; seam=source pins, the form needs React
-  const main = read('src/main/index.ts');
-  assert.match(main, /ipcMain\.handle\('integrations:upsert', \(_evt, record: unknown, opts: unknown\) =>\s*integrations\.upsertRecord\(record, \{ isNew: \(opts as \{ isNew\?: unknown \} \| null \| undefined\)\?\.isNew === true \}\)\);/);
-  assert.match(read('src/preload/index.ts'), /ipcRenderer\.invoke\('integrations:upsert', record, opts\)/);
-  const client = read('src/renderer/src/integrations/registryClient.ts');
-  assert.match(client, /b\.integrationsUpsert\(record, \{ isNew: opts\?\.isNew === true \}\)/);
-  assert.match(client, /if \(opts\?\.isNew && prev\) return Promise\.resolve\(\{ ok: false, error: INTEGRATION_ID_TAKEN \}\);/, 'the dev mock refuses the same way');
-  const form = read('src/renderer/src/components/IntegrationsRegistry.tsx');
-  assert.match(form, /integrationsClient\.save\(recordFromDraft\(draft, Date\.now\(\)\), secret, \{ isNew: draft\.isNew \}\)/);
-  assert.match(form, /if \(res\.error === INTEGRATION_ID_TAKEN\) \{ await refresh\(\); setErr\(tr\('integrations\.errIdTaken'\)\); return; \}/);
-  for (const locale of ['en']) {
-    const s = JSON.parse(read(`src/renderer/src/i18n/locales/${locale}.json`)).integrations.errIdTaken;
-    assert.ok(typeof s === 'string' && s.length > 10, locale);
-    assert.doesNotMatch(s, /[–—]/, locale);
-  }
-});

@@ -9,7 +9,6 @@ import { FoldBody, FoldHeader, foldCardClass, foldCardStyle, type FoldControl } 
 import { GrowingTextarea } from './GrowingTextarea';
 import { PixelButton } from './PixelButton';
 import { InfoTip } from './InfoTip';
-import { OpenFailed } from './WhatsAppSetupSteps';
 
 const isolate = (s: string): string => `⁨${s}⁩`;
 
@@ -126,3 +125,16 @@ export function WhatsAppSuggestionCard({ p, refresh, look: lk, hide, fold: f }: 
     </section>
   );
 }
+
+/** A Bird page the system would not open: the address, to copy into a browser
+ *  (Settings and the WhatsApp card). */
+function OpenFailed({ url }: { url: string }) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" style={{ fontSize: 13, lineHeight: '18px', color: 'var(--cth-ink)' }}>
+      {t('whatsapp.openFailed')} <span style={address}>{url}</span>
+    </div>
+  );
+}
+
+const address: CSSProperties = { fontFamily: 'var(--cth-font-mono, monospace)', fontSize: 12, background: 'var(--cth-card)', padding: '1px 4px', borderRadius: 4, userSelect: 'all', overflowWrap: 'anywhere' };

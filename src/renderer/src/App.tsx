@@ -136,8 +136,8 @@ export function App() {
   // between, matching the existing `cth:` CustomEvent convention.
   useEffect(() => {
     const onOpenSettings = (e: Event): void => {
-      const d = (e as CustomEvent<{ section?: SettingsSection; group?: PlaceGroup; add?: boolean }>).detail;
-      setSettingsPlace((p) => ({ section: d?.section, group: d?.group, add: d?.add, seq: (p?.seq ?? 0) + 1 }));
+      const d = (e as CustomEvent<{ section?: SettingsSection; group?: PlaceGroup }>).detail;
+      setSettingsPlace((p) => ({ section: d?.section, group: d?.group, seq: (p?.seq ?? 0) + 1 }));
       setSettingsOpen(true);
     };
     window.addEventListener('cth:open-settings', onOpenSettings);

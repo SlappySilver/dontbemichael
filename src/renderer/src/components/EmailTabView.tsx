@@ -114,7 +114,6 @@ export function EmailTabView({ tab }: { tab: FileTab }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '28px 20px' }}>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--cth-ink-2)' }}>{t(`emailTab.failed.${r}`)}</p>
         {(r === 'network' || r === 'unknown') && <PixelButton variant="secondary" size="sm" onClick={() => setTries((n) => n + 1)}>{t('emailTab.tryAgain')}</PixelButton>}
-        {(r === 'auth' || r === 'blocked') && <PixelButton variant="primary" size="sm" onClick={() => openPlace({ kind: 'settings', section: 'Connections', group: 'mailboxes' })}>{t('emailTab.openMailboxes')}</PixelButton>}
         {openGmail}
       </div>
     );

@@ -132,19 +132,6 @@ test('with the Settings switch off (the default), everyone is refused, whatever 
   }
 });
 
-test('QuickBooks shows on Capabilities only while its Settings switch is on, as a Claude connector row (E4, design D4)', () => {
-  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const cap = read('src/renderer/src/components/CapabilitiesTab.tsx');
-  assert.match(cap, /\.filter\(\(c\) => connectorOn\(config, c\.key\) && \(!isQuickBooksKey\(c\.key\) \|\| booksDefault !== undefined\)\)/, 'only with the switch on, and not before the role default is known');
-  assert.match(cap, /\{qbo && on && \(/, 'Read only or Can make changes under its row');
-  const { connectorOn } = loadTs('src/shared/claudeConnectors.ts');
-  assert.equal(connectorOn({}, 'Intuit QuickBooks'), false, 'off unless turned on');
-  assert.equal(connectorOn({ quickbooksClaude: true }, 'Intuit QuickBooks'), true, 'its switch is still quickbooksClaude');
-  assert.equal(connectorOn({ connectorsOn: { 'Intuit QuickBooks': true } }, 'Intuit QuickBooks'), false);
-  assert.match(read('src/main/index.ts'), /if \(isQuickBooksKey\(key\)\) \{ writeConfig\(\{ quickbooksClaude: on === true \}\); return \{ ok: true \}; \}/);
-  assert.match(read('src/renderer/src/components/SettingsModal.tsx'), /<AppConnections [\s\S]{0,800}<ClaudeConnectorsSettings \/>/, 'in the connector list, after the app\'s own connections');
-});
-
 test('the QuickBooks gate leaves every other tool to its own rule', async (t) => {
   // Other connectors were open to every agent until the connector list (owner,
   // 2026-10-02): now the connector rule refuses them, never as QuickBooks.
@@ -223,13 +210,3 @@ test('QuickBooks access is saved only for a team member or a hire in progress (i
   }
 });
 
-test('quickbooks:setAccess checks the hive registry and writes nothing when it refuses (issue 132)', () => {
-  // Value: protects=the handler uses the roster check before touching the config; fails_when=the check is skipped or comes after the write; why_new=the handler had no roster check; seam=source pin (index.ts does not load under node)
-  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'index.ts'), 'utf8');
-  const start = main.indexOf("ipcMain.handle('quickbooks:setAccess'");
-  const handler = main.slice(start, main.indexOf('\n});', start));
-  assert.match(handler, /hasOwnProperty\.call\(hive\.registry\(\)\.agents, id\)/, 'on the team means in the hive registry');
-  assert.match(handler, /quickbooksAccessToSave\(agentId, cap, onTeam, \(opts as \{ hiring\?: unknown \} \| undefined\)\?\.hiring === true\)/);
-  assert.ok(handler.indexOf('if (!quickbooks) return { ok: false };') < handler.indexOf('readConfig()'), 'refused before the config is read or written');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'preload', 'index.ts'), 'utf8'), /ipcRenderer\.invoke\('quickbooks:setAccess', agentId, cap, opts\)/);
-});
