@@ -369,8 +369,7 @@ export interface HarnessConfig {
    *  2026-09-29; one row in the connector list since 2026-10-02). Off or absent
    *  refuses everyone. */
   quickbooksClaude?: boolean;
-  /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
-  teamGoogle?: boolean;
+  /** GitHub for the whole team (shared/teamConnectors.ts). */
   teamGithub?: { login: string; repos: Array<{ repo: string; visibility: 'public' | 'private' }> };
   /** The last read of the connectors on the owner's Claude account
    *  (shared/claudeConnectors.ts). Absent until the first read. */

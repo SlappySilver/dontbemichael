@@ -78,12 +78,6 @@ export const SHOW_GITHUB = true;
  *  the app (docs/designs/github-local-git.md). Off: GitHub's own tools only. */
 export const SHOW_LOCAL_GIT = true;
 
-/** Google Workspace through the app's own Google sign-in
- *  (docs/designs/google-workspace.md): the Google block in Settings, Google on
- *  Capabilities and md-google. Sign in also needs the build's Google key.
- *  Off (owner, 2027-01-01): the app connects only Google and GitHub (shared/teamConnectors.ts). */
-export const SHOW_GOOGLE: boolean = false;
-
 /** Updating the app from the original's releases. Off (owner, 2026-12-10): this is
  *  the owner's own version, and an update would install the original over it.
  *  While off nothing checks, downloads or installs, by itself or by a click. */

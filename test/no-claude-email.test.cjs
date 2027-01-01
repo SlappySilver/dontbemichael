@@ -29,7 +29,7 @@ const saved = {
 
 test('a mailbox connector is told from one that only sounds like it', () => {
   // Value: protects=every mailbox a Claude account can hold is caught and nothing else is; fails_when=a provider's name slips through, or a marketing or calendar connector is hidden from the owner; why_new=owner 2026-10-30; seam=none; no_claim=connector names Anthropic adds later that do not read as mail
-  for (const k of ['Outlook', 'Microsoft Outlook', 'Outlook Mail', 'Yahoo Mail', 'Proton Mail', 'iCloud Mail', 'Fastmail']) assert.ok(C.isMailConnectorKey(k), k);
-  for (const k of ['Gmail', ' gmail ', 'Mailchimp', 'Google Calendar', 'Google Drive', 'HubSpot', 'Intuit QuickBooks', 'Claude Docs', 'Outlook Calendar']) assert.ok(!C.isMailConnectorKey(k), k);
+  for (const k of ['Gmail', ' gmail ', 'Outlook', 'Microsoft Outlook', 'Outlook Mail', 'Yahoo Mail', 'Proton Mail', 'iCloud Mail', 'Fastmail']) assert.ok(C.isMailConnectorKey(k), k);
+  for (const k of ['Mailchimp', 'Google Calendar', 'Google Drive', 'HubSpot', 'Intuit QuickBooks', 'Claude Docs', 'Outlook Calendar']) assert.ok(!C.isMailConnectorKey(k), k);
 });
 

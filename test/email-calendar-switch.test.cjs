@@ -54,20 +54,17 @@ test('an agent reading the Claude account\'s Gmail is refused through the hook, 
   const f = await floor(t, { agentCapabilities: { pam: { connectors: ['Gmail'] } } });
   const r = await f.call('mcp__claude_ai_Gmail__search_threads');
   assert.ok(denied(r));
-  assert.match(r.hookSpecificOutput.permissionDecisionReason, /Gmail turned off for the team in Settings/);
+  assert.match(r.hookSpecificOutput.permissionDecisionReason, /never uses Gmail through the owner's Claude account/);
   assert.ok(denied(await f.call('mcp__claude_ai_Google_Calendar__list_events')));
   assert.ok(denied(await f.call('mcp__claude_ai_Gmail__search_threads', 'god')), 'Michael too');
 });
 
-test('on in Settings, only the agents given Calendar use it, and Gmail is read and never sent from', async (t) => {
+test('on in Settings, only the agents given Calendar use it, and Gmail stays shut', async (t) => {
   const f = await floor(t, {
     connectorsOn: { Gmail: true, 'Google Calendar': true },
     agentCapabilities: { pam: { connectors: ['Gmail'] }, god: { connectors: ['Gmail', 'Google Calendar'] } }
   });
-  assert.ok(!denied(await f.call('mcp__claude_ai_Gmail__search_threads')), 'given Gmail, reads it');
-  assert.ok(!denied(await f.call('mcp__claude_ai_Gmail__create_draft')));
-  assert.ok(denied(await f.call('mcp__claude_ai_Gmail__send_message')));
-  assert.ok(denied(await f.call('mcp__claude_ai_Gmail__some_future_tool')), 'nor a tool added later');
+  assert.ok(denied(await f.call('mcp__claude_ai_Gmail__search_threads')), 'mail is the app\'s own sign in (shared/google.ts)');
   const cal = await f.call('mcp__claude_ai_Google_Calendar__list_events');
   assert.ok(denied(cal), 'Pam was not given Calendar');
   assert.match(cal.hookSpecificOutput.permissionDecisionReason, /not given you Google Calendar/);

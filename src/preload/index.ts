@@ -314,8 +314,7 @@ export interface HarnessConfig {
   /** The QuickBooks row's switch under Settings > Connections > Claude connectors.
    *  Off or absent refuses everyone. Mirrors src/main/config.ts. */
   quickbooksClaude?: boolean;
-  /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
-  teamGoogle?: boolean;
+  /** GitHub for the whole team (shared/teamConnectors.ts). */
   teamGithub?: { login: string; repos: Array<{ repo: string; visibility: 'public' | 'private' }> };
   /** Connectors on the owner's Claude account, as last read. Mirrors src/main/config.ts. */
   claudeConnectors?: ClaudeConnectorsState;
@@ -1474,7 +1473,6 @@ const api = {
   /** git on this computer, for members' local git (null when missing). */
   gitVersion: (again: boolean): Promise<{ version: string | null }> => ipcRenderer.invoke('git:version', again),
   /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
-  teamGoogle: (on: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('team:google', on),
   teamGithubConnect: (token?: string): Promise<{ ok: boolean; needsToken?: boolean; error?: string }> => ipcRenderer.invoke('team:githubConnect', token),
   teamGithubDisconnect: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('team:githubDisconnect'),
   githubVisibility: (repos: string[]): Promise<Record<string, 'public' | 'private' | 'unknown'>> => ipcRenderer.invoke('github:visibility', repos),
@@ -1500,14 +1498,14 @@ const api = {
     ipcRenderer.invoke('whatsapp:decide', id, how, body, note),
   /** The WhatsApp account (no key) and who holds it. */
   /** Google through the app's own sign in (docs/designs/google-workspace.md). */
-  googleGet: (): Promise<{ available: boolean; accounts: GoogleAccount[] }> => ipcRenderer.invoke('google:get'),
-  googleSignIn: (services?: string[], loginHint?: string): Promise<{ ok: true; account: GoogleAccount } | { ok: false; reason: string; cancelled?: boolean }> =>
-    ipcRenderer.invoke('google:signIn', services, loginHint),
+  googleHasKey: (): Promise<boolean> => ipcRenderer.invoke('google:hasKey'),
+  /** The owner picks the key file they downloaded from Google. */
+  googleChooseKey: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('google:chooseKey'),
+  /** Signs in one more account, or `email` again. */
+  googleSignIn: (email?: string): Promise<{ ok: boolean; reason?: string; cancelled?: boolean; badKey?: boolean }> => ipcRenderer.invoke('google:signIn', email),
   /** Opens the waiting sign in's page again, after its tab was closed. */
   googleReopen: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('google:reopen'),
-  googleRemove: (accountId: string): Promise<{ ok: boolean; revoked: boolean; affected: string[]; keptElsewhere?: boolean }> => ipcRenderer.invoke('google:remove', accountId),
-  googleSetCapability: (agentId: string, accountId: string, service: string, level: 'read' | 'change' | null): Promise<{ ok: boolean; restartNeeded: boolean; reason?: string }> =>
-    ipcRenderer.invoke('google:setCapability', agentId, accountId, service, level),
+  googleRemove: (accountId: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('google:remove', accountId),
   whatsappGet: (): Promise<{ account: WhatsAppAccount | null; holder: string | null }> => ipcRenderer.invoke('whatsapp:get'),
   /** Tests a Bird key and saves it. */
   whatsappSave: (key: string): Promise<{ ok: true; account: WhatsAppAccount } | { ok: false; reason: string }> => ipcRenderer.invoke('whatsapp:save', key),

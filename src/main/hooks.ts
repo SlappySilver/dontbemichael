@@ -887,13 +887,13 @@ export class HookServer {
       }
     }
 
-    // Google (md-google, docs/designs/google-workspace.md): the member's
-    // level on the account and service the call names. The broker checks the
+    // Google (md-google, shared/google.ts): the account
+    // and service the call names. The broker checks the
     // same rule again. Refusals count with mail's on Pulse.
     if (event === 'PreToolUse' && agentId && /^mcp__md-google__/.test(p.tool_name ?? '')) {
       const m = /^mcp__md-google__([a-z_]+)$/.exec(p.tool_name ?? '');
-      const input = p.tool_input && typeof p.tool_input === 'object' ? p.tool_input as { account?: unknown } : {};
-      const d = googleAccess(mcpConfig(), agentId, m ? m[1] : '', input.account);
+      const input = p.tool_input && typeof p.tool_input === 'object' ? p.tool_input as Record<string, unknown> : {};
+      const d = googleAccess(mcpConfig(), agentId, m ? m[1] : '', input);
       if (!d.ok) {
         this.emitRefused(agentId, event, p, 'mail');
         return mcpDeny(d.reason);

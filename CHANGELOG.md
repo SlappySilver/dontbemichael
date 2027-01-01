@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 Virtual Office (called Don't Be Michael until 0.10.0) keeps its own version line, starting at 0.0.1.
 
+## [0.14.0] (2027-01-01)
+
+### Changed
+- **As many Google accounts as you like, signed in from the app.** Google in Connections no longer goes through your Claude account: press Add account, pick any Google account in your browser, and the whole team can use it. When there are several, each piece of work says which account it is for. Google needs a free key of your own first; the app shows the three steps.
+- The team reads any file in your Drive, adds to your Sheets, and only writes over documents it made itself. It still never sends, shares, invites or deletes, and never writes over a draft you wrote.
+
 ## [0.13.0] (2027-01-01)
 
 ### Changed

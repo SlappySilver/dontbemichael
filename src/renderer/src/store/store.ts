@@ -621,8 +621,9 @@ export function toolText(tool: string, t: (key: string, opts?: Record<string, un
   if (wa) return wa[1] === 'suggest_reply' ? k('suggestingWhatsApp') : k('checkingWhatsApp');
   const g = /^mcp__md-google__([a-z_]+)$/i.exec(tool);
   if (g) {
-    const write = /_(create|update|delete|respond)/.test(g[1]);
-    return g[1].startsWith('drive_') ? k(write ? 'writingDrive' : 'readingDrive') : k(write ? 'changingCalendar' : 'checkingCalendar');
+    const write = /_(create|update|save|write|append)/.test(g[1]);
+    if (g[1].startsWith('gmail_')) return k(write ? 'draftingEmail' : 'checkingEmail');
+    return /^(drive|sheets)_/.test(g[1]) ? k(write ? 'writingDrive' : 'readingDrive') : k(write ? 'changingCalendar' : 'checkingCalendar');
   }
   const mail = /^mcp__md-mail__([a-z_]+)$/i.exec(tool);
   if (mail) return mail[1] === 'send' ? k('sendingEmail') : mail[1] === 'draft' ? k('draftingEmail') : mail[1] === 'save_attachment' ? k('savingAttachment') : k('checkingEmail');

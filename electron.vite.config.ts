@@ -1,5 +1,4 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
-import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve, dirname } from 'node:path';
 import { readFileSync, copyFileSync, mkdirSync, statSync } from 'node:fs';
@@ -8,21 +7,13 @@ import { readFileSync, copyFileSync, mkdirSync, statSync } from 'node:fs';
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'));
 const define = { __APP_VERSION__: JSON.stringify(pkg.version) };
 
-// A git-ignored .env may hold a developer's own Google key (never committed).
-const googleEnv = loadEnv('', __dirname, 'GOOGLE_');
-
 // Main-process only build-time values.
 const defineMain = {
   ...define,
   // Automatic failure reports (docs/designs/auto-report-failures.md): a key that
   // can write issues in the private reports repo only. Release CI injects it;
   // local and forked builds get '' and never send.
-  __REPORT_KEY__: JSON.stringify(process.env.FAILURE_REPORT_KEY ?? ''),
-  // Google sign-in (docs/designs/google-workspace.md): the project's desktop
-  // Google key. Release CI injects it from repository secrets; a developer may
-  // put their own in a git-ignored .env. Without it Google shows as unavailable.
-  __GOOGLE_CLIENT_ID__: JSON.stringify(process.env.GOOGLE_CLIENT_ID ?? googleEnv.GOOGLE_CLIENT_ID ?? ''),
-  __GOOGLE_CLIENT_SECRET__: JSON.stringify(process.env.GOOGLE_CLIENT_SECRET ?? googleEnv.GOOGLE_CLIENT_SECRET ?? '')
+  __REPORT_KEY__: JSON.stringify(process.env.FAILURE_REPORT_KEY ?? '')
 };
 
 // Copy raw .cjs main-process sidecars into out/main after the main bundle is

@@ -149,8 +149,7 @@ export interface HarnessConfig {
   /** The QuickBooks row's switch under Settings > Connections > Claude connectors.
    *  Off or absent refuses everyone. Mirrors src/main/config.ts. */
   quickbooksClaude?: boolean;
-  /** Google and GitHub for the whole team (shared/teamConnectors.ts). */
-  teamGoogle?: boolean;
+  /** GitHub for the whole team (shared/teamConnectors.ts). */
   teamGithub?: { login: string; repos: ListedRepo[] };
   /** Connectors on the owner's Claude account, as last read (src/main/config.ts). */
   claudeConnectors?: ClaudeConnectorsState;

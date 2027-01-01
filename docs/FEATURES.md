@@ -228,27 +228,10 @@ moving, and brings you only the decisions that need you.
 - Opening the app is clear: a team member counts as in as soon as they have started, and the card
   shows a running clock and who is slowest, or who has gone quiet. The floor and Ask me wait until
   everyone is in, at most 70 seconds.
-- Every connector on your Claude account (HubSpot, Google Drive, QuickBooks and the rest) shows up
-  in Settings by itself, off. Turn one on, then give it to the team members who need it. Nobody
-  else can reach it, and your own Claude Code servers stay yours.
-- Settings, Connections opens with Don't Be Michael connections, the ones the app signs in and
-  keeps itself: Mailboxes, Google, GitHub, WhatsApp and Other services, one line each with its
-  state, a short summary and its main button, its screen folded in place. The header counts what
-  is connected and what needs you, even folded. Claude connectors stay their own group below.
-  Michael can link any of these lines.
-- Google Calendar and Drive on any Google account, through the app's own Google sign in: Sign in
-  with Google in Settings, Connections, Google finishes in your browser, as many accounts as you
-  like, none tied to your Claude login. On each member's Access tab, give Calendar or Drive per
-  account: Off, Read only or Can change. Members read and plan with your calendar, give an event
-  a Google Meet link, and read and write the Drive files the office makes or you share with it.
-  Event invites go out only when the work asks for it, and text from outside the business is
-  screened as with email. For members on Claude; a build without the app's Google key shows
-  Google as not in this build.
-- Calendar guests outside the business follow the member's email Sending choice, since guests see
-  an event's title, place and notes. Can send invites them as asked. Send on approval makes the
-  event without them and puts a card on Needs you listing who to add; Draft only, or no email,
-  makes it without them and the member tells Michael. Changing what outside guests see, or
-  emailing them about an event, waits the same way. A new time or a Meet link always goes through.
+- Gmail, Calendar, Drive, Docs, Sheets and Slides on as many Google accounts as you like, through the
+  app's own sign in (Settings, Connections, Google) with a free Google key of your own. Every account
+  is for the whole team but Research. The team reads, writes and leaves drafts; it never sends,
+  shares, invites or deletes, and outside text is screened as with email.
 - GitHub through the app's own GitHub integration: connect GitHub on its own line in Settings, Connections, with a token from any
   GitHub account, limited to the repos the team may use, then give it to a member. The app keeps the token, and the member
   reaches GitHub without ever seeing it. Under GitHub on a member's Access tab, add the repos they may

@@ -60,13 +60,6 @@ jobs:
           # fine grained key that can write issues in the private reports repo
           # only. Mac and Windows both get it; forks build without it.
           FAILURE_REPORT_KEY: ${{ secrets.FAILURE_REPORT_KEY }}
-          # Google sign in (docs/designs/google-workspace.md): the app's own
-          # desktop client, built in at compile time. Not secret in the
-          # cryptographic sense (Google says a desktop client cannot keep one),
-          # but kept out of the repo; forks build without it and show Google
-          # as not in this build.
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
 
       # Sign from a keychain this job creates, not from CSC_LINK. electron-builder
       # 25 makes its own keychain from CSC_LINK, then calls set-key-partition-list

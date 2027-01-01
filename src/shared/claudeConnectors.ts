@@ -20,7 +20,6 @@ import { quickbooksCapability } from './quickbooks';
 import { SHOW_GITHUB } from './buildFeatures';
 import { isGitHubConnectorUrl, namesGitHub } from './github';
 import { MCP_INTEGRATION_PREFIX } from './integrations';
-import { googleRefusal, isGoogleKey } from './teamConnectors';
 
 /** `unreachable`: the check failed to connect (a network or server failure),
  *  which signing in again would not fix. */
@@ -66,7 +65,7 @@ export const APP_MCP_SERVER = 'md-mail';
 export const INTEGRATIONS_MCP_SERVER = 'md-integrations';
 /** The app's local git tools (docs/designs/github-local-git.md); the broker decides each call. */
 export const GIT_MCP_SERVER = 'md-git';
-/** The app's WhatsApp tools (docs/designs/whatsapp-channel.md); Capabilities decide each call, in the hook and the broker. */
+/** The app's WhatsApp tools (docs/designs/whatsapp-channel.md); googleAccess decides each call, in the hook and the broker. */
 export const WHATSAPP_MCP_SERVER = 'md-whatsapp';
 /** The app's Google tools (docs/designs/google-workspace.md); Capabilities decide each call, in the hook and the broker. */
 export const GOOGLE_MCP_SERVER = 'md-google';
@@ -140,17 +139,11 @@ export function isEmailCalendarKey(key: string): boolean {
   return /^(gmail|google calendar)$/i.test(key.trim());
 }
 
-/** A mailbox on the Claude account other than Gmail (Outlook, Yahoo Mail...):
- *  never offered, never on and always denied. Gmail comes with Google
- *  (shared/teamConnectors.ts), to read and draft. */
+/** A mailbox on the Claude account (Gmail, Outlook, Yahoo Mail...): never on
+ *  and always denied. Mail is the app's own Google sign in (shared/google.ts). */
 export function isMailConnectorKey(key: string): boolean {
   const k = key.trim();
-  return !isGoogleKey(k) && (/mail$/i.test(k) || /^(microsoft )?outlook$/i.test(k));
-}
-
-/** The connectors on the Claude account the app uses: Google's. */
-export function offeredConnectors(list: ClaudeConnector[] | null | undefined): ClaudeConnector[] {
-  return (list ?? []).filter((c) => isGoogleKey(c.key));
+  return /mail$/i.test(k) || /^(microsoft )?outlook$/i.test(k);
 }
 
 /** Whether the owner has a connector on. QuickBooks keeps its own switch. */
@@ -303,7 +296,7 @@ export function connectorAccess(
   }
   const { key } = target;
   if (isMailConnectorKey(key)) {
-    return { ok: false, reason: `The office uses only Gmail for email, never ${key}. ${TELL_MICHAEL}` };
+    return { ok: false, reason: `The office never uses ${key} through the owner's Claude account. Use the Google tools (gmail_search), when the owner has connected Google. ${TELL_MICHAEL}` };
   }
   const listed = (list ?? []).some((c) => c.key === key);
   // QuickBooks keeps its own switch and rules: the hook's QuickBooks gate
@@ -317,10 +310,6 @@ export function connectorAccess(
   }
   if (!connectorGranted(cfg, agentId, key, roleReadsBooks)) {
     return { ok: false, reason: `The owner has not given you ${key} in your Capabilities. ${TELL_MICHAEL}` };
-  }
-  if (isGoogleKey(key)) {
-    const reason = googleRefusal(toolName.slice(connectorRule(key).length + 2), input);
-    if (reason) return { ok: false, reason };
   }
   return { ok: true };
 }

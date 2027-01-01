@@ -132,11 +132,6 @@ import { createFailureSender, SEND_EVERY_MS } from './failureSender';
 /** The failure reports key (docs/designs/auto-report-failures.md): injected by
  *  release CI from FAILURE_REPORT_KEY, '' in every other build. */
 declare const __REPORT_KEY__: string;
-declare const __GOOGLE_CLIENT_ID__: string;
-declare const __GOOGLE_CLIENT_SECRET__: string;
-/** The build's Google key (docs/designs/google-workspace.md); null in forks
- *  and source builds without one, where Google shows as unavailable. */
-const googleClient = SHOW_GOOGLE ? googleClientFrom(__GOOGLE_CLIENT_ID__, __GOOGLE_CLIENT_SECRET__) : null;
 import { writeFileAtomic } from './atomicFile';
 import { IntegrationBroker } from './integrationBroker';
 import { setupPhone } from './phone/phoneMain';
@@ -170,10 +165,10 @@ import { ControlRegistry } from './control';
 import { WorkerWakeWatchdog, type WorkerWakeFacts } from './workerWake';
 import { inboxNudgeText } from '../shared/hiveNudge';
 import { resolveGodName } from '../shared/godIdentity';
-import { SHOW_DELIVERY_SWITCH, SHOW_GOOGLE, SHOW_LOCAL_GIT, SHOW_MAILBOXES, SHOW_WHATSAPP } from '../shared/buildFeatures';
-import { GOOGLE_SERVICES, hasGoogleTools, scopesFor, secretRefForGoogle, type GoogleAccount, type GoogleLevel, type GoogleService } from '../shared/google';
-import { OTHER_BUILD_REASON, checkKeyFingerprints, handleGoogleRequest, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, setGoogleCapability, type GoogleAdminDeps } from './google';
-import { GoogleAuthError, GoogleTokens, googleClientFrom, keyFingerprint, revokeToken, signIn as googleSignIn } from './googleAuth';
+import { SHOW_DELIVERY_SWITCH, SHOW_LOCAL_GIT, SHOW_MAILBOXES, SHOW_WHATSAPP } from '../shared/buildFeatures';
+import { googleScopes, hasGoogleTools, secretRefForGoogle, type GoogleAccount } from '../shared/google';
+import { OTHER_KEY_REASON, checkKeyFingerprints, handleGoogleRequest, markGoogleNeedsAttention, removeGoogleAccount, saveGoogleSignIn, type GoogleAdminDeps } from './google';
+import { GoogleAuthError, GoogleTokens, googleKeyFrom, keyFingerprint, revokeToken, signIn as googleSignIn, type GoogleClient } from './googleAuth';
 import { hasWhatsAppTools, secretRefForWhatsApp, whatsappChatLink, whatsappHolder, windowOpen } from '../shared/whatsapp';
 import { BIRD_ERROR_WORDS, BirdClient, BirdError, WhatsAppSeenStore, birdAddress, WhatsAppService, handleWhatsAppRequest, removeWhatsApp, saveWhatsAppKey, setWhatsAppCapability, whatsappAddedNote, whatsappGrantedNote, type WhatsAppAdminDeps } from './whatsapp';
 import { LocalGit } from './localGit';
@@ -1463,15 +1458,20 @@ const whatsappAdmin: WhatsAppAdminDeps = {
   newId: () => `wa_${randomBytes(4).toString('hex')}`
 };
 
-// Google (docs/designs/google-workspace.md): accounts in config, each refresh
-// token in the secret store, access tokens in memory only.
+// Google (shared/google.ts): accounts in config, each refresh token and the
+// owner's own Google key in the secret store, access tokens in memory only.
+const GOOGLE_KEY_REF = 'google-key';
+function googleClient(): GoogleClient | null {
+  const key = googleKeyFrom(integrations.getSecret(GOOGLE_KEY_REF));
+  return typeof key === 'string' ? null : key;
+}
 const googleAdmin: GoogleAdminDeps = {
   getConfig: () => readConfig(),
   saveConfig: (patch) => { writeConfig(patch); },
   setSecret: (ref, value) => integrations.setSecret(ref, value),
   getSecret: (ref) => integrations.getSecret(ref),
   deleteSecret: (ref) => integrations.deleteSecret(ref),
-  revoke: (token) => (googleClient ? revokeToken({ client: googleClient }, token) : Promise.resolve(false)),
+  revoke: (token) => { const client = googleClient(); return client ? revokeToken({ client }, token) : Promise.resolve(false); },
   forgetToken: (id) => { googleTokens.forget(id); },
   newId: () => `g_${randomBytes(4).toString('hex')}`,
   usedElsewhere: (email) => {
@@ -1484,7 +1484,7 @@ const googleAdmin: GoogleAdminDeps = {
   }
 };
 const googleTokens = new GoogleTokens({
-  auth: () => (googleClient ? { client: googleClient } : null),
+  auth: () => { const client = googleClient(); return client ? { client } : null; },
   refreshToken: (id) => {
     const ref = secretRefForGoogle(id);
     const v = integrations.getSecret(ref);
@@ -1494,7 +1494,7 @@ const googleTokens = new GoogleTokens({
   },
   refused: (id, kind) => {
     markGoogleStatus(id, kind === 'invalid_client'
-      ? 'Google refused this build\'s Google key. Signing in again will not help; update the app from dontbemichael.com.'
+      ? 'Google refused your key. Choose its file again, or make a new one.'
       : 'Google no longer accepts this sign in. Sign in again.');
   }
 });
@@ -1524,16 +1524,15 @@ function closeGoogleCard(id: string, result: string): void {
   } catch (e) { console.error('[google] ask me card:', e); }
 }
 
-// A sign in another build's key made can't be refreshed with this one.
-if (SHOW_GOOGLE) {
+// A sign in another key made can't be refreshed with this one.
+checkGoogleKey();
+function checkGoogleKey(): void {
   try {
-    const restored = (id: string): void => {
+    const client = googleClient();
+    const restored = (id: string): void => closeGoogleCard(id, 'This Google account works again.');
+    for (const id of checkKeyFingerprints(googleAdmin, client ? keyFingerprint(client) : null, restored)) {
       const acct = (readConfig().google ?? []).find((a) => a.id === id);
-      if (acct) closeGoogleCard(id, `${acct.email} works again on this build.`);
-    };
-    for (const id of checkKeyFingerprints(googleAdmin, googleClient ? keyFingerprint(googleClient) : null, restored)) {
-      const acct = (readConfig().google ?? []).find((a) => a.id === id);
-      if (acct) raiseGoogleCard(acct, OTHER_BUILD_REASON);
+      if (acct) raiseGoogleCard(acct, OTHER_KEY_REASON);
     }
   } catch (e) { console.error('[google] key check:', e); }
 }
@@ -1805,20 +1804,12 @@ const integrationBroker = new IntegrationBroker({
     audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } },
     log: (line) => console.log(line)
   }, agentId, op, body) : undefined,
-  google: SHOW_GOOGLE ? (agentId, op, body) => handleGoogleRequest({
+  google: (agentId, op, body) => handleGoogleRequest({
     getConfig: () => readConfig(),
     tokens: googleTokens,
     tellMichael: (subject, text) => { try { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject: subject.slice(0, 200), body: text }, 'integrations'); } catch (e) { console.error('[google] tell', e); } },
-    // Outside guests under Send on approval: a card on Needs you for the owner.
-    askOwner: (agentId, title, text) => {
-      try {
-        const name = silentName(agentId);
-        const q = { q: `**${name} ${text}`.replace('\n', '**\n'), askedAt: new Date().toISOString(), raisedBy: agentId };
-        return hive.addTask({ id: `google-guests-${randomBytes(4).toString('hex')}`, title: `${name}: ${title}`.slice(0, 200), status: 'blocked', dependsOn: [], priority: 1, createdAt: new Date().toISOString(), humanQA: [q] }) !== false;
-      } catch (e) { console.error('[google] ask owner', e); return false; }
-    },
     audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }
-  }, agentId, op, body) : undefined,
+  }, agentId, op, body),
   mail: SHOW_MAILBOXES ? (agentId, op, body) => handleMailRequest(mailService, { outgoing: outgoingFiles, memberFolder: attachmentFolder, documentText: attachmentText, getConfig: () => readConfig(), audit: (event) => { try { hive.appendLog(event); } catch { /* best-effort */ } }, organized: (moved) => hive.recordOrganized(moved), proposals: mailApprovals, fitCheck: standingFit, present: memberPresent, log: (line) => console.log(line), tellMichael: (subject, text) => { if (hive.enabled()) hive.send({ to: hiveGodId(), act: 'inform', subject, body: text }, 'mail'); } }, agentId, op, body) : undefined
 });
 
@@ -4353,8 +4344,7 @@ async function spawnAgentCore(opts: AgentSpawnOptions, owner: Electron.WebConten
     const wantsGit = wantsLocalGit(agentId);
     // WhatsApp (docs/designs/whatsapp-channel.md): the member who holds it.
     const wantsWhatsApp = SHOW_WHATSAPP && hasWhatsAppTools(cfg.agentCapabilities?.[agentId]);
-    // Google (docs/designs/google-workspace.md): any account and service given.
-    const wantsGoogle = SHOW_GOOGLE && !!googleClient && hasGoogleTools(cfg.agentCapabilities?.[agentId]);
+    const wantsGoogle = hasGoogleTools(cfg, agentId);
     if (home && root && (wantsMail || wantsIntegrations || mcpIds.length > 0 || wantsGit || wantsWhatsApp || wantsGoogle)) {
       try {
         // Fresh token every spawn (#63 rotate on respawn); old path under agents/
@@ -5360,33 +5350,42 @@ ipcMain.handle('mail:setSendOnly', (_evt, agentId: unknown, grant: unknown) => {
   if (grant !== null && (!grant || typeof grant !== 'object')) return { ok: false, restartNeeded: false };
   return setSendOnly(mailAdmin, agentId, grant as { mailbox?: unknown; sending?: unknown } | null);
 });
-// ─── IPC: Google (docs/designs/google-workspace.md) ───────────────────────────
+// ─── IPC: Google (shared/google.ts) ───────────────────────────
 // Sign in runs in the owner's browser; tokens never reach the window.
 let googleSigningIn = false;
 // The page of the sign in now waiting, so a closed tab can be opened again.
 let googleSignInUrl: string | null = null;
-ipcMain.handle('google:get', () => {
-  const cfg = readConfig();
-  return { available: SHOW_GOOGLE && !!googleClient, accounts: SHOW_GOOGLE ? cfg.google ?? [] : [] };
+ipcMain.handle('google:hasKey', () => googleClient() !== null);
+ipcMain.handle('google:chooseKey', async (evt) => {
+  const win = BrowserWindow.fromWebContents(evt.sender);
+  if (!fromAppPage(evt) || !win) return { ok: false };
+  const res = await dialog.showOpenDialog(win, { title: 'Choose the key file from Google', defaultPath: app.getPath('downloads'), properties: ['openFile'], filters: [{ name: 'Key file', extensions: ['json'] }] });
+  if (res.canceled || !res.filePaths[0]) return { ok: false };
+  let text = '';
+  try { if (statSync(res.filePaths[0]).size < 65_536) text = readFileSync(res.filePaths[0], 'utf8'); } catch { /* unreadable: not a key */ }
+  const key = googleKeyFrom(text);
+  if (typeof key === 'string') return { ok: false, error: key };
+  const kept = integrations.setSecret(GOOGLE_KEY_REF, text);
+  if (kept.ok) checkGoogleKey();
+  return kept;
 });
-ipcMain.handle('google:signIn', async (evt, services: unknown, loginHint: unknown) => {
-  if (!SHOW_GOOGLE || !fromAppPage(evt)) return { ok: false, reason: 'Google is not available.' };
-  if (!googleClient) return { ok: false, reason: 'This build has no Google sign in. The official download includes it.' };
+ipcMain.handle('google:signIn', async (evt, email: unknown) => {
+  const client = googleClient();
+  if (!fromAppPage(evt) || !client) return { ok: false, badKey: true };
   if (googleSigningIn) return { ok: false, reason: 'A Google sign in is already open in your browser. Finish it there first.' };
-  const wanted = Array.isArray(services) ? GOOGLE_SERVICES.filter((s) => services.includes(s)) : [...GOOGLE_SERVICES];
   googleSigningIn = true;
   try {
     const res = await googleSignIn({
-      client: googleClient,
-      scopes: scopesFor(wanted.length ? wanted : GOOGLE_SERVICES),
-      loginHint: typeof loginHint === 'string' && loginHint.includes('@') ? loginHint.slice(0, 320) : undefined,
+      client,
+      scopes: googleScopes(),
+      loginHint: typeof email === 'string' && email.includes('@') ? email.slice(0, 320) : undefined,
       openExternal: (url) => shell.openExternal(url),
       onUrl: (url) => { googleSignInUrl = url; }
     });
-    if (!res.ok) return { ok: false, reason: res.reason, cancelled: res.cancelled === true };
-    const saved = saveGoogleSignIn(googleAdmin, res.email, res.tokens.refresh_token, res.tokens.scope, keyFingerprint(googleClient));
+    if (!res.ok) return res;
+    const saved = saveGoogleSignIn(googleAdmin, res.email, res.tokens.refresh_token, res.tokens.scope, keyFingerprint(client));
     if (saved.ok) closeGoogleCard(saved.account.id, `${saved.account.email} is signed in again.`);
-    return saved;
+    return saved.ok ? { ok: true } : saved;
   } finally {
     googleSigningIn = false;
     googleSignInUrl = null;
@@ -5397,16 +5396,10 @@ ipcMain.handle('google:reopen', async (evt) => {
   try { await shell.openExternal(googleSignInUrl); return { ok: true }; } catch { return { ok: false }; }
 });
 ipcMain.handle('google:remove', async (evt, accountId: unknown) => {
-  if (!fromAppPage(evt) || typeof accountId !== 'string') return { ok: false, revoked: false, affected: [] };
+  if (!fromAppPage(evt) || typeof accountId !== 'string') return { ok: false };
   const res = await removeGoogleAccount(googleAdmin, accountId);
   closeGoogleCard(accountId, 'The Google account was removed in Settings.');
   return res;
-});
-ipcMain.handle('google:setCapability', (evt, agentId: unknown, accountId: unknown, service: unknown, level: unknown) => {
-  if (!fromAppPage(evt) || typeof agentId !== 'string' || typeof accountId !== 'string' || typeof service !== 'string') return { ok: false, restartNeeded: false };
-  // Research holds no office data (issue #230).
-  if (agentId === RESEARCH_ID) return { ok: false, restartNeeded: false };
-  return setGoogleCapability(googleAdmin, agentId, accountId, service as GoogleService, level === null ? null : (level as GoogleLevel));
 });
 
 // ─── IPC: WhatsApp (docs/designs/whatsapp-channel.md) ─────────────────────────
@@ -5528,12 +5521,6 @@ async function githubAccount(token: string): Promise<{ login: string; repos: Lis
   for (const r of repos) repoVisibility.note(r.repo, r.visibility);
   return { login: String((user as { login?: unknown }).login ?? ''), repos };
 }
-ipcMain.handle('team:google', async (_evt, on: unknown) => {
-  writeConfig({ teamGoogle: on === true });
-  syncTeamConnectors();
-  if (on === true) await refreshClaudeConnectors('google');
-  return { ok: true };
-});
 ipcMain.handle('team:githubConnect', async (_evt, typed: unknown) => {
   if (!integrations.canStoreSecrets()) return { ok: false, error: cannotStoreReason() };
   const own = typeof typed === 'string' ? typed.trim() : '';

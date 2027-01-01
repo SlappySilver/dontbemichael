@@ -445,7 +445,8 @@ The owner's two rules (2026-12-31). They win over anything below that disagrees.
 - **Connections is Google and GitHub, nothing else** (owner, 2027-01-01;
   `src/shared/teamConnectors.ts`, `Connections.tsx`): one line and one Connect button each,
   for the whole team, no per member switches. A line asks for more only when it can't
-  connect by itself, one step at a time.
+  connect by itself, one step at a time. Google lists its accounts under it,
+  as many as the owner adds, each with Remove; Sign in again shows only on one that needs it.
 
 ### 5.1 Grid [Both]
 

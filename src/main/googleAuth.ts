@@ -7,8 +7,9 @@
  * port; the code is exchanged with PKCE (S256). A desktop client's "secret" is
  * not secret to Google; security rests on PKCE and the loopback return.
  *
- * The client id and secret come from the build (CI adds them to official
- * builds; forks and source builds have none, and Google shows as unavailable).
+ * The client id and secret come from the owner's own Google key file, kept in the
+ * secret store: with their own key no review by Google stands between them and
+ * their accounts.
  * Tokens never leave the main process: the refresh token goes to the secret
  * store, the access token stays in memory (GoogleTokens).
  */
@@ -26,11 +27,15 @@ const TOKEN_TIMEOUT_MS = 20_000;
 
 export interface GoogleClient { clientId: string; clientSecret: string }
 
-/** The build's Google key, or null when the build has none. */
-export function googleClientFrom(id: string | undefined, secret: string | undefined): GoogleClient | null {
-  const clientId = (id ?? '').trim();
-  const clientSecret = (secret ?? '').trim();
-  return clientId && clientSecret ? { clientId, clientSecret } : null;
+/** The key in the file Google's console downloads, or why it is not one. */
+export function googleKeyFrom(text: string | undefined): GoogleClient | 'notKey' | 'webKey' {
+  try {
+    const file = JSON.parse(text ?? '') as { web?: unknown; installed?: { client_id?: unknown; client_secret?: unknown } };
+    if (file?.web) return 'webKey';
+    const { client_id: clientId, client_secret: clientSecret } = file.installed!;
+    if (typeof clientId === 'string' && /\.apps\.googleusercontent\.com$/.test(clientId) && typeof clientSecret === 'string' && clientSecret) return { clientId, clientSecret };
+  } catch { /* not a key file */ }
+  return 'notKey';
 }
 
 /** Which key made a sign-in: a short hash, never the key. */
@@ -57,8 +62,8 @@ export function authUrl(p: { clientId: string; redirectUri: string; scopes: read
   // A refresh token every time: a second sign-in of the same account would
   // otherwise come back without one.
   u.searchParams.set('access_type', 'offline');
-  u.searchParams.set('prompt', 'consent');
-  // Allow in Google adds a scope to what the account already gave.
+  u.searchParams.set('prompt', p.loginHint ? 'consent' : 'select_account consent');
+  // A scope unticked last time and allowed now is added to the rest.
   u.searchParams.set('include_granted_scopes', 'true');
   if (p.loginHint) u.searchParams.set('login_hint', p.loginHint);
   return u.toString();
@@ -98,7 +103,7 @@ async function tokenCall(deps: AuthDeps, form: Record<string, string>): Promise<
   if (!res.ok) {
     const code = typeof body.error === 'string' ? body.error : '';
     if (code === 'invalid_grant') throw new GoogleAuthError('invalid_grant', 'Google no longer accepts this sign-in.');
-    if (code === 'invalid_client' || code === 'unauthorized_client') throw new GoogleAuthError('invalid_client', 'This build\'s Google key was refused.');
+    if (code === 'invalid_client' || code === 'unauthorized_client') throw new GoogleAuthError('invalid_client', 'Google refused the key.');
     throw new GoogleAuthError(res.status >= 500 ? 'network' : 'other', `Google answered ${res.status}.`);
   }
   if (typeof body.access_token !== 'string') throw new GoogleAuthError('other', 'Google sent no access token.');
@@ -148,7 +153,7 @@ export function emailFromIdToken(idToken: string | undefined): string | null {
 
 export type SignInResult =
   | { ok: true; email: string; tokens: TokenAnswer & { refresh_token: string } }
-  | { ok: false; reason: string; cancelled?: boolean };
+  | { ok: false; reason: string; cancelled?: boolean; badKey?: boolean };
 
 export interface SignInDeps extends AuthDeps {
   /** Opens the system browser. */
@@ -228,7 +233,7 @@ export async function signIn(deps: SignInDeps): Promise<SignInResult> {
   } catch (e) {
     close();
     if (e instanceof GoogleAuthError) {
-      if (e.kind === 'invalid_client') return { ok: false, reason: 'This build\'s Google key was refused. Google sign in needs an official download.' };
+      if (e.kind === 'invalid_client') return { ok: false, reason: 'Google refused your key. Choose its file again, or make a new one.', badKey: true };
       if (e.kind === 'network') return { ok: false, reason: 'Google could not be reached. Check the internet and try again.' };
     }
     return { ok: false, reason: 'Sign in did not finish. Try again.' };
@@ -271,7 +276,7 @@ export class GoogleTokens {
 
   private async refresh(accountId: string): Promise<string> {
     const auth = this.deps.auth();
-    if (!auth) throw new GoogleAuthError('invalid_client', 'This build has no Google key.');
+    if (!auth) throw new GoogleAuthError('invalid_client', 'There is no Google key.');
     const rt = this.deps.refreshToken(accountId);
     if (!rt) { this.deps.refused(accountId, 'invalid_grant'); throw new GoogleAuthError('invalid_grant', 'No stored sign in.'); }
     try {

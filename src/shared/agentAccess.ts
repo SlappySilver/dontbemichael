@@ -1,8 +1,8 @@
 import { agentMailboxes, grantPaused, sendOnlyGrant, sendingMode, sendingWords, type MailAccessConfig, type SendingMode } from './mailboxes';
 import { isQuickBooksKey, usableConnectors, type ConnectorConfig } from './claudeConnectors';
 import { quickbooksCapability } from './quickbooks';
-import { SHOW_GOOGLE, SHOW_WHATSAPP } from './buildFeatures';
-import { GOOGLE_SERVICES, type GoogleAccount, type GoogleLevel, type GoogleService } from './google';
+import { SHOW_WHATSAPP } from './buildFeatures';
+import { hasGoogleTools, type GoogleAccount } from './google';
 
 /** One thing an agent can really reach. */
 export type AccessItem =
@@ -13,8 +13,8 @@ export type AccessItem =
   | { kind: 'quickbooks'; changes: boolean }
   /** Holds the office's WhatsApp ("Can check WhatsApp"). */
   | { kind: 'whatsapp' }
-  /** Google services on one signed in account (shared/google.ts). */
-  | { kind: 'google'; email: string; levels: Partial<Record<GoogleService, GoogleLevel>> };
+  /** One signed in Google account (shared/google.ts). */
+  | { kind: 'google'; email: string };
 
 /**
  * What an agent can actually use right now, for its profile's "Uses" row:
@@ -35,14 +35,7 @@ export function agentAccessSummary(cfg: MailAccessConfig & ConnectorConfig & { w
   // WhatsApp's holder, by the tools' own rule (whatsappAccess): connected, and
   // "Can check WhatsApp" on.
   if (showWhatsApp && cfg.whatsapp && cfg.agentCapabilities?.[agentId]?.whatsapp?.enabled) items.push({ kind: 'whatsapp' });
-  // Google, by account: the levels the tools check (googleAccess).
-  if (SHOW_GOOGLE) {
-    const grants = cfg.agentCapabilities?.[agentId]?.google ?? {};
-    for (const acct of cfg.google ?? []) {
-      const levels = Object.fromEntries(GOOGLE_SERVICES.filter((s) => grants[acct.id]?.[s]).map((s) => [s, grants[acct.id][s]])) as Partial<Record<GoogleService, GoogleLevel>>;
-      if (Object.keys(levels).length) items.push({ kind: 'google', email: acct.email, levels });
-    }
-  }
+  if (hasGoogleTools(cfg, agentId)) for (const a of cfg.google!) items.push({ kind: 'google', email: a.email });
   const connectors = usableConnectors(cfg, agentId, roleReadsBooks).sort((a, b) => a.key.localeCompare(b.key));
   for (const c of connectors) {
     if (isQuickBooksKey(c.key)) {
@@ -113,7 +106,7 @@ export function accessLine(items: AccessItem[]): string | null {
     if (i.kind === 'mailbox') parts.push(`mailbox ${i.address} (connected in Settings, Connections, Mailboxes; ${sendingWords(i.sending)}, set on their Access tab, Email, Sending)`);
     // Michael's routing guess for outreach (S2): who may write as an address.
     if (i.kind === 'whatsapp') parts.push('WhatsApp, reads chats and suggests replies (Settings, Connections, WhatsApp; set on their Access tab)');
-    if (i.kind === 'google') parts.push(`Google ${i.email}: ${GOOGLE_SERVICES.filter((s) => i.levels[s]).map((s) => `${s === 'calendar' ? 'Calendar' : 'Drive'} ${i.levels[s] === 'change' ? 'read and change' : 'read only'}`).join(', ')} (Settings, Connections, Google; set on their Access tab)`);
+    if (i.kind === 'google') parts.push(`Google ${i.email}`);
     if (i.kind === 'send-only') parts.push(`sends only from ${i.address} (Settings, Connections, Mailboxes; ${sendingWords(i.sending)}, set on their Access tab, Email${i.paused ? '; paused: nobody reads it now' : ''})`);
   }
   const connectors = items.flatMap((i) => (i.kind === 'connector' ? [i.key] : i.kind === 'quickbooks' ? [`QuickBooks ${i.changes ? 'with changes' : 'read only'}`] : []));

@@ -1,24 +1,27 @@
 /**
- * Google Calendar and Drive for members (docs/designs/google-workspace.md,
- * sections 6 and 7). Main process only.
+ * Gmail, Calendar, Drive and Sheets for the team, on the accounts the owner
+ * signed in to. Main process only.
  *
  * `handleGoogleRequest` serves md-google tool calls the broker already
  * authenticated (so `agentId` is trusted): it checks `googleAccess`, then calls
  * Google with the account's access token. Text that came from outside the
- * business (event descriptions, invite notes, file text) is labelled untrusted
- * and screened; high confidence lines go to Michael.
+ * business (emails, event descriptions, file text) is labelled untrusted and
+ * screened; high confidence lines go to Michael.
  *
- * The admin half adds, removes and grants accounts for Settings.
+ * The admin half adds and removes accounts for Settings.
  */
-import type { AgentCapabilities } from '../shared/mailboxes';
 import {
-  GOOGLE_SERVICES, GOOGLE_TOOLS, googleAccess, guestSending, outsideGuests, googleToolsJustAttached, secretRefForGoogle, servicesFromScopes, withoutAccount,
-  type GoogleAccessConfig, type GoogleAccount, type GoogleLevel, type GoogleService
+  GOOGLE_SERVICES, googleAccess, secretRefForGoogle, servicesFromScopes,
+  type GoogleAccessConfig, type GoogleAccount
 } from '../shared/google';
 import { FLAGGED_NOTE, UNTRUSTED_NOTE, flagInstructionLike } from '../shared/untrustedText';
 import { GoogleAuthError, type GoogleTokens } from './googleAuth';
 import { randomUUID } from 'node:crypto';
+import { simpleParser } from 'mailparser';
+import MailComposer from 'nodemailer/lib/mail-composer';
 
+export const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+export const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 export const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 export const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
@@ -37,14 +40,13 @@ export interface GoogleRequestDeps {
   fetchImpl?: typeof fetch;
   /** Lines aimed at an AI in what a member read: Michael decides. */
   tellMichael?: (subject: string, body: string) => void;
-  /** Puts a card on Needs you: a member asked to reach people outside the
-   *  business from the calendar under Send on approval. */
-  askOwner?: (agentId: string, title: string, text: string) => boolean | void;
   audit?: (event: Record<string, unknown>) => void;
   /** API bases, for tests. */
   calendarApi?: string;
   driveApi?: string;
   driveUploadApi?: string;
+  gmailApi?: string;
+  sheetsApi?: string;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -83,6 +85,9 @@ async function api(deps: GoogleRequestDeps, accountId: string, url: string, init
     if (res.status === 401 && attempt === 0) { deps.tokens.forget(accountId); continue; }
     // 429 means Google did nothing; a 5xx after a create may not.
     if ((res.status === 429 || (res.status >= 500 && !creates)) && attempt === 0) { await sleep(1000); continue; }
+    if (res.status === 403 && /accessNotConfigured|SERVICE_DISABLED/.test(await res.text().catch(() => ''))) {
+      throw new GoogleApiError(403, 'This Google service is not turned on for the owner\'s Google key. Tell Michael: the owner turns it on in step 1 of Settings, Connections, Google, Change key.');
+    }
     if (!res.ok) throw new GoogleApiError(res.status, apiWords(res.status));
     if (res.status === 204) return null;
     if (init.raw) return res.text();
@@ -143,22 +148,15 @@ function eventBody(b: Record<string, unknown>, creating: boolean): { body?: Reco
   if (b.location !== undefined) out.location = str(b.location, 500) ?? '';
   if (b.start !== undefined) { const s = when(b.start); if (!s) return { error: 'start must be a date (2026-12-10) or a date and time (2026-12-10T15:00:00-05:00).' }; out.start = s; }
   if (b.end !== undefined) { const e = when(b.end); if (!e) return { error: 'end must be a date (2026-12-11) or a date and time (2026-12-10T16:00:00-05:00).' }; out.end = e; }
-  if (b.attendees !== undefined) {
-    if (!Array.isArray(b.attendees) || b.attendees.length > 50 || !b.attendees.every((a) => typeof a === 'string' && /^[^\s@]+@[^\s@]+$/.test(a))) return { error: 'attendees must be a list of email addresses (at most 50).' };
-    out.attendees = (b.attendees as string[]).map((email) => ({ email }));
-  }
   // Google makes the Meet link only when asked, with a request id of our own.
   if (b.add_meet_link === true) out.conferenceData = { createRequest: { requestId: randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } };
   if (creating && (!out.summary || !out.start || !out.end)) return { error: 'An event needs title, start and end.' };
-  if (!creating && !Object.keys(out).length) return { error: 'Nothing to change: give title, start, end, description, location, attendees or add_meet_link.' };
+  if (!creating && !Object.keys(out).length) return { error: 'Nothing to change: give title, start, end, description, location or add_meet_link.' };
   return { body: out };
 }
 
-/** Google mail goes to attendees only when the member asks for it. */
-const sendUpdates = (b: Record<string, unknown>): string => (b.notify_attendees === true ? 'all' : 'none');
-
-/** The query for a create or update: who Google tells, and Meet when asked. */
-const writeQuery = (b: Record<string, unknown>): string => `sendUpdates=${sendUpdates(b)}${b.add_meet_link === true ? '&conferenceDataVersion=1' : ''}`;
+/** The query for a create or update: Google never emails anyone, and Meet when asked. */
+const writeQuery = (b: Record<string, unknown>): string => `sendUpdates=none${b.add_meet_link === true ? '&conferenceDataVersion=1' : ''}`;
 
 /** The Meet link on a written event, or why it is not there yet. */
 function meetOf(r: GEvent | undefined, asked: boolean): Record<string, unknown> {
@@ -176,26 +174,57 @@ const GOOGLE_EXPORT: Record<string, string> = {
 };
 const TEXTLIKE = /^(text\/|application\/(json|xml|csv|x-yaml|yaml|markdown)$)/;
 
-interface GFile { id?: string; name?: string; mimeType?: string; modifiedTime?: string; webViewLink?: string; size?: string }
+interface GFile { isAppAuthorized?: boolean; id?: string; name?: string; mimeType?: string; modifiedTime?: string; webViewLink?: string; size?: string }
 const fileView = (f: GFile): Record<string, unknown> => ({ id: f.id, name: f.name, type: f.mimeType, modified: f.modifiedTime, link: f.webViewLink, ...(f.size ? { bytes: Number(f.size) } : {}) });
-const FILE_FIELDS = 'id,name,mimeType,modifiedTime,webViewLink,size';
+const FILE_FIELDS = 'id,name,mimeType,modifiedTime,webViewLink,size,isAppAuthorized';
+
+// ─── Gmail ───────────────────────────────────────────────────────────────────
+
+interface GPart { mimeType?: string; filename?: string; headers?: Array<{ name?: string; value?: string }>; body?: { data?: string }; parts?: GPart[] }
+interface GMessage { id?: string; threadId?: string; labelIds?: string[]; snippet?: string; payload?: GPart }
+const header = (m: GMessage | undefined, name: string): string => m?.payload?.headers?.find((h) => h.name?.toLowerCase() === name)?.value ?? '';
+const walk = (p: GPart | undefined): GPart[] => (p ? [p, ...(p.parts ?? []).flatMap(walk)] : []);
+
+/** A message as the member reads it: who, when and its text. Plain text when it has some, else the HTML as text. */
+async function messageView(m: GMessage): Promise<Record<string, unknown> & { instruction_like?: string[] }> {
+  const parts = walk(m.payload);
+  const text = (type: string): string => parts.filter((p) => p.mimeType === type && !p.filename && p.body?.data).map((p) => Buffer.from(p.body!.data!, 'base64url').toString('utf8')).join('\n');
+  const html = text('text/html');
+  const body = (text('text/plain').trim() || (html && (await simpleParser(`Content-Type: text/html; charset=utf-8\r\n\r\n${html}`)).text) || m.snippet || '').slice(0, 40_000);
+  const files = parts.map((p) => p.filename).filter(Boolean);
+  const subject = header(m, 'subject');
+  return {
+    id: m.id, from: header(m, 'from'), to: header(m, 'to'), ...(header(m, 'cc') ? { cc: header(m, 'cc') } : {}), date: header(m, 'date'), subject, text: body,
+    ...(files.length ? { attachments: files } : {}), ...(m.labelIds?.includes('DRAFT') ? { draft: true } : {}), untrusted: true, ...screened(`${header(m, 'from')}\n${subject}\n${body}`)
+  };
+}
+
+/** Marks a draft the team wrote: only those are ever written over. */
+const OFFICE_DRAFT = 'X-Virtual-Office';
+
+const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+$/;
+const addresses = (v: unknown): string[] | null => {
+  const list = v === undefined ? [] : Array.isArray(v) ? v : [v];
+  return list.length <= 50 && list.every((a) => typeof a === 'string' && ADDRESS.test(a.trim())) ? list.map((a) => (a as string).trim()) : null;
+};
 
 /**
  * One md-google tool call. Checks googleAccess, then runs it. Never throws.
  */
 export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: string, op: string, body: Record<string, unknown>): Promise<GoogleRequestResult> {
   const cfg = deps.getConfig();
-  const d = googleAccess(cfg, agentId, op, body.account);
+  const d = googleAccess(cfg, agentId, op, body);
   if (!d.ok) return { status: 403, body: { error: d.reason } };
   const cal = deps.calendarApi ?? CALENDAR_API;
   const drive = deps.driveApi ?? DRIVE_API;
   const upload = deps.driveUploadApi ?? DRIVE_UPLOAD_API;
+  const gmail = deps.gmailApi ?? GMAIL_API;
+  const sheets = deps.sheetsApi ?? SHEETS_API;
+  const asJson = (method: string, value: unknown): RequestInit => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
   try {
     if (op === 'list_accounts') {
-      const caps = cfg.agentCapabilities?.[agentId]?.google ?? {};
-      const accounts = (cfg.google ?? []).filter((a) => caps[a.id] && Object.values(caps[a.id]).some(Boolean)).map((a) => ({
-        account: a.email,
-        ...Object.fromEntries(GOOGLE_SERVICES.filter((s) => caps[a.id]?.[s]).map((s) => [s, caps[a.id][s] === 'change' ? 'read and change' : 'read only'])),
+      const accounts = (cfg.google ?? []).map((a) => ({
+        account: a.email, services: GOOGLE_SERVICES.filter((x) => a.services.includes(x)),
         ...(a.status === 'needs-attention' ? { status: 'the owner must sign in again' } : {})
       }));
       return { status: 200, body: { accounts } };
@@ -208,6 +237,55 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
 
     async function run(): Promise<GoogleRequestResult> {
       switch (op) {
+        case 'gmail_search': {
+          const q = new URLSearchParams({ maxResults: String(num(body.limit, 15, 50)) });
+          const text = str(body.query, 500);
+          if (text) q.set('q', text);
+          const found = await api(deps, acct.id, `${gmail}/threads?${q}`) as { threads?: Array<{ id?: string }> };
+          const threads: Array<Record<string, unknown> & { instruction_like?: string[] }> = [];
+          // Five at a time: Gmail limits how many calls an account makes at once.
+          const ids = (found?.threads ?? []).map((x) => x.id!).filter(Boolean);
+          for (let i = 0; i < ids.length; i += 5) {
+            threads.push(...await Promise.all(ids.slice(i, i + 5).map(async (id) => {
+              const r = await api(deps, acct.id, `${gmail}/threads/${enc(id)}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`) as { messages?: GMessage[] };
+              const last = r?.messages?.at(-1);
+              const subject = header(r?.messages?.[0], 'subject');
+              return { thread_id: id, subject, from: header(last, 'from'), date: header(last, 'date'), messages: r?.messages?.length ?? 0, ...(r?.messages?.some((m) => m.labelIds?.includes('UNREAD')) ? { unread: true } : {}), snippet: last?.snippet, untrusted: true, ...screened(`${subject}\n${last?.snippet ?? ''}`) };
+            })));
+          }
+          return flagged(deps, agentId, acct, 'an email list', { account: acct.email, threads }, threads);
+        }
+        case 'gmail_read_thread': {
+          const id = str(body.thread_id, 200);
+          if (!id) return { status: 400, body: { error: 'Give thread_id (from gmail_search).' } };
+          const r = await api(deps, acct.id, `${gmail}/threads/${enc(id)}?format=full`) as { messages?: GMessage[] };
+          const all = r?.messages ?? [];
+          const messages = await Promise.all(all.slice(-20).map(messageView));
+          return flagged(deps, agentId, acct, 'an email', { account: acct.email, thread_id: id, messages, ...(all.length > 20 ? { older_messages_left_out: all.length - 20 } : {}) }, messages);
+        }
+        case 'gmail_save_draft': {
+          const to = addresses(body.to); const cc = addresses(body.cc); const bcc = addresses(body.bcc);
+          if (!to || !cc || !bcc) return { status: 400, body: { error: 'to, cc and bcc must be lists of plain email addresses.' } };
+          if (typeof body.text !== 'string' || !body.text.trim()) return { status: 400, body: { error: 'Give the email\'s text in "text".' } };
+          const threadId = str(body.thread_id, 200);
+          const draftId = str(body.draft_id, 200);
+          if (draftId) {
+            const now = await api(deps, acct.id, `${gmail}/drafts/${enc(draftId)}?format=full`) as { message?: GMessage };
+            if (!header(now?.message, OFFICE_DRAFT.toLowerCase())) return { status: 403, body: { error: 'The owner wrote or changed this draft, so it stays as it is. Save a new draft instead.' } };
+          }
+          const thread = threadId ? await api(deps, acct.id, `${gmail}/threads/${enc(threadId)}?format=metadata&metadataHeaders=Subject&metadataHeaders=Message-ID&metadataHeaders=References`) as { messages?: GMessage[] } : null;
+          const last = thread?.messages?.filter((m) => !m.labelIds?.includes('DRAFT')).at(-1);
+          const replyTo = header(last, 'message-id');
+          const old = header(last, 'subject');
+          const subject = str(body.subject, 500) ?? (old ? (/^re:/i.test(old) ? old : `Re: ${old}`) : undefined);
+          if (!subject) return { status: 400, body: { error: 'Give a subject, or the thread_id this answers.' } };
+          const mail = { from: acct.email, to, cc, bcc, subject, text: body.text, headers: { [OFFICE_DRAFT]: 'draft' }, ...(replyTo ? { inReplyTo: replyTo, references: `${header(last, 'references')} ${replyTo}`.trim() } : {}) };
+          const node = new MailComposer(mail).compile();
+          node.keepBcc = true;
+          const raw = (await node.build()).toString('base64url');
+          const r = await api(deps, acct.id, `${gmail}/drafts${draftId ? `/${enc(draftId)}` : ''}`, asJson(draftId ? 'PUT' : 'POST', { message: { raw, ...(threadId ? { threadId } : {}) } })) as { id?: string; message?: { threadId?: string } };
+          return { status: 200, body: { account: acct.email, draft_id: r?.id, thread_id: r?.message?.threadId, sent: false, note: 'Saved in Drafts. Only the owner sends it: tell Michael it is ready.' } };
+        }
         case 'calendar_list_calendars': {
           const r = await api(deps, acct.id, `${cal}/users/me/calendarList?maxResults=250`) as { items?: Array<{ id?: string; summary?: string; primary?: boolean; accessRole?: string; timeZone?: string }> };
           return { status: 200, body: { account: acct.email, calendars: (r?.items ?? []).map((c) => ({ id: c.id, name: c.summary, ...(c.primary ? { primary: true } : {}), access: c.accessRole, time_zone: c.timeZone })) } };
@@ -238,110 +316,44 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
         case 'calendar_create_event': {
           const e = eventBody(body, true);
           if (e.error) return { status: 400, body: { error: e.error } };
-          const asked = ((e.body!.attendees as Array<{ email: string }> | undefined) ?? []).map((a) => a.email);
-          const mode = guestSending(cfg, agentId);
-          const held = mode === 'send' ? [] : outsideGuests(cfg, asked);
-          if (held.length) {
-            const kept = asked.filter((x) => !held.includes(x));
-            if (kept.length) e.body!.attendees = kept.map((email) => ({ email })); else delete e.body!.attendees;
-          }
           const r = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events?${writeQuery(body)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.body) }) as GEvent;
-          const toldSome = sendUpdates(body) === 'all' && ((e.body!.attendees as unknown[] | undefined)?.length ?? 0) > 0;
-          const out: Record<string, unknown> = { account: acct.email, created: { id: r?.id, link: r?.htmlLink, ...meetOf(r, body.add_meet_link === true) }, attendees_told: toldSome };
-          if (held.length) {
-            out.guests_not_invited = held;
-            if (mode === 'approval') {
-              out.why = askOwnerToInvite(deps, agentId, acct, String(e.body!.summary ?? ''), r?.htmlLink, held)
-                ? 'Your email is set to Send on approval, so people outside the business were not invited. The owner has a card on Needs you to add them; do not invite them another way.'
-                : 'Your email is set to Send on approval, so people outside the business were not invited. Tell Michael who should be invited; the card for the owner could not be made, so do not invite them another way.';
-            } else out.why = 'Your email is set to Draft only, so people outside the business were not invited. Tell Michael who should be invited; do not invite them another way.';
-          }
-          return { status: 200, body: out };
+          return { status: 200, body: { account: acct.email, created: { id: r?.id, link: r?.htmlLink, ...meetOf(r, body.add_meet_link === true) } } };
         }
         case 'calendar_update_event': {
           const id = str(body.event_id, 1024);
           if (!id) return { status: 400, body: { error: 'Give event_id (from calendar_list_events).' } };
           const e = eventBody(body, false);
           if (e.error) return { status: 400, body: { error: e.error } };
-          const mode = guestSending(cfg, agentId);
-          const wording = e.body!.summary !== undefined || e.body!.description !== undefined || e.body!.location !== undefined;
-          if (mode !== 'send' && (e.body!.attendees || wording || sendUpdates(body) === 'all')) {
-            // Guests see the event's words on their own calendars: a change that
-            // adds outside guests, rewrites what they see or emails them is sending.
-            const cur = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
-            const had = (cur?.attendees ?? []).map((a) => a.email ?? '').filter(Boolean);
-            const after = e.body!.attendees ? (e.body!.attendees as Array<{ email: string }>).map((a) => a.email) : had;
-            const added = outsideGuests(cfg, after.filter((x) => !had.some((h) => h.toLowerCase() === x.toLowerCase())));
-            const outsideAfter = outsideGuests(cfg, after);
-            const removedOutside = outsideGuests(cfg, had.filter((h) => !after.some((x) => x.toLowerCase() === h.toLowerCase())));
-            if (added.length || (outsideAfter.length && (wording || sendUpdates(body) === 'all')) || (removedOutside.length && sendUpdates(body) === 'all')) {
-              if (mode === 'approval') {
-                if (!askOwnerToChange(deps, agentId, acct, String(cur?.summary ?? ''), cur?.htmlLink, added, { ...body, ...(removedOutside.length ? { removes: removedOutside } : {}) })) return { status: 409, body: { error: 'This change reaches people outside the business and needs the owner, but the card could not be made. Nothing was changed. Tell Michael what should change.' } };
-                return { status: 200, body: { account: acct.email, changed: false, waiting_for_owner: true, why: 'This event has or would get guests outside the business, and your email is set to Send on approval. Nothing was changed; the owner has a card on Needs you. Do not make the change another way.' } };
-              }
-              return { status: 403, body: { error: 'This event has or would get guests outside the business, and your email is set to Draft only, so you cannot change what they see or invite them. Nothing was changed. Tell Michael what should change.' } };
-            }
-          }
-          if (e.body?.conferenceData) {
-            // An event with a Meet link keeps it; asking again changes nothing.
-            const now = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
-            const has = meetOf(now, false);
-            if (has.meet) {
-              delete e.body.conferenceData;
-              if (!Object.keys(e.body).length) return { status: 200, body: { account: acct.email, updated: { id: now?.id, link: now?.htmlLink, ...has }, attendees_told: false } };
-            }
+          const now = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
+          // A change shows on every guest's calendar, so it is the owner's to make.
+          if (now?.attendees?.some((a) => !a.self)) return { status: 403, body: { error: 'This event has guests, who would see the change. Nothing was changed. Tell Michael what to change, so the owner can do it.' } };
+          // An event with a Meet link keeps it; asking again changes nothing.
+          const has = e.body!.conferenceData ? meetOf(now, false) : {};
+          if (has.meet) {
+            delete e.body!.conferenceData;
+            if (!Object.keys(e.body!).length) return { status: 200, body: { account: acct.email, updated: { id: now?.id, link: now?.htmlLink, ...has } } };
           }
           const r = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}?${writeQuery(body)}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e.body) }) as GEvent;
-          return { status: 200, body: { account: acct.email, updated: { id: r?.id, link: r?.htmlLink, ...meetOf(r, body.add_meet_link === true) }, attendees_told: sendUpdates(body) === 'all' } };
-        }
-        case 'calendar_delete_event': {
-          const id = str(body.event_id, 1024);
-          if (!id) return { status: 400, body: { error: 'Give event_id (from calendar_list_events).' } };
-          const mode = guestSending(cfg, agentId);
-          if (mode !== 'send' && sendUpdates(body) === 'all') {
-            // A cancellation email to outside guests is sending, like the update path.
-            const cur = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
-            const outside = outsideGuests(cfg, (cur?.attendees ?? []).map((a) => a.email ?? '').filter(Boolean));
-            if (outside.length) {
-              if (mode === 'approval') {
-                if (!askOwnerToChange(deps, agentId, acct, String(cur?.summary ?? ''), cur?.htmlLink, [], { cancel: true, notify_attendees: true })) return { status: 409, body: { error: 'Emailing a cancellation to people outside the business needs the owner, but the card could not be made. Nothing was deleted. Tell Michael.' } };
-                return { status: 200, body: { account: acct.email, deleted: false, waiting_for_owner: true, why: 'This event has guests outside the business, and your email is set to Send on approval, so emailing them a cancellation waits for the owner. Nothing was deleted; the owner has a card on Needs you. Do not do it another way.' } };
-              }
-              return { status: 403, body: { error: 'This event has guests outside the business, and your email is set to Draft only, so you cannot email them a cancellation. Nothing was deleted. Tell Michael, or delete it without notify_attendees.' } };
-            }
-          }
-          await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}?sendUpdates=${sendUpdates(body)}`, { method: 'DELETE' });
-          return { status: 200, body: { account: acct.email, deleted: id, attendees_told: sendUpdates(body) === 'all' } };
-        }
-        case 'calendar_respond': {
-          const id = str(body.event_id, 1024);
-          const answer = ({ yes: 'accepted', no: 'declined', maybe: 'tentative' } as Record<string, string>)[String(body.response ?? '')];
-          if (!id || !answer) return { status: 400, body: { error: 'Give event_id and response: yes, no or maybe.' } };
-          const ev = await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}`) as GEvent;
-          const attendees = ev?.attendees ?? [];
-          if (!attendees.some((a) => a.self)) return { status: 400, body: { error: `${acct.email} is not invited to this event, so there is nothing to answer.` } };
-          const next = attendees.map((a) => (a.self ? { ...a, responseStatus: answer } : a));
-          await api(deps, acct.id, `${cal}/calendars/${calendarId}/events/${enc(id)}?sendUpdates=all`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ attendees: next }) });
-          return { status: 200, body: { account: acct.email, answered: String(body.response), organizer_told: true } };
+          return { status: 200, body: { account: acct.email, updated: { id: r?.id, link: r?.htmlLink, ...meetOf(r, body.add_meet_link === true) } } };
         }
         case 'drive_list_files': {
           const q = ['trashed = false'];
           const text = str(body.query, 200);
           if (text) q.push(`name contains '${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`);
-          const params = new URLSearchParams({ q: q.join(' and '), orderBy: 'modifiedTime desc', pageSize: String(num(body.limit, 25, LIST_MAX)), fields: `files(${FILE_FIELDS})` });
+          const params = new URLSearchParams({ q: q.join(' and '), includeItemsFromAllDrives: 'true', supportsAllDrives: 'true', orderBy: 'modifiedTime desc', pageSize: String(num(body.limit, 25, LIST_MAX)), fields: `files(${FILE_FIELDS})` });
           const r = await api(deps, acct.id, `${drive}/files?${params}`) as { files?: GFile[] };
-          return { status: 200, body: { account: acct.email, files: (r?.files ?? []).map(fileView), note: 'Only files the office made, or files the owner shared with the office, are listed.' } };
+          return { status: 200, body: { account: acct.email, files: (r?.files ?? []).map(fileView) } };
         }
         case 'drive_read_file': {
           const id = str(body.file_id, 300);
           if (!id) return { status: 400, body: { error: 'Give file_id (from drive_list_files).' } };
-          const meta = await api(deps, acct.id, `${drive}/files/${enc(id)}?fields=${FILE_FIELDS}`) as GFile;
+          const meta = await api(deps, acct.id, `${drive}/files/${enc(id)}?supportsAllDrives=true&fields=${FILE_FIELDS}`) as GFile;
           const type = meta?.mimeType ?? '';
           let text: string;
           if (GOOGLE_EXPORT[type]) text = String(await api(deps, acct.id, `${drive}/files/${enc(id)}/export?mimeType=${enc(GOOGLE_EXPORT[type])}`, { raw: true }));
           else if (TEXTLIKE.test(type)) {
             if (Number(meta?.size ?? 0) > UPLOAD_MAX) return { status: 400, body: { error: 'That file is too large to read here (over 5 MB).' } };
-            text = String(await api(deps, acct.id, `${drive}/files/${enc(id)}?alt=media`, { raw: true }));
+            text = String(await api(deps, acct.id, `${drive}/files/${enc(id)}?alt=media&supportsAllDrives=true`, { raw: true }));
           } else return { status: 400, body: { error: `This file is ${type || 'not text'}; only Google Docs, Sheets, Slides and text files can be read here.` } };
           const s = screened(text.slice(0, FILE_TEXT_MAX));
           const out = { account: acct.email, file: fileView(meta), text: text.slice(0, FILE_TEXT_MAX), ...(text.length > FILE_TEXT_MAX ? { cut: true } : {}), untrusted: true, ...s };
@@ -354,19 +366,54 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           if (!creating && !id) return { status: 400, body: { error: 'Give file_id (from drive_list_files).' } };
           const name = str(body.name, 300);
           if (creating && !name) return { status: 400, body: { error: 'Give the file a name.' } };
+          const parents = creating && typeof body.folder_id === 'string' && body.folder_id ? { parents: [body.folder_id.slice(0, 300)] } : {};
+          if (creating && body.as_google_sheet === true) {
+            const f = await api(deps, acct.id, `${drive}/files?supportsAllDrives=true&fields=${FILE_FIELDS}`, asJson('POST', { name, mimeType: 'application/vnd.google-apps.spreadsheet', ...parents })) as GFile;
+            return { status: 200, body: { account: acct.email, created: fileView(f), note: 'An empty Sheet. Fill it with sheets_append.' } };
+          }
           if (typeof body.text !== 'string') return { status: 400, body: { error: 'Give the file\'s text in "text".' } };
           if (JSON.stringify(body.text).length > WRITE_MAX) return { status: 400, body: { error: 'That text is too large (over about 900 KB). Split it into smaller files.' } };
+          if (!creating) {
+            // New text replaces the whole file: only for what the office made
+            // itself, never the owner's own documents.
+            const now = await api(deps, acct.id, `${drive}/files/${enc(id!)}?supportsAllDrives=true&fields=${FILE_FIELDS}`) as GFile;
+            if (!now?.isAppAuthorized) return { status: 403, body: { error: 'The office did not make this file, and new text would replace everything in it. Make a new file with your version and tell Michael.' } };
+            if (now.mimeType !== 'application/vnd.google-apps.document' && !TEXTLIKE.test(now.mimeType ?? '')) return { status: 400, body: { error: 'Only Google Docs and text files take new text. For a Sheet use sheets_write.' } };
+          }
           const asDoc = creating && body.as_google_doc === true;
           const meta: Record<string, unknown> = {
             ...(name ? { name } : {}),
             ...(creating ? { mimeType: asDoc ? 'application/vnd.google-apps.document' : (str(body.type, 100) ?? 'text/plain') } : {}),
-            ...(creating && typeof body.folder_id === 'string' && body.folder_id ? { parents: [body.folder_id.slice(0, 300)] } : {})
+            ...parents
           };
           const boundary = `md${randomUUID().replace(/-/g, '')}`;
           const payload = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\ncontent-type: text/plain; charset=UTF-8\r\n\r\n${body.text}\r\n--${boundary}--`;
-          const url = creating ? `${upload}/files?uploadType=multipart&fields=${FILE_FIELDS}` : `${upload}/files/${enc(id!)}?uploadType=multipart&fields=${FILE_FIELDS}`;
+          const url = creating ? `${upload}/files?uploadType=multipart&supportsAllDrives=true&fields=${FILE_FIELDS}` : `${upload}/files/${enc(id!)}?uploadType=multipart&supportsAllDrives=true&fields=${FILE_FIELDS}`;
           const f = await api(deps, acct.id, url, { method: creating ? 'POST' : 'PATCH', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body: payload }) as GFile;
           return { status: 200, body: { account: acct.email, [creating ? 'created' : 'updated']: fileView(f) } };
+        }
+        case 'sheets_read':
+        case 'sheets_write':
+        case 'sheets_append': {
+          const id = str(body.file_id, 300);
+          const range = str(body.range, 300);
+          if (!id || !range) return { status: 400, body: { error: 'Give file_id (from drive_list_files) and range, such as Sheet1!A1:D20.' } };
+          const at = `${sheets}/${enc(id)}/values/${enc(range)}`;
+          if (op === 'sheets_read') {
+            const r = await api(deps, acct.id, at) as { range?: string; values?: unknown[][] };
+            let rows = r?.values ?? [];
+            let size = 0;
+            const fit = rows.findIndex((row) => (size += JSON.stringify(row).length) > FILE_TEXT_MAX);
+            const cut = fit >= 0;
+            if (cut) rows = rows.slice(0, fit);
+            const out = { account: acct.email, range: r?.range, rows, ...(cut ? { cut: true } : {}), untrusted: true, ...screened(rows.map((row) => row.join(' ')).join('\n')) };
+            return flagged(deps, agentId, acct, 'a Google Sheet', out, [out]);
+          }
+          const values = body.rows;
+          if (!Array.isArray(values) || !values.length || !values.every((row) => Array.isArray(row) && row.every((c) => c === null || ['string', 'number', 'boolean'].includes(typeof c)))) return { status: 400, body: { error: 'Give rows as a list of rows, each a list of cells (text, numbers or true/false).' } };
+          // RAW: a cell is never run as a formula, which could load a web address with office data in it.
+          const r = await api(deps, acct.id, `${at}${op === 'sheets_append' ? ':append?insertDataOption=INSERT_ROWS&' : '?'}valueInputOption=RAW`, asJson(op === 'sheets_append' ? 'POST' : 'PUT', { values })) as { updatedRange?: string; updates?: { updatedRange?: string } };
+          return { status: 200, body: { account: acct.email, written: r?.updatedRange ?? r?.updates?.updatedRange } };
         }
         default:
           return { status: 404, body: { error: `Unknown tool: ${op}` } };
@@ -380,29 +427,6 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
     }
     return { status: 500, body: { error: 'The Google call failed in the app. Try again; tell Michael if it keeps failing.' } };
   }
-}
-
-/** Needs you card: invite these outside guests to an event the member made. */
-function askOwnerToInvite(deps: GoogleRequestDeps, agentId: string, acct: GoogleAccount, title: string, link: string | undefined, guests: string[]): boolean {
-  try {
-    return deps.askOwner?.(agentId, `Invite people to ${JSON.stringify(title.slice(0, 80))}?`, `wants to invite people outside the business to the event ${JSON.stringify(title.slice(0, 120))} on ${acct.email}. Their email is set to Send on approval, so the event was made without these guests:\n\n${guests.map((g) => `- ${g}`).join('\n')}\n\nIf you agree, open the event${link ? ` (${link})` : ' in Google Calendar'} and add them as guests.`) !== false && !!deps.askOwner;
-  } catch { return false; }
-}
-
-/** Needs you card: a change to an event with outside guests, waiting for the owner. */
-function askOwnerToChange(deps: GoogleRequestDeps, agentId: string, acct: GoogleAccount, title: string, link: string | undefined, added: string[], b: Record<string, unknown>): boolean {
-  const asked = [
-    ...(b.cancel === true ? ['cancel it'] : []),
-    ...(Array.isArray(b.removes) && b.removes.length ? [`remove ${b.removes.join(', ')}`] : []),
-    ...(added.length ? [`invite ${added.join(', ')}`] : []),
-    ...(b.title !== undefined ? [`rename it to ${JSON.stringify(String(b.title).slice(0, 120))}`] : []),
-    ...(b.location !== undefined ? [`set the place to ${JSON.stringify(String(b.location).slice(0, 120))}`] : []),
-    ...(b.description !== undefined ? [`set the notes to ${JSON.stringify(String(b.description).slice(0, 600))}`] : []),
-    ...(b.notify_attendees === true ? ['email the guests about it'] : [])
-  ];
-  try {
-    return deps.askOwner?.(agentId, `Change ${JSON.stringify(title.slice(0, 80))}?`, `wants to change the event ${JSON.stringify(title.slice(0, 120))} on ${acct.email}, which has guests outside the business. Their email is set to Send on approval, so nothing was changed. They asked to:\n\n${asked.map((x) => `- ${x}`).join('\n')}\n\nIf you agree, make the change in Google Calendar${link ? ` (${link})` : ''}.`) !== false && !!deps.askOwner;
-  } catch { return false; }
 }
 
 /** Flagged lines Michael was already told about, per account, so an invite
@@ -426,11 +450,11 @@ function flagged(deps: GoogleRequestDeps, agentId: string, acct: GoogleAccount, 
   return { status: 200, body };
 }
 
-// ─── Settings: add, remove, grant ────────────────────────────────────────────
+// ─── Settings: add and remove ────────────────────────────────────────────
 
 export interface GoogleAdminDeps {
-  getConfig: () => { google?: GoogleAccount[]; agentCapabilities?: { [agentId: string]: AgentCapabilities } };
-  saveConfig: (patch: { google?: GoogleAccount[]; agentCapabilities?: { [agentId: string]: AgentCapabilities } }) => void;
+  getConfig: () => GoogleAccessConfig;
+  saveConfig: (patch: GoogleAccessConfig) => void;
   setSecret: (ref: string, value: string) => { ok: boolean; error?: string };
   getSecret: (ref: string) => string | undefined;
   deleteSecret: (ref: string) => boolean;
@@ -461,7 +485,7 @@ export function saveGoogleSignIn(deps: GoogleAdminDeps, email: string, refreshTo
   return { ok: true, account };
 }
 
-/** Marks an account as needing a new sign-in (Google refused it, or another build's key made it). */
+/** Marks an account as needing a new sign-in (Google refused it, or another key made it). */
 export function markGoogleNeedsAttention(deps: Pick<GoogleAdminDeps, 'getConfig' | 'saveConfig' | 'now'>, accountId: string, reason: string): GoogleAccount | null {
   const list = deps.getConfig().google ?? [];
   const cur = list.find((a) => a.id === accountId);
@@ -471,17 +495,17 @@ export function markGoogleNeedsAttention(deps: Pick<GoogleAdminDeps, 'getConfig'
   return next;
 }
 
-export const OTHER_BUILD_REASON = 'This sign in was made by another build of the app. Sign in again.';
+export const OTHER_KEY_REASON = 'This sign in was made with another Google key. Sign in again.';
 
-/** Accounts a build with another key made: they need a new sign-in. An account
- *  marked only for that, back on the build whose key made it, works again. */
+/** Accounts another key made need a new sign-in. One marked only for that
+ *  works again once its key is back. */
 export function checkKeyFingerprints(deps: Pick<GoogleAdminDeps, 'getConfig' | 'saveConfig' | 'now'>, fingerprint: string | null, onRestored?: (accountId: string) => void): string[] {
   const marked: string[] = [];
   if (!fingerprint) return marked;
   for (const a of deps.getConfig().google ?? []) {
     if (a.keyFingerprint !== fingerprint) {
-      if (markGoogleNeedsAttention(deps, a.id, OTHER_BUILD_REASON)) marked.push(a.id);
-    } else if (a.status === 'needs-attention' && a.statusReason === OTHER_BUILD_REASON) {
+      if (markGoogleNeedsAttention(deps, a.id, OTHER_KEY_REASON)) marked.push(a.id);
+    } else if (a.status === 'needs-attention' && a.statusReason === OTHER_KEY_REASON) {
       const list = deps.getConfig().google ?? [];
       deps.saveConfig({ google: list.map((x) => (x.id === a.id ? { ...x, status: 'connected', statusReason: undefined, updatedAt: (deps.now ?? Date.now)() } : x)) });
       onRestored?.(a.id);
@@ -490,40 +514,19 @@ export function checkKeyFingerprints(deps: Pick<GoogleAdminDeps, 'getConfig' | '
   return marked;
 }
 
-/** Removes an account: revoked at Google when possible, the secret deleted, every member's grant on it dropped. */
-export async function removeGoogleAccount(deps: GoogleAdminDeps, accountId: string): Promise<{ ok: boolean; revoked: boolean; affected: string[]; keptElsewhere?: boolean }> {
+/** Removes an account: revoked at Google when possible, and the secret deleted. */
+export async function removeGoogleAccount(deps: GoogleAdminDeps, accountId: string): Promise<{ ok: boolean; revoked: boolean; keptElsewhere?: boolean }> {
   const cfg = deps.getConfig();
   const list = cfg.google ?? [];
   const gone = list.find((a) => a.id === accountId);
-  if (!gone) return { ok: true, revoked: true, affected: [] };
+  if (!gone) return { ok: true, revoked: true };
   const ref = secretRefForGoogle(accountId);
   const token = deps.getSecret(ref);
   const elsewhere = deps.usedElsewhere?.(gone.email) === true;
   const revoked = elsewhere ? false : token ? await deps.revoke(token).catch(() => false) : true;
   // Read again: the owner may have changed settings while Google was asked.
-  const fresh = deps.getConfig();
-  const { caps, affected } = withoutAccount(fresh.agentCapabilities ?? {}, accountId);
-  deps.saveConfig({ google: (fresh.google ?? []).filter((a) => a.id !== accountId), agentCapabilities: caps });
+  deps.saveConfig({ google: (deps.getConfig().google ?? []).filter((a) => a.id !== accountId) });
   if (!deps.deleteSecret(ref)) console.error('[google] the account was removed, but its stored sign in could not be');
   deps.forgetToken(accountId);
-  return { ok: true, revoked, affected, ...(elsewhere ? { keptElsewhere: true } : {}) };
+  return { ok: true, revoked, ...(elsewhere ? { keptElsewhere: true } : {}) };
 }
-
-/** One member's level for one account and service; null turns it off. */
-export function setGoogleCapability(deps: Pick<GoogleAdminDeps, 'getConfig' | 'saveConfig'>, agentId: string, accountId: string, service: GoogleService, level: GoogleLevel | null): { ok: boolean; restartNeeded: boolean; reason?: string } {
-  if (!GOOGLE_SERVICES.includes(service) || (level !== null && level !== 'read' && level !== 'change')) return { ok: false, restartNeeded: false, reason: 'invalid' };
-  const cfg = deps.getConfig();
-  if (level && !(cfg.google ?? []).some((a) => a.id === accountId)) return { ok: false, restartNeeded: false, reason: 'Sign in to that Google account in Settings first.' };
-  const caps = { ...(cfg.agentCapabilities ?? {}) };
-  const before = caps[agentId];
-  const grants = { ...(before?.google ?? {}) };
-  const forAcct = { ...(grants[accountId] ?? {}) };
-  if (level) forAcct[service] = level; else delete forAcct[service];
-  if (Object.keys(forAcct).length) grants[accountId] = forAcct; else delete grants[accountId];
-  const after: AgentCapabilities = { ...(before ?? {}), google: grants };
-  deps.saveConfig({ agentCapabilities: { ...caps, [agentId]: after } });
-  return { ok: true, restartNeeded: googleToolsJustAttached(before, after) };
-}
-
-/** Exposed for tests: every tool name the server offers. */
-export const GOOGLE_TOOL_NAMES = Object.keys(GOOGLE_TOOLS);

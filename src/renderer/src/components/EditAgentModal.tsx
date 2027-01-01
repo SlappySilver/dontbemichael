@@ -22,7 +22,6 @@ import { BUILD_ENGINES } from '@shared/agentProvider';
 import { splitAgentRole, joinAgentRole } from '@shared/agentRole';
 import { roleLabel, plainFallback } from '@shared/workStyleText';
 import { addedOverlaps, applyJob, handoffsTo, handoffsWithout, jobBase, jobFingerprint, liveHandoffs, plainFor, undoJob } from '@shared/jobChange';
-import { connectorGranted, connectorOn, offeredConnectors, type ConnectorConfig } from '@shared/claudeConnectors';
 import { JobChangeReview, type HomeChoice, type ReviseOk, type ReviseRun, type Teammate } from './JobChangeReview';
 import { Field, JobParts, Panel as SoftPanel, fieldLabel, hint, jobPartsFold, readBody } from './fieldText';
 import { effectiveWorkStyle } from '@shared/michaelWorkStyle';
@@ -227,24 +226,8 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
     });
     return { names: added, why: v.why, suggestion: v.suggestion, teammates: named };
   };
-  /** Where tracked numbers can live (design D5): the member's own folder,
-   *  then every connector on the Claude account but a mailbox; switched off in Settings
-   *  greyed, on but not given to this member flagged in the preview. */
-  const homeChoices = (): HomeChoice[] => {
-    const cfg = (config ?? {}) as ConnectorConfig;
-    const tools = offeredConnectors(cfg.claudeConnectors?.list).map((c): HomeChoice => {
-      const on = connectorOn(cfg, c.key);
-      return { label: c.key, tool: c.key, off: !on, noAccess: on && !connectorGranted(cfg, agent.id, c.key, readsBooks) };
-    });
-    return [{ label: t('jobChange.homeFolder', { name: current().name }) }, ...tools];
-  };
-  // QuickBooks's grant has a role default main knows (as on Access).
-  const [readsBooks, setReadsBooks] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void window.cth.quickbooksRoleDefaults?.().then((ids) => { if (alive) setReadsBooks(ids.includes(agent.id)); }).catch(() => {});
-    return () => { alive = false; };
-  }, [agent.id]);
+  /** Where tracked numbers can live (design D5): the member's own folder. */
+  const homeChoices = (): HomeChoice[] => [{ label: t('jobChange.homeFolder', { name: current().name }) }];
   /** Apply saves the job at once (DR3): the instructions, the plain words,
    *  "What X handles" and Michael's routing line, the change kept for Undo and
    *  a pack's next default. Refused when the job moved since the run began (A3). */
