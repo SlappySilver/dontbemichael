@@ -14,12 +14,12 @@ const run = (home) => new Promise((resolve, reject) => {
     (e, out, err) => (e ? reject(new Error(err || e.message)) : resolve(JSON.parse(out))));
 });
 
-test('the owner\'s story: quiet open, a website asked for on the phone, a plan, two members, checks, stop, close and open again', async (t) => {
+test('the owner\'s story: quiet open, a website asked for, a plan, two members, checks, stop, close and open again', async (t) => {
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'md-story-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const r = await run(home);
   assert.deepEqual(r.open, { spawns: 0, moved: false, done: 40, status: 'asleep', waiting: 15 }, 'a: opening starts nobody and moves no card');
-  assert.deepEqual(r.ask, { runningBefore: false, said: [true, true], spawns: ['pty-god'], orders: 1, shown: 1 }, 'b: Michael wakes once, one delivery for a message sent twice');
+  assert.deepEqual(r.ask, { spawns: ['pty-god'], orders: 1 }, 'b: Michael wakes once, one delivery');
   assert.deepEqual(r.hired, { spawns: 1, stopped: true }, 'c: a hired crew member is on the team list, stopped; only Michael has started');
   assert.match(r.started[0], /^Control start Andy: done\. Started Andy/);
   assert.match(r.started[1], /^Control start Member 3: done\. Started Member 3/);
@@ -27,8 +27,8 @@ test('the owner\'s story: quiet open, a website asked for on the phone, a plan, 
   assert.deepEqual(r.spawned.all, ['pty-god', 'pty-crew1', 'pty-m3']);
   assert.deepEqual(r.spawned.crew1, [{ cwd: r.spawned.site, command: 'claude --model sonnet', id: 'crew1', roleKey: 'makers/webbuilder' }]);
   assert.deepEqual(r.spawned.m3, [{ cwd: '/x', command: 'claude --model opus', id: 'm3', roleKey: null }]);
-  assert.deepEqual(r.early, { s2: 'todo', told: 1, phone: ['doing', 'todo'] }, 'd: a step that waits goes back');
-  assert.deepEqual(r.phoneSteps, ['checking', 'checking', 'doing', 'done', 'doing'], 'e: no verdict, own verdict, sent back, passed, next step');
+  assert.deepEqual(r.early, { s2: 'todo', told: 1, shown: ['doing', 'todo'] }, 'd: a step that waits goes back');
+  assert.deepEqual(r.steps, ['checking', 'checking', 'doing', 'done', 'doing'], 'e: no verdict, own verdict, sent back, passed, next step');
   assert.equal(r.sentBack, 1, 'told once');
   for (const s of r.stopped) assert.match(s, /: done\. Stopped/);
   assert.deepEqual(r.afterStop, { running: ['pty-god'], restorable: [true, true], floor: ['god'] });
@@ -50,7 +50,7 @@ test('the owner\'s story: quiet open, a website asked for on the phone, a plan, 
 
   const g = await run(home);
   assert.deepEqual(g.open, { spawns: 0, moved: false, done: 41, status: 'asleep', waiting: 16 }, 'g: opened again, nobody runs');
-  assert.deepEqual(g.phone, { phones: 1, status: 200, michael: false, steps: ['done', 'doing', 'todo'] }, 'the paired phone still gets in');
+  assert.deepEqual(g.phone, { phones: 1, status: 200, keys: ['officeName', 'questions', 'rev'] }, 'the paired phone still gets in');
   assert.deepEqual(g.cards, [['s1', 'done', 'My website', 'Launch it', 'passed'], ['s2', 'doing', 'My website', 'Launch it', null], ['s3', 'todo', 'My website', 'Launch it', null]]);
   assert.deepEqual([g.projects, g.crewFolders], [['My website'], 1]);
   assert.deepEqual(g.restored, { spawns: 16, distinct: 16, god: false, floor: 16, left: 0, crewKey: 'makers/webbuilder' }, 'Restore all starts each member once and leaves Michael asleep');

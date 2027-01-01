@@ -5,11 +5,10 @@ import { dirname, extname, join, normalize, sep } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { homeProof, pairedKey, roomOf, ticketOf } from '../../shared/relayCrypto';
 import { spawnSync } from 'node:child_process';
-import { cleanFloorSpot } from '../../shared/floorSpots';
-import { PHONE_API, type PairedPhone, type PhoneAnswerRequest, type PhoneAlert, type PhoneAnswerResponse, type PhoneFloorRequest, type PhoneFloorResponse, type PhoneSayRequest, type PhoneSayResponse, type PhoneSnapshot } from '../../shared/phoneApi';
+import { PHONE_API, type PairedPhone, type PhoneAlert, type PhoneAnswerRequest, type PhoneAnswerResponse, type PhoneSnapshot } from '../../shared/phoneApi';
 
 /**
- * The Phone view server: the office on the owner's phone, over the home network
+ * The Phone view server: the team's questions on the owner's phone, over the home network
  * only. Off until turned on; every call needs a paired phone's token (checked
  * before any body is read); the Host must be one of this PC's own addresses;
  * bodies and request rates are capped; wrong pairing codes lock pairing.
@@ -22,7 +21,6 @@ export const RATE_MAX = 240;
 export const RATE_WINDOW_MS = 60_000;
 export const WRONG_CODES_MAX = 5;
 export const LOCKOUT_MS = 10 * 60_000;
-const SEEN_MAX = 300;
 const LAST_SEEN_SAVE_MS = 30_000;
 /** The page reconnects after 45 s without a byte, so a quiet office still says it is there. */
 export const BEAT_MS = 15_000;
@@ -31,7 +29,6 @@ export const ALERT_BEAT_MS = 45_000;
 /** Open connections one address may hold, and all of them together. */
 export const CONNS_PER_IP = 24;
 const CONNS_MAX = 200;
-const SAY_MAX = 4000;
 
 /** phone-relay.json beside the pairing file: where the away relay is and the secret it checks tickets with. */
 export interface RelayConfig { url: string; secret: string }
@@ -48,19 +45,14 @@ export function readRelayConfig(path: string): RelayConfig | null {
 }
 
 export interface PhoneServerDeps {
-  /** Pairing file (hashed tokens, seen message ids). */
+  /** Pairing file (hashed tokens). */
   storePath: string;
   /** Built page folder (out/main/phone). */
   pageDir: string;
   /** Addresses of this PC that may be bound and named in Host. */
   addresses: () => string[];
   snapshot: () => PhoneSnapshot;
-  say: (req: PhoneSayRequest) => Promise<PhoneSayResponse>;
   answer: (req: PhoneAnswerRequest) => Promise<PhoneAnswerResponse>;
-  /** Save one cubicle move (shape already checked here; the PC checks the rest). */
-  moveCubicle?: (req: PhoneFloorRequest) => Promise<PhoneFloorResponse>;
-  /** Told when the first phone connects or the last leaves, so the app only watches while one is there. */
-  watching?: (on: boolean) => void;
   /** The alerts (phoneAlerts.ts): what a phone missed, and each new one as it is made. */
   alerts?: { since: (after: string | undefined) => PhoneAlert[]; last: () => string; subscribe: (fn: (a: PhoneAlert) => void) => () => void };
   alertBeatMs?: number;
@@ -74,7 +66,7 @@ export interface PhoneServerDeps {
 
 /** k: the away key (base64url, changed at pairing: see pairedKey), only for a phone that took one from the QR code. Never leaves this file. */
 interface Stored { id: string; name: string; hash: string; pairedAt: string; lastSeen: string | null; k?: string }
-interface Store { phones: Stored[]; seen: string[]; port?: number }
+interface Store { phones: Stored[]; port?: number }
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 const same = (a: string, b: string): boolean => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -139,8 +131,8 @@ export class PhoneServer {
   private load(): Store {
     try {
       const j = JSON.parse(readFileSync(this.deps.storePath, 'utf8')) as Partial<Store>;
-      return { phones: Array.isArray(j.phones) ? j.phones.filter((p) => p && typeof p.hash === 'string' && typeof p.id === 'string').map((p) => (typeof p.k === 'string' && Buffer.from(p.k, 'base64url').length === 32 ? p : { ...p, k: undefined })) : [], seen: Array.isArray(j.seen) ? j.seen.filter((s) => typeof s === 'string') : [], ...(Number.isInteger(j.port) && j.port! > 1023 && j.port! < 65536 ? { port: j.port } : {}) };
-    } catch { return { phones: [], seen: [] }; }
+      return { phones: Array.isArray(j.phones) ? j.phones.filter((p) => p && typeof p.hash === 'string' && typeof p.id === 'string').map((p) => (typeof p.k === 'string' && Buffer.from(p.k, 'base64url').length === 32 ? p : { ...p, k: undefined })) : [], ...(Number.isInteger(j.port) && j.port! > 1023 && j.port! < 65536 ? { port: j.port } : {}) };
+    } catch { return { phones: [] }; }
   }
   private save(): void {
     try {
@@ -382,46 +374,15 @@ export class PhoneServer {
     if (url === PHONE_API.events && m === 'GET') return this.events(phone, res, req);
     if (url === PHONE_API.alerts && m === 'GET') return this.alertStream(phone, res, req);
     if (url === PHONE_API.leave && m === 'POST') { this.send(res, 200, { ok: true }); this.disconnect(phone.id); return; }
-    if (url === PHONE_API.say && m === 'POST') {
-      return this.body(req, res, (j) => {
-        const o = (j ?? {}) as Partial<PhoneSayRequest>;
-        const text = typeof o.text === 'string' ? o.text.trim() : '';
-        if (text.length > SAY_MAX) return this.send(res, 400, { ok: false, error: 'That message is too long.' });
-        if (typeof o.id !== 'string' || !/^[\w-]{8,64}$/.test(o.id) || !text) return this.send(res, 400, { ok: false, error: 'a message needs an id and words' });
-        void this.sayOnce({ id: o.id, text }).then((r) => this.send(res, r.ok ? 200 : 503, r));
-      });
-    }
     if (url === PHONE_API.answer && m === 'POST') {
       return this.body(req, res, (j) => {
         const o = (j ?? {}) as Partial<PhoneAnswerRequest>;
-        if (typeof o.questionId !== 'string' || !/^[^#]{1,80}#\d{1,4}#[0-9a-f]{8}$/.test(o.questionId)) return this.send(res, 400, { ok: false, error: 'which question?' });
-        void this.deps.answer({ questionId: o.questionId, ...(typeof o.pick === 'number' ? { pick: o.pick } : {}), ...(Array.isArray(o.parts) ? { parts: o.parts.slice(0, 40) } : {}), ...(typeof o.note === 'string' ? { note: o.note.slice(0, 4000) } : {}) })
+        if (typeof o.questionId !== 'string' || !/^(?:ask:[\w-]{1,80}|[^#]{1,80}#\d{1,4}#[0-9a-f]{8})$/.test(o.questionId)) return this.send(res, 400, { ok: false, error: 'which question?' });
+        void this.deps.answer({ questionId: o.questionId, ...(typeof o.yes === 'boolean' ? { yes: o.yes } : {}), ...(typeof o.pick === 'number' ? { pick: o.pick } : {}), ...(Array.isArray(o.parts) ? { parts: o.parts.slice(0, 40) } : {}), ...(typeof o.note === 'string' ? { note: o.note.slice(0, 4000) } : {}) })
           .then((r) => this.send(res, 200, r), () => this.send(res, 500, { ok: false, error: 'could not save the answer' }));
       });
     }
-    if (url === PHONE_API.floor && m === 'POST') {
-      return this.body(req, res, (j) => {
-        const o = (j ?? {}) as Partial<PhoneFloorRequest>;
-        const c = cleanFloorSpot(o.spot, o.x, o.y);
-        if (!c || !this.deps.moveCubicle) return this.send(res, 400, { ok: false, error: 'that is not a place on the floor' });
-        void this.deps.moveCubicle({ spot: c.spot, x: c.x, y: c.y }).then((r) => this.send(res, r.ok ? 200 : 400, r), () => this.send(res, 500, { ok: false, error: 'could not move the cubicle' }));
-      });
-    }
     this.send(res, 404, { error: 'no such call' });
-  }
-
-  private inflight = new Map<string, Promise<PhoneSayResponse>>();
-  /** A message goes once: a resend with the same id answers "duplicate", never a second message. */
-  private sayOnce(r: PhoneSayRequest): Promise<PhoneSayResponse> {
-    if (this.store.seen.includes(r.id)) return Promise.resolve({ ok: true, duplicate: true });
-    const pending = this.inflight.get(r.id);
-    if (pending) return pending.then((x) => (x.ok ? { ok: true, duplicate: true } : x));
-    const p = this.deps.say(r).then((x) => {
-      if (x.ok) { this.store.seen = [...this.store.seen, r.id].slice(-SEEN_MAX); this.save(); }
-      return x;
-    }, () => ({ ok: false, error: 'could not reach Michael' })).finally(() => this.inflight.delete(r.id));
-    this.inflight.set(r.id, p);
-    return p;
   }
 
   private page(req: IncomingMessage, res: ServerResponse, url: string): void {
@@ -489,10 +450,8 @@ export class PhoneServer {
     if (any && !this.timer) {
       this.lastBeat = this.now();
       this.timer = setInterval(() => this.tick(), this.deps.pollMs ?? 2000);
-      this.deps.watching?.(true);
     } else if (!any && this.timer) {
       clearInterval(this.timer); this.timer = null;
-      this.deps.watching?.(false);
     }
   }
   tick(): void {
@@ -500,8 +459,7 @@ export class PhoneServer {
     for (const id of [...this.clients.keys()]) if (!this.store.phones.some((p) => p.id === id)) this.dropClients(id);
     if (!this.clients.size) return;
     const beat = this.now() - this.lastBeat >= BEAT_MS;
-    // Asked again with every beat: a window opened or reloaded since then starts reporting too.
-    if (beat) { this.lastBeat = this.now(); this.deps.watching?.(true); }
+    if (beat) { this.lastBeat = this.now(); }
     let snap: PhoneSnapshot | null = null;
     try { snap = this.deps.snapshot(); } catch (e) { console.error('[phone] could not read the office:', e); }
     const changed = !!snap && snap.rev !== this.lastRev;

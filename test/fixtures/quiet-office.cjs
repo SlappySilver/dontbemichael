@@ -36,7 +36,7 @@ mem['cth.agents'] = JSON.stringify([{ id: 'god', name: 'Michael', isGod: true, p
 if (again) Object.assign(mem, JSON.parse(require('node:fs').readFileSync(saved, 'utf8')));
 let qr = '';
 
-const spawnOpts = []; let saySay = null; const said = []; const spawns = []; const typed = []; const hooks = new Set(); const stoppedFns = new Set();
+const spawnOpts = []; const spawns = []; const typed = []; const hooks = new Set(); const stoppedFns = new Set();
 const ptys = new Map(); let failStart = false; let throwStart = false; let asked = 0;
 const line = {};
 const cth = {
@@ -60,8 +60,6 @@ const cth = {
     return { ok: true };
   },
   ownerAsk: async ({ text }) => ({ ok: true, id: `q${++asked}`, workOrder: `ORDER ${text}` }),
-  onPhoneSay: (f) => { saySay = f; return () => {}; },
-  phoneSaid: (r) => { said.push(r); },
   ownerDelivered: async () => ({ ok: true }),
   onHiveHookEvent: (f) => { hooks.add(f); return () => hooks.delete(f); },
   onAgentsStopped: (f) => { stoppedFns.add(f); return () => stoppedFns.delete(f); },
@@ -163,16 +161,6 @@ const run = {
     useStore.setState({ agents: [], godStatus: 'asleep' });
     st().wakeMichael(); await until(() => spawns.length > 2); await sleep(1500);
     return { atOpen, spawns };
-  },
-  // The phone's message while Michael sleeps: the real bridge, the real send; he starts once and gets it once.
-  async phone() {
-    const { usePhoneBridge } = loadTs('src/renderer/src/hooks/usePhoneBridge.ts');
-    mount(() => { useHive(config); usePhoneBridge(); });
-    st().reconcileWithLivePtys([]); await until(() => st().godStatus !== 'checking', 1000);
-    const asleep = { status: st().godStatus, spawns: spawns.length };
-    saySay({ id: 'p1', text: 'from the phone' }); saySay({ id: 'p1', text: 'from the phone' }); // a resend is one message
-    await until(() => god().length > 0); await sleep(1500);
-    return { asleep, spawns, god: god(), said };
   },
   // Members started the ways that exist: each passes its card; opening starts none.
   async members() {

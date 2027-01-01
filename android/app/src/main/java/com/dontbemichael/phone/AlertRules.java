@@ -4,8 +4,8 @@ package com.dontbemichael.phone;
 final class AlertRules {
     private AlertRules() {}
 
-    static final String[] KINDS = {"question", "done", "stuck", "reply"};
-    static final String[] PLACES = {"questions", "tasks", "office", "michael"};
+    static final String[] KINDS = {"question"};
+    static final String[] PLACES = {"questions", "office"};
 
     static boolean has(String[] set, String s) { for (String k : set) if (k.equals(s)) return true; return false; }
 
@@ -26,8 +26,8 @@ final class AlertRules {
     }
 
     /** What the page reads from the bridge. */
-    static String choiceJson(boolean on, boolean question, boolean done, boolean stuck, boolean reply, boolean allowed, boolean sleepOk) {
-        return "{\"on\":" + on + ",\"question\":" + question + ",\"done\":" + done + ",\"stuck\":" + stuck + ",\"reply\":" + reply + ",\"allowed\":" + allowed + ",\"sleepOk\":" + sleepOk + "}";
+    static String choiceJson(boolean on, boolean question, boolean allowed, boolean sleepOk) {
+        return "{\"on\":" + on + ",\"question\":" + question + ",\"allowed\":" + allowed + ",\"sleepOk\":" + sleepOk + "}";
     }
 
     /** Reads an event stream line by line. Comments (": beat") are only beats. */

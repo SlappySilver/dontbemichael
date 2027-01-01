@@ -1117,23 +1117,11 @@ const api = {
   },
 
   // ─── Phone view ────────────────────────────────────────────────────────────
-  onPhoneSay: (cb: (r: { id: string; text: string }) => void): (() => void) => {
-    const l = (_e: IpcRendererEvent, r: { id: string; text: string }) => cb(r);
-    ipcRenderer.on('phone:say', l);
-    return () => ipcRenderer.removeListener('phone:say', l);
-  },
   onPhoneAnswered: (cb: () => void): (() => void) => {
     const l = () => cb();
     ipcRenderer.on('phone:answered', l);
     return () => ipcRenderer.removeListener('phone:answered', l);
   },
-  onPhoneWanted: (cb: (on: boolean) => void): (() => void) => {
-    const l = (_e: IpcRendererEvent, on: boolean) => cb(on === true);
-    ipcRenderer.on('phone:wanted', l);
-    return () => ipcRenderer.removeListener('phone:wanted', l);
-  },
-  phoneSaid: (r: { id: string; ok: boolean; error?: string }): void => ipcRenderer.send('phone:said', r),
-  phoneLive: (list: unknown[]): void => ipcRenderer.send('phone:live', list),
   phoneStatus: (): Promise<import('../main/phone/phoneMain').PhoneStatus> => ipcRenderer.invoke('phone:status'),
   phoneEnable: (on: boolean): Promise<import('../main/phone/phoneMain').PhoneStatus> => ipcRenderer.invoke('phone:enable', on),
   phoneNewCode: (): Promise<{ ok: boolean; svg?: string; url?: string; code?: string; expiresAt?: number; away?: boolean }> => ipcRenderer.invoke('phone:newCode'),

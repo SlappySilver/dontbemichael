@@ -62,3 +62,40 @@ test("Michael's hire requests go to the owner, and no screen offers Hire", () =>
   assert.match(said, /you always ask the owner first/);
   assert.doesNotMatch(said, /with no approval and no button/);
 });
+
+test('the phone answers a hire request: the real server, the real hire path', async () => {
+  const { setupPhone } = loadTs('src/main/phone/phoneMain.ts');
+  const { makeHireRequests } = loadTs('src/main/hireRequests.ts');
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-hire-'));
+  let cfg = {}; const ran = [], told = [], ipc = {}, sent = []; let fails = true;
+  const hires = makeHireRequests({
+    readConfig: () => cfg, writeConfig: (p) => { cfg = { ...cfg, ...p }; }, agents: () => ({}), toast() {}, updated() {}, tell: (b) => told.push(b),
+    run: async (r) => { if (fails) { fails = false; return 'Control hire: failed. Nobody was hired: the window is busy. Look at the team'; } ran.push(r.role); return 'Control hire: done.'; }
+  });
+  hires.ask({ action: 'hire', member: '', role: 'Designer', job: 'Draws.', reason: 'Three logo jobs wait.' });
+  hires.ask({ action: 'hire', member: '', role: 'Writer', job: 'Writes.', reason: 'Two posts wait.' });
+  const phone = setupPhone({
+    ipcMain: { handle: (c, f) => { ipc[c] = f; }, on() {} }, userData: dir, pageDir: dir, window: () => ({ send: (c) => sent.push(c) }), wanted: () => true, setWanted() {},
+    officeName: () => 'O', registry: () => [], tasks: () => [], addresses: () => ['127.0.0.1'], answer: {},
+    asks: () => (cfg.hireRequests ?? []).map((r) => ({ id: r.id, q: `Can I hire a new ${r.role}?`, why: r.reason })), decide: hires.decide
+  });
+  try {
+    await phone.start();
+    const base = `http://127.0.0.1:${ipc['phone:status']().port}`;
+    const post = async (url, body, token) => (await fetch(base + url, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })).json();
+    const { token } = await post('/api/pair', { code: ipc['phone:newCode']().code, name: 'P' });
+    const see = async () => (await (await fetch(`${base}/api/state`, { headers: { authorization: `Bearer ${token}` } })).json()).questions;
+    const [a, b] = await see();
+    assert.deepEqual([a.q, a.about, a.yesNo], ['Can I hire a new Designer?', 'Three logo jobs wait.', true]);
+    assert.equal((await post('/api/answer', { questionId: a.id, pick: 0 }, token)).ok, false, 'only a plain yes or no decides');
+    assert.deepEqual(await post('/api/answer', { questionId: a.id, yes: true }, token), { ok: false, error: 'the window is busy' });
+    assert.equal((await see()).length, 2, 'a hire that failed still waits');
+    assert.deepEqual(await post('/api/answer', { questionId: a.id, yes: true }, token), { ok: true });
+    assert.deepEqual(await post('/api/answer', { questionId: a.id, yes: true }, token), { ok: true, already: true });
+    assert.deepEqual(await post('/api/answer', { questionId: b.id, yes: false }, token), { ok: true });
+    assert.deepEqual(ran, ['Designer'], 'approved once, declined hires nobody');
+    assert.equal(told.length, 2);
+    assert.deepEqual(await see(), []);
+  } finally { phone.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

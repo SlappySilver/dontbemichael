@@ -62,8 +62,7 @@ module.exports = async (h) => {
   Object.assign(cth, {
     onOfficeHire: on('office:hire'), foldersExist: async () => ({}), foldersEnsure: async (ps) => ps.map((p) => { fs.mkdirSync(p, { recursive: true }); return { ok: true, path: p }; }),
     onOfficeStart: on('office:start'), officeStartDone: async (r) => starter.answered(r), onOfficeStopped: on('office:stopped'),
-    onPhoneSay: on('phone:say'), onPhoneAnswered: on('phone:answered'), onPhoneWanted: on('phone:wanted'),
-    phoneSaid: (r) => ipcOn['phone:said']?.({}, r), phoneLive: (l) => ipcOn['phone:live']?.({}, l),
+    onPhoneAnswered: on('phone:answered'),
     hiveRegistry: async () => hive.registry(), hiveInbox: async (id) => hive.inbox(id), hiveAddStopped: async (m) => hive.addStopped(m),
     ownerAsk: async ({ text }) => { const m = hive.ownerAsk({ text }); return { ok: true, id: m.id, workOrder: ownerWorkOrder(m.id, m.body) }; },
     ownerDelivered: async (id) => ({ ok: hive.ownerDelivered(id) }),
@@ -72,7 +71,7 @@ module.exports = async (h) => {
   const phone = setupPhone({
     ipcMain: { handle: (c, f) => { ipc[c] = f; }, on: (c, f) => { ipcOn[c] = f; } }, userData: at('data'), pageDir: at('page'), window: () => wc,
     wanted: () => config.phoneView === true, setWanted: (x) => { config.phoneView = x; }, officeName: () => config.businessName,
-    registry: () => Object.values(hive.registry().agents), tasks: () => hive.tasks().tasks, dock: () => hive.ownerConversationView(Date.now()).items,
+    registry: () => Object.values(hive.registry().agents), tasks: () => hive.tasks().tasks, asks: () => [], decide: async () => ({ ok: true }),
     answer: { knownIds: () => [], nameOf: (x) => x, patchTask: () => ({ ok: false }), remember() {}, send() {} }, addresses: () => ['127.0.0.1']
   });
   let token = again ? read(at('token.json')) : ''; let port = 0;
@@ -84,7 +83,8 @@ module.exports = async (h) => {
     });
     req.on('error', reject); if (data) req.write(data); req.end();
   });
-  const onPhone = async (id) => (await call('GET', '/api/state')).json.tasks.find((x) => x.id === id)?.status;
+  // How a card reads on the board: work being checked shows as checking.
+  const shown = (id) => { const c = board().find((x) => x.id === id); return c?.status === 'doing' && c.audit?.state === 'checking' ? 'checking' : c?.status; };
   const tick = async () => { hive.routeOnce(); hive.guardBoard(); hive.routeOnce(); await sleep(20); };
   const replies = () => seen('god').filter((m) => m.from === 'control');
   const heard = new Set(); let n = 0;
@@ -113,7 +113,7 @@ module.exports = async (h) => {
     await phone.start();
     const s = ipc['phone:status'](); port = s.port;
     const state = await call('GET', '/api/state');
-    out.phone = { phones: s.phones.length, status: state.status, michael: state.json?.michaelRunning, steps: ['s1', 's2', 's3'].map((x) => state.json?.tasks.find((c) => c.id === x)?.status) };
+    out.phone = { phones: s.phones.length, status: state.status, keys: Object.keys(state.json ?? {}).sort() };
     out.cards = board().filter((c) => c.plan).map((c) => [c.id, c.status, c.project, c.planGoal, c.audit?.state ?? null]);
     out.projects = config.projects.map((p) => p.name);
     out.crewFolders = projectFoldersFor(config, hive.registry().agents, 'crew1').length;
@@ -124,18 +124,16 @@ module.exports = async (h) => {
     return out;
   }
 
-  // ── b) the phone asks Michael for a website ──
+  // ── b) a phone is paired; the owner asks Michael for a website ──
   await ipc['phone:enable']({}, true);
   port = ipc['phone:status']().port;
   ipc['phone:newCode']();
   const code = h.qr().split('#')[1].replace(/^.*=/, '');
   token = (await call('POST', '/api/pair', { code, name: 'Phone' })).json?.token;
-  const say = () => call('POST', '/api/say', { id: 'story-say-0001', text: 'Make me a website' });
-  const runningBefore = (await call('GET', '/api/state')).json?.michaelRunning;
-  const said = [(await say()).json?.ok, (await say()).json?.ok];
+  await loadTs('src/renderer/src/shell/ownerSend.ts').sendToMichael('god', 'Make me a website', []);
   const god = () => typed.filter((x) => x.id === 'pty-god').map((x) => x.text);
   await until(() => god().length > 0); await sleep(1500);
-  out.ask = { runningBefore, said, spawns: [...h.spawns], orders: god().filter((x) => x.includes('Make me a website')).length, shown: (await call('GET', '/api/state')).json.messages.filter((m) => m.text.includes('Make me a website')).length };
+  out.ask = { spawns: [...h.spawns], orders: god().filter((x) => x.includes('Make me a website')).length };
 
   // ── c) a crew member is hired (added, not started, as CrewPicker does); Michael plans and starts two ──
   const crew = { id: 'crew1', name: 'Andy', command: 'claude --model sonnet', model: 'sonnet', provider: 'claude', cwd: site, sourceCard: 'makers/webbuilder', description: 'Web builder', status: 'idle' };
@@ -151,16 +149,16 @@ module.exports = async (h) => {
 
   // ── d) a step that waits is not handed out early ──
   edit('s1', { status: 'doing' }); edit('s2', { status: 'doing' }); await tick();
-  out.early = { s2: board().find((c) => c.id === 's2').status, told: seen('god').filter((m) => /s2 is not ready/.test(m.subject)).length, phone: [await onPhone('s1'), await onPhone('s2')] };
+  out.early = { s2: board().find((c) => c.id === 's2').status, told: seen('god').filter((m) => /s2 is not ready/.test(m.subject)).length, shown: [shown('s1'), shown('s2')] };
 
   // ── e) finished work waits for a verdict, is sent back once, passes ──
-  out.phoneSteps = [];
-  edit('s1', { status: 'done', result: 'index.html' }); await tick(); out.phoneSteps.push(await onPhone('s1'));
-  edit('s1', { audit: { state: 'passed', by: 'crew1', reason: 'my own' }, status: 'done' }); await tick(); out.phoneSteps.push(await onPhone('s1'));
-  edit('s1', { audit: { state: 'sent-back', by: 'god', reason: 'the title is wrong' }, status: 'doing' }); await tick(); await tick(); out.phoneSteps.push(await onPhone('s1'));
+  out.steps = [];
+  edit('s1', { status: 'done', result: 'index.html' }); await tick(); out.steps.push(shown('s1'));
+  edit('s1', { audit: { state: 'passed', by: 'crew1', reason: 'my own' }, status: 'done' }); await tick(); out.steps.push(shown('s1'));
+  edit('s1', { audit: { state: 'sent-back', by: 'god', reason: 'the title is wrong' }, status: 'doing' }); await tick(); await tick(); out.steps.push(shown('s1'));
   out.sentBack = seen('crew1').filter((m) => /the title is wrong/.test(m.body)).length;
-  edit('s1', { audit: { state: 'passed', by: 'god', reason: 'good' }, status: 'done' }); await tick(); out.phoneSteps.push(await onPhone('s1'));
-  edit('s2', { status: 'doing' }); await tick(); out.phoneSteps.push(await onPhone('s2'));
+  edit('s1', { audit: { state: 'passed', by: 'god', reason: 'good' }, status: 'done' }); await tick(); out.steps.push(shown('s1'));
+  edit('s2', { status: 'doing' }); await tick(); out.steps.push(shown('s2'));
 
   // ── f) Michael stops both; they can start again ──
   out.stopped = [await ask('stop', 'Andy'), await ask('stop', 'Member 3')];

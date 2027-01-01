@@ -131,15 +131,6 @@ test('a cubicle is picked up only by press and hold (owner, 2026-12-13); moving 
   assert.match(src, /drag\?\.spot === cubs\[plan\.pods\.indexOf\(pod\)\]\?\.spot \? \{ transform: 'translateY\(-8px\)'/);
 });
 
-test('phone: the office redraws from useOfficeConfig, zooms and pans in place, no sideways strip', () => {
-  const office = read('src/phone/Office.tsx');
-  assert.match(office, /useOfficeConfig\(\)/);
-  assert.match(office, /moveCubicle=\{moveCubicle\}/);
-  assert.doesNotMatch(office, /scrollLeft/);
-  assert.match(read('src/phone/phone.css'), /\.pv-pic \{[^}]*touch-action: none/);
-  assert.match(read('src/phone/main.tsx'), /link\.moveCubicle\(spot, x, y\)/);
-});
-
 test('the phone picture (358 x 480) opens at the desk size the spec keeps (0.55), not shrunk to fit the ring', () => {
   assert.equal(V.homeView({ w: 358, h: 480 }).k, 0.55);
 });

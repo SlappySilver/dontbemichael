@@ -437,6 +437,11 @@ The owner's two rules (2026-12-31). They win over anything below that disagrees.
   list and its page, setup's chat and the office). Space new work in 5, 8, 13, 21, 34, 55.
   Dialogs are golden rectangles: 610 × 377, 987 × 610.
 - No text in the app is under 12 px; labels drawn on the floor may be 11.
+- **The phone is simpler still** (`src/phone/`): one screen, one question at a time, to answer
+  what the team asks. Who asks, the question at 21 px, what it is about, then the answers; the
+  buttons sit at the bottom under the thumb, Decline and Approve split 1 to 1.618. Later puts
+  a question at the back. Settings holds one notification switch and Disconnect. Nothing else
+  goes on the phone. Emails to approve stay on the PC, as mail never leaves it.
 
 ### 5.1 Grid [Both]
 

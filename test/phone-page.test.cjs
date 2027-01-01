@@ -30,20 +30,23 @@ test('home screen files: manifest, icons, safe area, 16 px inputs', () => {
   assert.match(html, /\.pv-input\{[^}]*font-size:16px/);
 });
 
-// ---- The Notifications place, run in a headless browser (skipped when no Chrome or Edge is installed) ----
+// ---- The page itself, run in a headless browser (skipped when no Chrome or Edge is installed) ----
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const browserPath = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'
 ].find((p) => fs.existsSync(p));
-const snapshot = { rev: '1', officeName: 'Test office', michaelRunning: true, windowOpen: true, messages: [], questions: [], tasks: [],
-  members: [{ id: 'god', name: 'Michael', role: 'Boss', look: 'a', live: 'working', doing: 'Planning', boss: true }] };
-const SWITCHES = ['Notifications', 'Michael has a question', 'A job is finished', 'A worker is stuck or stopped', 'Michael replied'];
+const snapshot = { rev: '1', officeName: 'Test office', questions: [
+  { id: 'ask:hr_1', q: 'Can I hire a new Designer?', from: 'Michael', boss: true, about: 'Three logo jobs are waiting and nobody on the team draws.', yesNo: true },
+  { id: 't1#0#aaaaaaaa', q: 'Which colour should the logo be?', from: 'Pam', about: 'New logo for the bakery', options: [{ label: 'Red', note: 'Matches the shop sign', recommended: true }, { label: 'Blue' }] },
+  { id: 't2#0#bbbbbbbb', q: 'What time do you open on Sunday?', from: 'Kelly', about: 'Reply to Maria' },
+  { id: 't3#0#cccccccc', q: 'Two things before I send this.', from: 'Oscar', parts: [{ q: 'Which month?', options: [{ label: 'May' }, { label: 'June' }] }, { q: 'Who signs it?' }] }
+] };
 
 // A pretend app bridge, set up before the page's own script runs.
 const bridgeScript = `(() => {
-  const st = { on: true, question: true, done: true, stuck: true, reply: true, allowed: true };
+  const st = { on: true, question: true, allowed: true };
   window.__st = st; window.__calls = [];
   window.DbmAlerts = {
     get: () => JSON.stringify(st),
@@ -54,11 +57,13 @@ const bridgeScript = `(() => {
   };
 })();`;
 
-async function withPage(scheme, bridge, run) {
+async function withPage(scheme, bridge, run, { questions = snapshot.questions } = {}) {
+  let left = [...questions]; const sent = []; let refuse = 0;
   const srv = http.createServer((req, res) => {
     const u = req.url.split('?')[0];
     if (req.method === 'POST' && u === '/api/pair') { req.resume(); res.setHeader('content-type', 'application/json'); return res.end('{"ok":true,"token":"t"}'); }
-    if (u === '/api/state') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(snapshot)); }
+    if (u === '/api/state') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ ...snapshot, questions: left })); }
+    if (u === '/api/answer') { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { res.setHeader('content-type', 'application/json'); if (refuse) { refuse--; return res.end('{"ok":false,"error":"The office is busy."}'); } const j = JSON.parse(b); sent.push(j); left = left.filter((q) => q.id !== j.questionId); res.end('{"ok":true}'); }); return; }
     if (u === '/api/events') { res.writeHead(200, { 'content-type': 'text/event-stream' }); return res.write(':\n\n'); }
     const f = path.join(out, u === '/' ? 'index.html' : u.slice(1));
     if (!f.startsWith(out) || !fs.existsSync(f)) { res.statusCode = 404; return res.end(); }
@@ -87,8 +92,8 @@ async function withPage(scheme, bridge, run) {
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
     if (bridge) await send('Page.addScriptToEvaluateOnNewDocument', { source: bridgeScript });
     await send('Page.navigate', { url: `http://127.0.0.1:${srv.address().port}/#code=ABC` });
-    await until(`!!document.querySelector('.pv-list')`, 'the office');
-    await run({ ev, until, shot });
+    await until(`!!document.querySelector('.pv-q, .pv-empty h2')`, 'the questions');
+    await run({ ev, until, shot, sent, refuseOnce: () => { refuse = 1; } });
   } finally {
     try { ws?.close(); } catch { /* closed */ }
     proc.kill();
@@ -97,79 +102,94 @@ async function withPage(scheme, bridge, run) {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   }
 }
-const sw = (i) => `document.querySelectorAll('[role=switch]')[${i}]`;
 const opts = { skip: browserPath ? false : 'no Chrome or Edge on this PC', timeout: 90_000 };
+const calm = () => new Promise((r) => setTimeout(r, 600));
+const Q = `document.querySelector('.pv-q')?.textContent`;
+const tap = (text) => `(() => { const b = [...document.querySelectorAll('.pv-app button')].find((x) => x.textContent.startsWith(${JSON.stringify(text)})); if (!b || b.disabled) throw new Error('cannot tap ' + ${JSON.stringify(text)}); b.click(); return true; })()`;
+const type = (n, text) => `(() => { const t = document.querySelectorAll('textarea')[${n}]; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(text)}); t.dispatchEvent(new Event('input', { bubbles: true })); })()`;
 
 for (const scheme of ['light', 'dark']) {
-  test(`notifications (${scheme}): bell, five real switches, the app's choices, back`, opts, async () => {
-    await withPage(scheme, true, async ({ ev, until, shot }) => {
-      await shot('1-office');
-      assert.equal(await ev(`document.querySelectorAll('.pv-bell').length`), 1);
-      assert.equal(await ev(`document.querySelectorAll('.pv-tab').length`), 4, 'still four tabs');
-      // In the top line beside the name: 48 px to touch, and the line is as tall as without it.
-      assert.deepEqual(await ev(`(() => { const b = document.querySelector('.pv-top .pv-bell').getBoundingClientRect(), t = document.querySelector('.pv-top'), h = t.offsetHeight; const e = document.querySelector('.pv-bell'); e.style.display = 'none'; const without = t.offsetHeight; e.style.display = ''; return [b.width, b.height, b.right <= innerWidth, h === without]; })()`), [48, 48, true, true]);
-      await ev(`document.querySelector('.pv-bell').click()`);
-      await until(`document.querySelectorAll('[role=switch]').length === 5`);
-      assert.deepEqual(await ev(`[...document.querySelectorAll('[role=switch]')].map((b) => b.textContent)`), SWITCHES);
-      assert.equal(await ev(`[...document.querySelectorAll('[role=switch]')].every((b) => b.getAttribute('aria-checked') === 'true' && b.getBoundingClientRect().height >= 48 && parseFloat(getComputedStyle(b).fontSize) >= 16)`), true, 'on, 48 px tall, 16 px text');
-      assert.equal(await ev(`document.querySelector('.pv-bell')`), null);
-      await shot('2-all-on');
-      // Tapping the label (not just the track) flips it; the page shows what the app now says.
-      await ev(`document.querySelectorAll('.pv-sw-l')[2].click()`);
-      await until(`${sw(2)}.getAttribute('aria-checked') === 'false'`);
-      assert.deepEqual(await ev(`window.__calls.filter((c) => c[0] === 'set')`), [['set', 'done', false]]);
-      // Main switch off: the four are greyed and cannot be tapped, but keep their values.
-      await ev(`${sw(0)}.click()`);
-      await until(`${sw(0)}.getAttribute('aria-checked') === 'false'`);
-      assert.equal(await ev(`[1, 2, 3, 4].every((i) => document.querySelectorAll('[role=switch]')[i].disabled)`), true);
-      assert.deepEqual(await ev(`[1, 2, 3, 4].map((i) => document.querySelectorAll('[role=switch]')[i].getAttribute('aria-checked'))`), ['true', 'false', 'true', 'true']);
-      assert.deepEqual(await ev(`window.__calls.filter((c) => c[0] === 'set').pop()`), ['set', 'on', false]);
-      await shot('3-main-off');
-      // Read again when the screen becomes visible: a change made elsewhere shows up.
-      await ev(`window.__st.on = true; window.__st.done = true; document.dispatchEvent(new Event('visibilitychange'))`);
-      await until(`${sw(0)}.getAttribute('aria-checked') === 'true' && ${sw(2)}.getAttribute('aria-checked') === 'true'`);
-      // Android blocks this app: one line and a button.
-      await ev(`window.__st.allowed = false; document.dispatchEvent(new Event('visibilitychange'))`);
-      await until(`!!document.querySelector('.pv-warn button')`);
-      await shot('4-blocked');
-      await ev(`document.querySelector('.pv-warn button').click()`);
-      assert.deepEqual(await ev(`window.__calls.filter((c) => c[0] === 'openSettings')`), [['openSettings']]);
-      // Allowed, but asleep it would be late: one line and a button, gone once Android lets it run (the question takes only the focus).
-      await ev(`window.__st.allowed = true; window.__st.sleepOk = false; dispatchEvent(new Event('focus'))`);
-      await until(`document.querySelector('.pv-warn')?.textContent === 'Alerts can come late while the phone sleeps.Allow'`);
-      await shot('5-sleep');
-      await ev(`document.querySelector('.pv-warn button').click()`);
-      assert.deepEqual(await ev(`window.__calls.filter((c) => c[0] === 'allowSleep')`), [['allowSleep']]);
-      await ev(`window.__st.sleepOk = true; dispatchEvent(new Event('focus'))`);
-      await until(`!document.querySelector('.pv-warn')`);
-      // Back returns to the office.
-      await ev(`[...document.querySelectorAll('button')].find((b) => b.textContent === 'Back').click()`);
-      await until(`!!document.querySelector('.pv-bell')`);
-      assert.equal(await ev(`document.querySelectorAll('[role=switch]').length`), 0);
+  test(`one question at a time, answered with a thumb (${scheme})`, opts, async () => {
+    await withPage(scheme, true, async ({ ev, until, shot, sent, refuseOnce }) => {
+      assert.equal(await ev(Q), 'Can I hire a new Designer?');
+      assert.equal(await ev(`document.querySelectorAll('.pv-q').length`), 1);
+      assert.equal(await ev(`document.querySelector('.pv-badge').textContent`), '4');
+      await shot('1-hire');
+      assert.equal(await ev(`[...document.querySelectorAll('.pv-app button')].every((b) => b.getBoundingClientRect().height >= 48)`), true, 'every button is 48 px tall');
+      assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth`), true, 'nothing sticks out sideways');
+      // A refusal keeps the card and says why; the next try goes through.
+      await calm(); refuseOnce();
+      await ev(tap('Decline'));
+      await until(`document.querySelector('.pv-bad')?.textContent === 'Not sent. The office is busy. Try again.'`);
+      assert.equal(await ev(Q), 'Can I hire a new Designer?');
+      await shot('2-refused');
+      await ev(tap('Decline'));
+      await until(`${Q} === 'Which colour should the logo be?'`);
+      assert.deepEqual(sent.pop(), { questionId: 'ask:hr_1', yes: false });
+      const y = `document.querySelector('.pv-q').getBoundingClientRect().top`; const at = await ev(y);
+      assert.equal(await ev(`document.querySelector('.pv-done').textContent`), 'Declined');
+      // A choice: nothing goes until Send; Later loses nothing. A second tap right away does not answer it.
+      await assert.rejects(ev(tap('Send')), /cannot tap Send/);
+      await ev(tap('Red')); await new Promise((r) => setTimeout(r, 0)); await ev(tap('Send'));
+      assert.equal(sent.length, 0, 'too soon after the last answer');
+      await shot('3-choice');
+      await until(`document.querySelector('.pv-done').textContent === ''`);
+      assert.equal(await ev(y), at, 'nothing moved when the word went');
+      await ev(tap('Later'));
+      await until(`${Q} === 'What time do you open on Sunday?'`);
+      await shot('4-typed');
+      await ev(type(0, '10 to 4')); await calm(); await ev(tap('Send'));
+      await until(`${Q} === 'Two things before I send this.'`);
+      assert.deepEqual(sent.pop(), { questionId: 't2#0#bbbbbbbb', note: '10 to 4' });
+      await ev(tap('June'));
+      await assert.rejects(ev(tap('Send')), /cannot tap Send/, 'one part is still open');
+      await ev(type(1, 'Pat'));
+      await shot('5-parts');
+      await calm(); await ev(tap('Send'));
+      await until(`${Q} === 'Which colour should the logo be?'`);
+      assert.deepEqual(sent.pop(), { questionId: 't3#0#cccccccc', parts: [{ text: undefined, chip: 1 }, { text: 'Pat' }].map((x) => JSON.parse(JSON.stringify(x))) });
+      assert.equal(await ev(`document.querySelector('.pv-opt[aria-pressed=true]').textContent.startsWith('Red')`), true, 'what was picked before Later is still picked');
+      assert.equal(await ev(`[...document.querySelectorAll('button')].some((b) => b.textContent === 'Later')`), false, 'the last one has nothing to wait for');
+      await ev(tap('Add a note')); await ev(type(0, 'dark red')); await calm(); await ev(tap('Send'));
+      await until(`document.querySelector('.pv-empty h2')?.textContent === 'Nothing needs you'`);
+      assert.deepEqual(sent.pop(), { questionId: 't1#0#aaaaaaaa', pick: 0, note: 'dark red' });
+      await until(`document.querySelector('.pv-done').textContent === ''`, 'the word goes');
+      await shot('6-empty');
     });
   });
 }
 
-test('notifications: the app can open a place; the page says where it is', opts, async () => {
-  await withPage('light', true, async ({ ev, until }) => {
-    const on = `document.querySelector('.pv-tab-on span').textContent`;
+test('settings: one switch, Android\'s own blocks, disconnect asks first; the app is told what is on screen', opts, async () => {
+  await withPage('light', true, async ({ ev, until, shot }) => {
+    const sw = `document.querySelector('[role=switch]')`;
+    await ev(`document.querySelector('.pv-gear').click()`);
+    await until(`!!${sw}`);
+    assert.equal(await ev(`document.querySelectorAll('[role=switch]').length`), 1);
+    await shot('7-settings');
+    await ev(`${sw}.click()`);
+    await until(`${sw}.getAttribute('aria-checked') === 'false'`);
+    assert.deepEqual(await ev(`window.__calls.filter((c) => c[0] === 'set')`), [['set', 'question', false], ['set', 'on', false]]);
+    await ev(`window.__st.on = true; window.__st.question = true; window.__st.allowed = false; dispatchEvent(new Event('focus'))`);
+    await until(`document.querySelector('.pv-warn')?.textContent.startsWith('Android is blocking')`);
+    await ev(tap('Open Android settings'));
+    await ev(`window.__st.allowed = true; window.__st.sleepOk = false; dispatchEvent(new Event('focus'))`);
+    await until(`document.querySelector('.pv-warn')?.textContent.startsWith('Notifications can come late')`);
+    await ev(tap('Allow'));
+    assert.deepEqual(await ev(`window.__calls.filter((c) => /open|allow/.test(c[0]))`), [['openSettings'], ['allowSleep']]);
+    await ev(tap('Disconnect this phone'));
+    await until(`!!document.querySelector('[role=alert]')`);
+    // A tapped notification leads back to the questions.
     await ev(`window.dbmOpen('questions')`);
-    await until(`${on} === 'Questions'`);
-    await ev(`window.dbmOpen('nonsense'); window.dbmOpen('notifications'); window.dbmOpen('')`);
-    assert.equal(await ev(on), 'Questions', 'an unknown word does nothing');
-    await ev(`window.dbmOpen('tasks')`);
-    await until(`${on} === 'Tasks'`);
-    await ev(`window.dbmOpen('michael')`);
-    await until(`${on} === 'Michael'`);
-    await ev(`window.dbmOpen('office')`);
-    await until(`${on} === 'Office'`);
-    assert.deepEqual(await ev(`window.__calls.filter((c) => c[0] === 'seeing').map((c) => c[1])`), ['office', 'questions', 'tasks', 'michael', 'office']);
+    await until(`!${sw}`);
+    assert.deepEqual(await ev(`window.__calls.filter((c) => c[0] === 'seeing').map((c) => c[1])`), ['questions', 'office', 'questions']);
   });
 });
 
-test('notifications: no bridge, no bell; a bridge without seeing() is fine', opts, async () => {
-  await withPage('light', false, async ({ ev }) => {
-    assert.equal(await ev(`document.querySelectorAll('.pv-bell').length`), 0);
-    assert.equal(await ev(`typeof window.dbmOpen`), 'function');
-  });
+test('a plain browser: no switch, and nothing breaks without the app', opts, async () => {
+  await withPage('light', false, async ({ ev, until }) => {
+    assert.equal(await ev(`document.querySelector('.pv-empty h2').textContent`), 'Nothing needs you');
+    await ev(`document.querySelector('.pv-gear').click()`);
+    await until(`!!document.querySelector('.pv-app .pv-link')`);
+    assert.equal(await ev(`document.querySelectorAll('[role=switch]').length`), 0);
+  }, { questions: [] });
 });

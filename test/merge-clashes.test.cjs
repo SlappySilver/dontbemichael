@@ -13,14 +13,6 @@ const office = (scenario) => new Promise((resolve, reject) => {
     (e, out, err) => (e ? reject(new Error(`${scenario}: ${err || e.message}`)) : resolve(JSON.parse(out))));
 });
 
-test('a phone message to a sleeping Michael starts him once and reaches him once', async () => {
-  const r = await office('phone');
-  assert.deepEqual(r.asleep, { status: 'asleep', spawns: 0 });
-  assert.deepEqual(r.spawns, ['pty-god']);
-  assert.deepEqual(r.god, ['ORDER from the phone']);
-  assert.deepEqual(r.said, [{ id: 'p1', ok: true }, { id: 'p1', ok: true }]);
-});
-
 test('a member who was not running starts from the restorable list with its card key; opening starts nobody', async () => {
   const r = await office('members');
   assert.equal(r.atOpen, 0);
@@ -34,10 +26,9 @@ test('every start path that rebuilds a member passes its card key', () => {
   for (const f of ['hooks/useRestoreTeam.ts', 'hooks/useHive.ts', 'components/CommandCenterPanel.tsx', 'components/AddAgentModal.tsx']) assert.match(src(f), /roleKey: (a\.)?sourceCard/, f);
 });
 
-test('plan, dependsOn, audit and project survive the board parser, the guard and the phone; checking shows as checking', () => {
+test('plan, dependsOn, audit and project survive the board parser and the guard', () => {
   const { parseTasks } = loadTs('src/renderer/src/components/hiveTasks.ts');
   const { guardCards, emptyGuardState } = loadTs('src/shared/cardGuards.ts');
-  const { buildSnapshot } = loadTs('src/main/phone/phoneSnapshot.ts');
   const card = { id: 'c2', title: 'Build the page', status: 'doing', assignee: 'kevin', project: 'My website', plan: 'p1', planGoal: 'Launch', dependsOn: ['c1'], audit: { state: 'checking', by: 'kevin' } };
   const [t] = parseTasks({ tasks: [card] });
   assert.deepEqual([t.project, t.plan, t.planGoal, t.dependsOn, t.audit?.state], ['My website', 'p1', 'Launch', ['c1'], 'checking']);
@@ -45,8 +36,6 @@ test('plan, dependsOn, audit and project survive the board parser, the guard and
   const g = guardCards([dep, card], emptyGuardState('h'), undefined, 'god');
   const after = g.fixes.c2 ? { ...card, ...g.fixes.c2 } : card;
   assert.equal(after.project, 'My website'); assert.deepEqual(after.dependsOn, ['c1']); assert.equal(after.plan, 'p1');
-  const snap = buildSnapshot({ officeName: 'O', live: [], registry: [], tasks: [dep, card, { ...card, id: 'c3', audit: undefined }], dock: [] });
-  assert.deepEqual(snap.tasks.map((x) => x.status), ['done', 'checking', 'doing']);
 });
 
 test('Michael is told both his authority and the projects, once each', async () => {

@@ -14,23 +14,19 @@ const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
 const { PhoneServer, BEAT_MS, CODE_TTL_MS, MAX_BODY, homeAddresses, isHomeAddress, WRONG_CODES_MAX } = loadTs('src/main/phone/phoneServer.ts');
-const { buildSnapshot, safeLine } = loadTs('src/main/phone/phoneSnapshot.ts');
+const { buildSnapshot, words } = loadTs('src/main/phone/phoneSnapshot.ts');
 
 const SECRETS = ['sk-ant-AAAAAAAAAAAAAAAAAAAAAAAA', 'C:\\Users\\Sam\\Documents\\taxes.pdf', 'C:/Users/Sam/Mail/inbox'];
 
 function snapshotFor(extra = {}) {
   return buildSnapshot({
     officeName: 'Test Office',
-    live: [
-      { id: 'god', name: 'Michael', role: 'Boss', character: 'michael', status: 'working', action: 'Reading C:\\Users\\Sam\\secret.txt', isGod: true },
-      { id: 'ann', name: 'Ann', role: 'Writer', character: 'ann', status: 'working', action: 'Writing the intro' }
-    ],
-    registry: [],
+    registry: [{ id: 'god', name: 'Michael', isGod: true }, { id: 'ann', name: 'Ann', cwd: SECRETS[1] }],
     tasks: [
       { id: 't1', title: 'Write intro', status: 'doing', assignee: 'ann', description: 'PRIVATE DESCRIPTION ' + SECRETS[0], result: 'x' },
       { id: 't2', title: 'Pick a colour', status: 'waiting', assignee: 'god', humanQA: [{ q: 'Which colour?', raisedBy: 'ann', options: [{ label: 'Red', recommended: true }, { label: 'Blue' }], logs: SECRETS[1] }] }
     ],
-    dock: [{ kind: 'owner', id: 'm1', text: 'hello', at: '2026-12-10T10:00:00Z' }, { kind: 'michael', id: 'm2', text: 'hi back', at: '2026-12-10T10:01:00Z' }],
+    asks: [{ id: 'hr_1_abc', q: 'Can I hire a new Designer?', from: 'Michael', boss: true, why: 'See ' + SECRETS[1], job: SECRETS[0] }],
     ...extra
   });
 }
@@ -40,15 +36,13 @@ async function setup(opts = {}) {
   fs.mkdirSync(path.join(dir, 'page'));
   fs.writeFileSync(path.join(dir, 'page', 'index.html'), '<html>page</html>');
   fs.writeFileSync(path.join(dir, 'secret.txt'), 'nope');
-  const said = [], answered = [], moved = [];
+  const answered = [];
   let clock = Date.now();
   let snap = snapshotFor();
   const server = new PhoneServer({
     storePath: path.join(dir, 'phone.json'), pageDir: path.join(dir, 'page'),
     addresses: () => ['127.0.0.1'],
     snapshot: () => snap,
-    say: async (r) => { said.push(r); return { ok: true }; },
-    moveCubicle: async (r) => { moved.push(r); return r.x === 99 ? { ok: false, error: 'on another cubicle' } : { ok: true }; },
     answer: async (r) => { if (answered.some((a) => a.questionId === r.questionId)) return { ok: true, already: true }; answered.push(r); return { ok: true }; },
     now: () => clock, pollMs: 30, ...opts
   });
@@ -64,7 +58,7 @@ async function setup(opts = {}) {
     req.end();
   });
   const pair = async (name = 'My phone') => { const { code } = server.newCode(); const r = await call('POST', '/api/pair', { body: { code, name } }); return r.json?.token; };
-  return { server, dir, call, pair, said, answered, moved, tick: (ms) => { clock += ms; }, setSnap: (s) => { snap = s; }, done: () => { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { server, dir, call, pair, answered, tick: (ms) => { clock += ms; }, setSnap: (s) => { snap = s; }, done: () => { server.stop(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
 test('home addresses only: private ranges count; public, carrier (100.64/10) and loopback do not', () => {
@@ -75,10 +69,10 @@ test('home addresses only: private ranges count; public, carrier (100.64/10) and
 test('no token is refused on every call, before any body is read', async () => {
   const t = await setup();
   try {
-    for (const [m, u] of [['GET', '/api/state'], ['GET', '/api/events'], ['POST', '/api/say'], ['POST', '/api/answer'], ['POST', '/api/leave']]) assert.equal((await t.call(m, u)).status, 401, u);
+    for (const [m, u] of [['GET', '/api/state'], ['GET', '/api/events'], ['POST', '/api/answer'], ['POST', '/api/leave']]) assert.equal((await t.call(m, u)).status, 401, u);
     assert.equal((await t.call('GET', '/api/state', { token: 'x'.repeat(43) })).status, 401, 'a made up token');
-    assert.equal((await t.call('POST', '/api/say', { raw: 'x'.repeat(MAX_BODY * 2) })).status, 401, 'a huge body from an unpaired caller');
-    assert.equal(t.said.length, 0);
+    assert.equal((await t.call('POST', '/api/answer', { raw: 'x'.repeat(MAX_BODY * 2) })).status, 401, 'a huge body from an unpaired caller');
+    assert.equal(t.answered.length, 0);
   } finally { t.done(); }
 });
 
@@ -167,9 +161,8 @@ test('the page may run its own script and nothing else; another site may not cal
   } finally { t.done(); }
 });
 
-test('a quiet office still sends a beat, and asks the window again for its live state', async () => {
-  const flips = [];
-  const t = await setup({ watching: (on) => flips.push(on) });
+test('a quiet office still sends a beat', async () => {
+  const t = await setup();
   try {
     const token = await t.pair();
     const got = [];
@@ -179,7 +172,6 @@ test('a quiet office still sends a beat, and asks the window again for its live 
     t.tick(BEAT_MS);
     await new Promise((r) => setTimeout(r, 150));
     assert.deepEqual(got.slice(1), [': beat\n\n']);
-    assert.deepEqual(flips, [true, true]);
     req.destroy();
   } finally { t.done(); }
 });
@@ -224,12 +216,12 @@ test('the QR code gets the real network, not a virtual one; carrier and public a
 });
 
 test('keys, paths and mail addresses are blanked; ordinary titles are left whole', () => {
-  const title = (v) => buildSnapshot({ officeName: '', live: [], registry: [], tasks: [{ id: 't', title: v, status: 'todo' }], dock: [] }).tasks[0].title;
+  const title = (v) => words(v, 120);
   for (const [v, want] of [
     ['Read C:\\Users\\Pat\\My Files\\tax return.pdf now', 'Read [file] now'], ['Use ghp_abcdefABCDEF1234567890', 'Use [hidden]'],
     ['password: hunter2!', 'password: [hidden]'], ['Write to pat@example.com', 'Write to [email address]'], ['See /home/pat/keys.pem', 'See [file]']
-  ]) { assert.equal(title(v), want); assert.equal(safeLine(v), ''); }
-  for (const v of ['Fix login/signup page', 'Q1/Q2 report', 'Reset password page', 'Token: fix refresh', '2026-12-10-fix-the-login-page-for-all-new-customers', 'Ratio 3:1 / cost']) { assert.equal(title(v), v); assert.equal(safeLine(v), v); }
+  ]) { assert.equal(title(v), want); }
+  for (const v of ['Fix login/signup page', 'Q1/Q2 report', 'Reset password page', 'Token: fix refresh', '2026-12-10-fix-the-login-page-for-all-new-customers', 'Ratio 3:1 / cost']) { assert.equal(title(v), v); }
 });
 
 test('a foreign Host is refused, even with a good token and on the page', async () => {
@@ -248,7 +240,7 @@ test('the body cap and the request rate cap hold for a paired phone', async () =
   const t = await setup();
   try {
     const token = await t.pair();
-    const big = await t.call('POST', '/api/say', { token, raw: JSON.stringify({ id: 'abcdefgh', text: 'x'.repeat(MAX_BODY * 2) }) }).catch((e) => ({ status: 'closed:' + e.code }));
+    const big = await t.call('POST', '/api/answer', { token, raw: JSON.stringify({ id: 'abcdefgh', text: 'x'.repeat(MAX_BODY * 2) }) }).catch((e) => ({ status: 'closed:' + e.code }));
     assert.ok(big.status === 413 || String(big.status).startsWith('closed'), String(big.status));
     let limited = 0;
     for (let i = 0; i < 300; i++) if ((await t.call('GET', '/api/state', { token })).status === 429) limited++;
@@ -280,9 +272,8 @@ test('disconnect cuts a live phone at once and its token stops working', async (
   } finally { t.done(); }
 });
 
-test('live updates: a snapshot only when it changed, and the watch runs only while a phone is connected', async () => {
-  const flips = [];
-  const t = await setup({ watching: (on) => flips.push(on) });
+test('live updates: a snapshot only when it changed, and nothing is read once the phone is gone', async () => {
+    const t = await setup();
   try {
     const token = await t.pair();
     const events = [];
@@ -294,10 +285,8 @@ test('live updates: a snapshot only when it changed, and the watch runs only whi
     await new Promise((r) => setTimeout(r, 200));
     assert.equal(events.length, 2);
     assert.match(events[1], /Renamed/);
-    assert.deepEqual(flips, [true]);
     req.destroy();
     await new Promise((r) => setTimeout(r, 100));
-    assert.deepEqual(flips, [true, false]);
   } finally { t.done(); }
 });
 
@@ -305,45 +294,12 @@ test('the snapshot carries none of the forbidden data', () => {
   const s = JSON.stringify(snapshotFor());
   for (const bad of ['PRIVATE DESCRIPTION', 'sk-ant', 'Users', 'taxes', 'secret.txt', 'logs', 'Documents', 'description']) assert.ok(!s.includes(bad), bad);
   const snap = snapshotFor();
-  assert.deepEqual(snap.questions.map((q) => [q.id.replace(/#[0-9a-f]{8}$/, ''), q.q, q.from, q.options.map((o) => o.label)]), [['t2#0', 'Which colour?', 'Ann', ['Red', 'Blue']]]);
-  assert.equal(snap.members.find((m) => m.id === 'god').doing, '', 'a line with a path is not shown');
-  assert.equal(snap.members.find((m) => m.id === 'ann').doing, 'Writing the intro');
-  assert.equal(snap.members.find((m) => m.id === 'ann').taskTitle, 'Write intro');
-  assert.deepEqual(snap.messages.map((m) => m.from), ['you', 'michael']);
-  assert.ok(snap.rev);
+  assert.deepEqual(Object.keys(snap).sort(), ['officeName', 'questions', 'rev'], 'only the questions leave the PC');
+  assert.deepEqual(snap.questions.map((q) => [q.id.replace(/#[0-9a-f]{8}$/, ''), q.q, q.from, q.boss, q.about, q.yesNo, q.options?.map((o) => o.label)]), [
+    ['ask:hr_1_abc', 'Can I hire a new Designer?', 'Michael', true, 'See [file]', true, undefined],
+    ['t2#0', 'Which colour?', 'Ann', undefined, 'Pick a colour', undefined, ['Red', 'Blue']]
+  ]);
   assert.notEqual(snapshotFor({ officeName: 'x' }).rev, snap.rev);
-  const keys = new Set(); for (const m of snap.members) Object.keys(m).forEach((k) => keys.add(k));
-  assert.deepEqual([...keys].sort(), ['boss', 'doing', 'id', 'live', 'look', 'name', 'role', 'taskId', 'taskTitle']);
-});
-
-test('a message sent twice with one id arrives once, even at the same moment', async () => {
-  const t = await setup({ say: async (r) => { await new Promise((x) => setTimeout(x, 80)); t0.said.push(r); return { ok: true }; } });
-  const t0 = t;
-  try {
-    const token = await t.pair();
-    const body = { id: 'msg-0001-abcd', text: 'Please start the report' };
-    const [a, b] = await Promise.all([t.call('POST', '/api/say', { token, body }), t.call('POST', '/api/say', { token, body })]);
-    assert.equal(a.status, 200); assert.equal(b.status, 200);
-    const again = await t.call('POST', '/api/say', { token, body });
-    assert.equal(again.json.duplicate, true);
-    assert.equal(t.said.length, 1);
-    assert.equal((await t.call('POST', '/api/say', { token, body: { id: 'bad id!', text: 'x' } })).status, 400);
-    assert.equal((await t.call('POST', '/api/say', { token, body: { id: 'msg-0002-abcd', text: '  ' } })).status, 400);
-    assert.equal(t.said.length, 1);
-  } finally { t.done(); }
-});
-
-test('a message that could not be delivered is not marked sent, so a resend is tried again', async () => {
-  let fail = true; const got = [];
-  const t = await setup({ say: async (r) => { if (fail) return { ok: false, error: 'window closed' }; got.push(r); return { ok: true }; } });
-  try {
-    const token = await t.pair();
-    const body = { id: 'msg-0003-abcd', text: 'hello' };
-    assert.equal((await t.call('POST', '/api/say', { token, body })).status, 503);
-    fail = false;
-    assert.equal((await t.call('POST', '/api/say', { token, body })).status, 200);
-    assert.equal(got.length, 1);
-  } finally { t.done(); }
 });
 
 test('an answer lands once; an answered question says so', async () => {
@@ -360,28 +316,13 @@ test('an answer lands once; an answered question says so', async () => {
   } finally { t.done(); }
 });
 
-test('the snapshot carries the office\'s cubicle spots, and drops a damaged map', () => {
-  assert.deepEqual(snapshotFor({ floorSpots: { 'sales-a1': { x: 3, y: -2 } } }).floorSpots, { 'sales-a1': { x: 3, y: -2 } });
-  assert.deepEqual(snapshotFor().floorSpots, {});
-  assert.deepEqual(snapshotFor({ floorSpots: { a: { x: 1.5, y: 0 } } }).floorSpots, {}, 'a map with a bad entry is not half kept');
-  assert.notEqual(snapshotFor().rev, snapshotFor({ floorSpots: { a: { x: 1, y: 1 } } }).rev, 'a move changes rev, so the phone redraws');
-});
-
-test('moving a cubicle from the phone: needs a pairing, bad bodies are refused, a good one is saved, a PC refusal comes back', async () => {
+test('a yes or no goes through as one; the calls the phone no longer has are gone', async () => {
   const t = await setup();
   try {
-    assert.equal((await t.call('POST', '/api/floor', { body: { spot: 'a', x: 1, y: 1 } })).status, 401);
     const token = await t.pair();
-    for (const body of [{}, { spot: 'a' }, { spot: 'a', x: 1.5, y: 1 }, { spot: 'a', x: '1', y: 1 }, { spot: 'a', x: 1e9, y: 1 }, { spot: '', x: 1, y: 1 }, { spot: 'x'.repeat(200), x: 1, y: 1 }, { spot: 7, x: 1, y: 1 }]) {
-      assert.equal((await t.call('POST', '/api/floor', { token, body })).status, 400, JSON.stringify(body).slice(0, 60));
-    }
-    assert.equal((await t.call('POST', '/api/floor', { token, raw: 'x'.repeat(MAX_BODY + 1) })).status, 413);
-    assert.equal(t.moved.length, 0, 'nothing bad reached the save');
-    const ok = await t.call('POST', '/api/floor', { token, body: { spot: 'sales-a1', x: 3, y: -2, extra: 'ignored' } });
-    assert.equal(ok.status, 200);
-    assert.deepEqual(t.moved, [{ spot: 'sales-a1', x: 3, y: -2 }]);
-    const no = await t.call('POST', '/api/floor', { token, body: { spot: 'sales-a1', x: 99, y: 0 } });
-    assert.equal(no.status, 400);
-    assert.equal(no.json.error, 'on another cubicle');
+    assert.deepEqual((await t.call('POST', '/api/answer', { token, body: { questionId: 'ask:hr_1_abc', yes: false } })).json, { ok: true });
+    assert.deepEqual(t.answered, [{ questionId: 'ask:hr_1_abc', yes: false }]);
+    assert.equal((await t.call('POST', '/api/answer', { token, body: { questionId: 'ask:../x', yes: true } })).status, 400);
+    for (const url of ['/api/say', '/api/floor']) assert.equal((await t.call('POST', url, { token, body: {} })).status, 404, url);
   } finally { t.done(); }
 });

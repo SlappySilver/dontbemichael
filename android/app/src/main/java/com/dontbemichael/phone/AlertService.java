@@ -192,13 +192,14 @@ public class AlertService extends Service {
         SystemClock.sleep(450); // Android drops updates that come faster than five a second
     }
 
-    private static String label(String kind) { return kind.equals("question") ? "Questions for you" : kind.equals("done") ? "Finished work" : kind.equals("stuck") ? "Stuck workers" : "Michael\u2019s replies"; }
+    private static String label(String kind) { return "Questions for you"; }
 
     private void makeChannels() {
         for (String k : AlertRules.KINDS) {
-            NotificationChannel ch = new NotificationChannel(k, label(k), k.equals("question") ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT);
+            NotificationChannel ch = new NotificationChannel(k, label(k), NotificationManager.IMPORTANCE_HIGH);
             nm.createNotificationChannel(ch);
         }
+        for (String k : new String[] {"done", "stuck", "reply"}) nm.deleteNotificationChannel(k); // kinds of an older version
         nm.createNotificationChannel(new NotificationChannel(QUIET, "Connection to your office", NotificationManager.IMPORTANCE_MIN));
     }
 

@@ -40,7 +40,7 @@ final class AlertsBridge {
     @JavascriptInterface public String get() {
         if (!ok()) return "{}";
         boolean allowed = a.getSystemService(NotificationManager.class).areNotificationsEnabled();
-        return AlertRules.choiceJson(flag(a, "on"), flag(a, "question"), flag(a, "done"), flag(a, "stuck"), flag(a, "reply"), allowed, sleepOk());
+        return AlertRules.choiceJson(flag(a, "on"), flag(a, "question"), allowed, sleepOk());
     }
 
     @JavascriptInterface public void set(String name, boolean value) {

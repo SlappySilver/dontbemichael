@@ -75,21 +75,21 @@ function phoneClient(url, k, { wrongKey } = {}) {
 }
 
 function snapshotFor() {
-  return buildSnapshot({ officeName: 'Test Office', live: [], registry: [], tasks: [], dock: [] });
+  return buildSnapshot({ officeName: 'Test Office', registry: [], tasks: [] });
 }
 
 async function env(relayUrl, { relay = true, addresses = ['127.0.0.1'], dir: given } = {}) {
   const dir = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'phone-relay-test-'));
   if (!given) { fs.mkdirSync(path.join(dir, 'page')); fs.writeFileSync(path.join(dir, 'page', 'index.html'), '<html>page</html>'); fs.writeFileSync(path.join(dir, 'page', 'app.apk'), 'apk'); }
-  const said = [], answered = [], watching = [];
+  const answered = [];
   const w = { tasks: [], registry: [{ id: 'ann', name: 'Ann' }] };
-  const alerts = new PhoneAlerts({ path: path.join(dir, 'phone-alerts.json'), registry: () => w.registry, tasks: () => w.tasks, dock: () => [] });
+  const alerts = new PhoneAlerts({ path: path.join(dir, 'phone-alerts.json'), registry: () => w.registry, tasks: () => w.tasks });
   let pr = null;
   const cfg = relay ? { url: relayUrl, secret: SECRET } : null;
   const server = new PhoneServer({
     storePath: path.join(dir, 'phone.json'), pageDir: path.join(dir, 'page'), addresses: () => addresses,
-    snapshot: snapshotFor, say: async (r) => { said.push(r); return { ok: true }; },
-    answer: async (r) => { answered.push(r); return { ok: true }; }, watching: (on) => watching.push(on),
+    snapshot: snapshotFor,
+    answer: async (r) => { answered.push(r); return { ok: true }; },
     alerts, alertBeatMs: 80, relay: () => cfg, onPhones: () => pr?.sync(), pollMs: 40
   });
   pr = new PhoneRelay(server, () => cfg);
@@ -111,7 +111,7 @@ async function env(relayUrl, { relay = true, addresses = ['127.0.0.1'], dir: giv
     return { token, id, url, frag, code, photo, t: got.t, k: photo && got.t ? c.pairedKey(photo, token) : null };
   };
   const done = () => { pr.stop(); server.stop(); fs.rmSync(dir, { recursive: true, force: true }); };
-  return { dir, server, pr, said, answered, watching, local, pair, done, alerts, w };
+  return { dir, server, pr, answered, local, pair, done, alerts, w };
 }
 
 

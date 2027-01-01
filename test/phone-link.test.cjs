@@ -31,16 +31,16 @@ function page({ hash = '', token = 't'.repeat(32), answer }) {
   return { link: new PhoneLink(), calls, tokens };
 }
 
-test('a message whose line broke goes again with the same id, and is then sent', async () => {
-  const p = page({ answer: (path, n) => (path === '/api/say' ? (n === 1 ? null : { body: { ok: true, duplicate: true } }) : null) });
-  assert.equal((await p.link.say('message-1', 'hello')).ok, true);
-  assert.deepEqual(p.calls.filter((c) => c.path === '/api/say').map((c) => c.body.id), ['message-1', 'message-1']);
+test('an answer whose line broke goes again, and is then sent', async () => {
+  const p = page({ answer: (path, n) => (path === '/api/answer' ? (n === 1 ? null : { body: { ok: true } }) : null) });
+  assert.equal((await p.link.answer({ questionId: 'ask:h1', yes: true })).ok, true);
+  assert.deepEqual(p.calls.filter((c) => c.path === '/api/answer').map((c) => c.body), [{ questionId: 'ask:h1', yes: true }, { questionId: 'ask:h1', yes: true }]);
 });
 
 test('a refusal by the PC is not sent again', async () => {
   const p = page({ answer: () => ({ status: 503, body: { ok: false, error: 'no window' } }) });
-  assert.deepEqual(await p.link.say('message-2', 'hello'), { ok: false, error: 'no window' });
-  assert.equal(p.calls.filter((c) => c.path === '/api/say').length, 1);
+  assert.deepEqual(await p.link.answer({ questionId: 'ask:h1', yes: true }), { ok: false, error: 'no window' });
+  assert.equal(p.calls.filter((c) => c.path === '/api/answer').length, 1);
 });
 
 test('pairing goes through the app, and an old token is not handed over before it', async () => {

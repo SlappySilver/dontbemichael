@@ -68,7 +68,7 @@ import { normalizeTimes, timesDelayMs } from '../shared/scheduleTimes';
 import {
   armPlan, catchUpFloor, firePayload, upsertMission, deleteMission, setMissionEnabled, pauseMissionsOf, runNowCheck,
   migrateMissions, clampIntervals, repairMissionText, foldScheduleRequests, cleanFocus, scheduledJobsBlock,
-  heartbeatDelayMs, heartbeatFirstDelayMs
+  heartbeatDelayMs, heartbeatFirstDelayMs, requestSummary
 } from '../shared/missions';
 import { MICHAEL_WORK_STYLE } from '../shared/michaelWorkStyle';
 import { makeScheduleRequests } from './scheduleRequests';
@@ -871,7 +871,6 @@ silentWatch = new SilentWatch({
       console.log(`[silent] ${episode.agentId} ${episode.kind}: last report ${episode.lastCheckInAt ? `${Math.round((Date.now() - episode.lastCheckInAt) / 1000)}s ago` : 'never'}; ` +
         (t ? `transcript since: ${t.calls} calls to Claude, ${t.tools} tool runs` : 'no transcript'));
       if (noticeForOpened(episode, silentWatch?.list() ?? [])) silentNotice(episode);
-      if (!episode.isMichael) { try { phoneView.noteSilent(episode.agentId); } catch { /* phone view not set up yet */ } }
       if (!episode.isMichael) {
         silentNoteToMichael(`${name} isn't reporting to the app`,
           `${name}'s engine stopped reporting to the app, so the app can't check ${name}'s folders and tools. Until it reports again, ${name}'s new mail comes to you. Give ${name} no new cards; route the work to someone else or let it wait. The owner has a card on Needs you.`);
@@ -2096,7 +2095,6 @@ ptyManager.setExitHandler((id, exitCode, info) => {
           line: exitLine(info?.tail), at: Date.now()
         });
         // Ended by itself (an owner, Michael, phone or silent-watch stop never reaches this handler): the phone's stuck alert.
-        if (abnormal) { try { phoneView.noteEnded(dyingAgent); } catch { /* phone view not set up yet */ } }
         publishStopped();
       }
     }
@@ -6052,11 +6050,13 @@ const phoneView = setupPhone({
   wanted: () => readConfig().phoneView === true,
   setWanted: (on) => writeConfig({ phoneView: on }),
   officeName: () => readConfig().businessName ?? '',
-  floorSpots: () => readFloorSpots(),
-  moveCubicle: (spot, x, y) => setFloorSpot(spot, x, y),
   registry: () => (hive.enabled() ? Object.values(hive.registry().agents ?? {}) : []),
   tasks: () => (hive.enabled() ? (((ownerLedger(hive.tasks()) as { tasks?: unknown[] } | null)?.tasks) ?? []) : []),
-  dock: () => (hive.enabled() ? (hive.ownerConversationView(Date.now(), isOwnerDockMessage).items as Array<{ kind: string; id: string; text: string; at: string }>) : []),
+  asks: () => [
+    ...(readConfig().hireRequests ?? []).map((r) => ({ id: r.id, from: michaelName(), boss: true, why: r.reason, q: r.member ? `Can I hire ${r.member} as ${r.role}?` : `Can I hire a new ${r.role}?` })),
+    ...(readConfig().scheduleRequests ?? []).filter((r) => r.escalated).map((r) => ({ id: r.id, from: hive.registry().agents?.[r.agentId]?.name, why: r.escalation || r.reason, q: `Can I ${requestSummary(r, readConfig().missions ?? [])}?` }))
+  ],
+  decide: async (id, yes) => ((readConfig().hireRequests ?? []).some((r) => r.id === id) ? hireRequests.decide(id, yes) : decideScheduleRequest(id, yes)),
   answer: {
     knownIds: () => Object.keys(hive.registry().agents ?? {}),
     nameOf: (id) => hive.registry().agents?.[id]?.name ?? id,

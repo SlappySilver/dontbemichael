@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 Virtual Office (called Don't Be Michael until 0.10.0) keeps its own version line, starting at 0.0.1.
 
+## [0.12.0] (2026-12-31)
+
+### Changed
+- **The phone does one thing: answer your team.** One question at a time, with the answers under your thumb. Later puts one at the back. Michael's hire requests and the schedule changes he passes on to you are there too, with Approve and Decline.
+- **One notification switch**: you hear when someone asks, and nothing else.
+
+### Removed
+- The office picture, the task list and the chat with Michael on the phone. They stay on your PC, and less leaves it: the phone now gets only the open questions.
+
 ## [0.11.0] (2026-12-31)
 
 ### Added

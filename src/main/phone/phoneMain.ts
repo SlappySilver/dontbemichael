@@ -2,17 +2,17 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import qrcode from 'qrcode-generator';
 import type { IpcMain, WebContents } from 'electron';
-import type { PairedPhone, PhoneFloorResponse, PhoneSayResponse } from '../../shared/phoneApi';
+import type { PairedPhone } from '../../shared/phoneApi';
 import { PhoneServer, homeAddresses, readRelayConfig } from './phoneServer';
 import { PhoneRelay } from './phoneRelay';
-import { buildSnapshot, type LiveMember } from './phoneSnapshot';
+import { buildSnapshot, type PhoneAsk } from './phoneSnapshot';
 import { answerQuestion, type AnswerDeps } from './phoneAnswer';
 import { PhoneAlerts } from './phoneAlerts';
 
 /**
  * Hooks the Phone view into the app (Settings, the desktop window, the office
- * files). The phone never runs the office: it reads what the app has and hands
- * its messages and answers to the same paths the desktop's own screens use.
+ * files). The phone never runs the office: it reads what the team asks and hands
+ * the answers to the same paths the desktop's own screens use.
  */
 
 export interface PhoneMainDeps {
@@ -25,12 +25,11 @@ export interface PhoneMainDeps {
   wanted: () => boolean;
   setWanted: (on: boolean) => void;
   officeName: () => string;
-  /** The office's dragged cubicle spots, and the one place a phone's move is saved. */
-  floorSpots?: () => unknown;
-  moveCubicle?: (spot: string, x: number, y: number) => PhoneFloorResponse;
-  registry: () => Array<{ id: string; name: string; role?: string; isGod?: boolean; archived?: boolean; isAssistant?: boolean }>;
+  registry: () => Array<{ id: string; name: string; isGod?: boolean }>;
   tasks: () => unknown[];
-  dock: () => Array<{ kind: string; id: string; text: string; at: string }>;
+  /** The yes or no requests outside a card (a hire, a schedule), and the one place each is decided. */
+  asks: () => PhoneAsk[];
+  decide: (id: string, yes: boolean) => Promise<{ ok: boolean; error?: string }>;
   answer: Omit<AnswerDeps, 'tasks'>;
   /** Where to listen; this PC's home addresses unless a test says otherwise. */
   addresses?: () => string[];
@@ -40,19 +39,16 @@ export interface PhoneMainDeps {
 
 export interface PhoneStatus { on: boolean; running: boolean; hosts: string[]; port: number; phones: PairedPhone[]; error?: string; /** A relay is set up: phones can be paired for use away from home. */ away?: boolean; awayDown?: boolean }
 
-const SAY_WAIT_MS = 8000;
 /** How often the PC's own addresses are looked at again (another Wi-Fi, back from sleep). */
 const NETWORK_CHECK_MS = 15_000;
 
 /** How often the alerts look again: slow, and only while a phone is paired. */
 const ALERT_CHECK_MS = 10_000;
 
-export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop: () => void; noteEnded: (agentId: string) => void; noteSilent: (agentId: string) => void } {
-  let live: LiveMember[] | null = null;
+export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop: () => void } {
   let lastError: string | undefined;
-  const waiters = new Map<string, (r: PhoneSayResponse) => void>();
 
-  const alerts = new PhoneAlerts({ path: join(d.userData, 'phone-alerts.json'), registry: () => d.registry(), tasks: d.tasks, dock: d.dock });
+  const alerts = new PhoneAlerts({ path: join(d.userData, 'phone-alerts.json'), registry: d.registry, tasks: d.tasks, asks: d.asks });
   let alertTimer: NodeJS.Timeout | null = null;
   const server = new PhoneServer({
     alerts,
@@ -61,34 +57,21 @@ export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop
     addresses: d.addresses ?? (() => homeAddresses()),
     relay: () => readRelayConfig(join(d.userData, 'phone-relay.json')),
     onPhones: () => relay.sync(),
-    snapshot: () => buildSnapshot({ officeName: d.officeName(), live: d.window() ? live : null, windowOpen: !!d.window(), registry: d.registry(), tasks: d.tasks(), dock: d.dock(), floorSpots: d.floorSpots?.() }),
-    // The desktop window is the one place a message to Michael is queued and, when he is not running, starts him (the composer's own function).
-    say: (r) => new Promise<PhoneSayResponse>((resolve) => {
-      const wc = d.window();
-      if (!wc) return resolve({ ok: false, error: 'The office window is not open on the PC.' });
-      const t = setTimeout(() => { waiters.delete(r.id); resolve({ ok: false, error: 'The PC did not answer in time.' }); }, SAY_WAIT_MS);
-      waiters.set(r.id, (x) => { clearTimeout(t); waiters.delete(r.id); resolve(x); });
-      wc.send('phone:say', r);
-    }),
+    snapshot: () => buildSnapshot({ officeName: d.officeName(), registry: d.registry(), tasks: d.tasks(), asks: d.asks() }),
     answer: async (r) => {
+      if (r.questionId.startsWith('ask:')) {
+        const id = r.questionId.slice(4);
+        if (typeof r.yes !== 'boolean') return { ok: false, error: 'yes or no?' };
+        if (!d.asks().some((a) => a.id === id)) return { ok: true, already: true };
+        const x = await d.decide(id, r.yes);
+        // Sent again while the first one is still at work.
+        return x.error === 'not waiting' ? { ok: true, already: true } : x;
+      }
       const res = answerQuestion({ ...d.answer, tasks: d.tasks }, r);
       // The answer is Michael's mail: the window starts him if he is not up, as it does for a typed answer.
       if (res.ok && !res.already) { try { d.window()?.send('phone:answered'); } catch { /* window gone */ } }
       return res;
-    },
-    moveCubicle: async (r) => d.moveCubicle?.(r.spot, r.x, r.y) ?? { ok: false, error: 'The PC cannot move cubicles.' },
-    watching: (on) => { try { d.window()?.send('phone:wanted', on); } catch { /* window gone */ } }
-  });
-
-  d.ipcMain.on('phone:said', (_e, r: unknown) => {
-    const o = (r ?? {}) as { id?: unknown; ok?: unknown; error?: unknown };
-    if (typeof o.id === 'string') waiters.get(o.id)?.({ ok: o.ok === true, ...(typeof o.error === 'string' ? { error: o.error } : {}) });
-  });
-  d.ipcMain.on('phone:live', (_e, list: unknown) => {
-    if (!Array.isArray(list)) return;
-    live = list.slice(0, 60).filter((m): m is LiveMember => !!m && typeof m === 'object' && typeof (m as LiveMember).id === 'string').map((m) => ({
-      id: String(m.id), name: String(m.name ?? ''), role: String(m.role ?? ''), character: String(m.character ?? ''), status: String(m.status ?? ''), action: String(m.action ?? ''), isGod: m.isGod === true, paused: m.paused === true
-    }));
+    }
   });
 
   const relay = new PhoneRelay(server, () => readRelayConfig(join(d.userData, 'phone-relay.json')));
@@ -106,7 +89,7 @@ export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop
     await relay.start();
     if (server.hosts.join() !== before) relay.kick(); // another network: the away sockets start over
   };
-  const stop = (): void => { if (network) clearInterval(network); network = null; if (alertTimer) clearInterval(alertTimer); alertTimer = null; relay.stop(); server.stop(); live = null; lastError = undefined; };
+  const stop = (): void => { if (network) clearInterval(network); network = null; if (alertTimer) clearInterval(alertTimer); alertTimer = null; relay.stop(); server.stop(); lastError = undefined; };
 
   d.ipcMain.handle('phone:status', () => status());
   d.ipcMain.handle('phone:enable', async (_e, on: unknown) => {
@@ -134,5 +117,5 @@ export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop
     return { ok: true as const, svg: qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true }), url };
   });
   d.ipcMain.handle('phone:disconnect', (_e, id: unknown) => { if (typeof id === 'string') server.disconnect(id); return status(); });
-  return { start, stop, noteEnded: (id) => alerts.noteEnded(id), noteSilent: (id) => alerts.noteSilent(id) };
+  return { start, stop };
 }

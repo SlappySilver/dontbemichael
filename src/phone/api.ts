@@ -1,5 +1,5 @@
 /** The phone's link to the desktop app: pairing, live state through a fetch stream, and sending. Plain TypeScript, no React. */
-import { PHONE_API, type PhoneAnswerRequest, type PhoneAnswerResponse, type PhoneFloorResponse, type PhonePairResponse, type PhoneSayResponse, type PhoneSnapshot } from '@shared/phoneApi';
+import { PHONE_API, type PhoneAnswerRequest, type PhoneAnswerResponse, type PhonePairResponse, type PhoneSnapshot } from '@shared/phoneApi';
 
 const TOKEN_KEY = 'dbm.phone.token';
 const SILENT_MS = 45_000;
@@ -195,7 +195,7 @@ export class PhoneLink {
   private onData(data: string) {
     try {
       const j = JSON.parse(data) as Partial<PhoneSnapshot>;
-      if (j && Array.isArray(j.members) && Array.isArray(j.tasks)) { this.seen(j as PhoneSnapshot); return; }
+      if (j && Array.isArray(j.questions)) { this.seen(j as PhoneSnapshot); return; }
     } catch { /* not a snapshot */ }
     void this.refresh();
   }
@@ -210,7 +210,7 @@ export class PhoneLink {
 
   private async post<T>(path: string, body: unknown): Promise<T> {
     let r: Response | undefined;
-    // The line broke: nobody knows whether it arrived. The PC takes a message or an answer once, so it is sent again before the owner is told.
+    // The line broke: nobody knows whether it arrived. The PC takes an answer once, so it is sent again before the owner is told.
     for (const pause of [0, 1500, 4000]) {
       await new Promise((go) => setTimeout(go, pause));
       try { r = await pcFetch(path, { method: 'POST', headers: this.headers({ 'content-type': 'application/json' }), body: JSON.stringify(body) }); break; } catch { /* next try */ }
@@ -223,21 +223,8 @@ export class PhoneLink {
     return j;
   }
 
-  async say(id: string, text: string): Promise<PhoneSayResponse> {
-    const r = await this.post<PhoneSayResponse>(PHONE_API.say, { id, text });
-    if (r.ok) void this.refresh();
-    return r;
-  }
-
   async answer(req: PhoneAnswerRequest): Promise<PhoneAnswerResponse> {
     const r = await this.post<PhoneAnswerResponse>(PHONE_API.answer, req);
-    void this.refresh();
-    return r;
-  }
-
-  /** Ask the PC to move one cubicle (spot = its layout key, x/y = box top-left in grid units). ok:false = the PC refused; the floor then redraws from the snapshot. */
-  async moveCubicle(spot: string, x: number, y: number): Promise<PhoneFloorResponse> {
-    const r = await this.post<PhoneFloorResponse>(PHONE_API.floor, { spot, x, y });
     void this.refresh();
     return r;
   }

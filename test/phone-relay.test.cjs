@@ -74,19 +74,19 @@ function phoneClient(url, k, { wrongKey } = {}) {
 }
 
 function snapshotFor() {
-  return buildSnapshot({ officeName: 'Test Office', live: [], registry: [], tasks: [], dock: [] });
+  return buildSnapshot({ officeName: 'Test Office', registry: [], tasks: [] });
 }
 
 async function env(relayUrl, { relay = true, addresses = ['127.0.0.1'], dir: given } = {}) {
   const dir = given ?? fs.mkdtempSync(path.join(os.tmpdir(), 'phone-relay-test-'));
   if (!given) { fs.mkdirSync(path.join(dir, 'page')); fs.writeFileSync(path.join(dir, 'page', 'index.html'), '<html>page</html>'); fs.writeFileSync(path.join(dir, 'page', 'app.apk'), 'apk'); }
-  const said = [], answered = [], watching = [];
+  const answered = [];
   let pr = null;
   const cfg = relay ? { url: relayUrl, secret: SECRET } : null;
   const server = new PhoneServer({
     storePath: path.join(dir, 'phone.json'), pageDir: path.join(dir, 'page'), addresses: () => addresses,
-    snapshot: snapshotFor, say: async (r) => { said.push(r); return { ok: true }; },
-    answer: async (r) => { answered.push(r); return { ok: true }; }, moveCubicle: async () => ({ ok: true }), watching: (on) => watching.push(on),
+    snapshot: snapshotFor,
+    answer: async (r) => { answered.push(r); return { ok: true }; },
     relay: () => cfg, onPhones: () => pr?.sync(), pollMs: 40
   });
   pr = new PhoneRelay(server, () => cfg);
@@ -108,12 +108,12 @@ async function env(relayUrl, { relay = true, addresses = ['127.0.0.1'], dir: giv
     return { token, id, url, frag, code, photo, t: got.t, k: photo && got.t ? c.pairedKey(photo, token) : null };
   };
   const done = () => { pr.stop(); server.stop(); fs.rmSync(dir, { recursive: true, force: true }); };
-  return { dir, server, pr, said, answered, watching, local, pair, done };
+  return { dir, server, pr, answered, local, pair, done };
 }
 
 function suite(label, getUrl) {
   describe(label, () => {
-    test('page, state, say (once), answer', async () => {
+    test('page, state, answer; the calls the phone no longer has do not pass the relay', async () => {
       const e = await env(getUrl()); const ph = [];
       try {
         const a = await e.pair(); const p = phoneClient(getUrl(), a.k); ph.push(p);
@@ -123,13 +123,9 @@ function suite(label, getUrl) {
         assert.equal(st.status, 200); assert.equal(st.json.officeName, 'Test Office');
         assert.equal((await p.call({ method: 'GET', path: '/api/state' })).status, 401, 'no token: the server still says no');
         assert.equal((await p.call({ method: 'GET', path: '/api/state', auth: 'x'.repeat(43) })).status, 401, 'made-up token');
-        const say = await p.call({ method: 'POST', path: '/api/say', auth: a.token, body: JSON.stringify({ id: 'msg-12345678', text: 'hello' }) });
-        assert.equal(say.status, 200); assert.equal(e.said.length, 1);
-        await p.call({ method: 'POST', path: '/api/say', auth: a.token, body: JSON.stringify({ id: 'msg-12345678', text: 'hello' }) });
-        assert.equal(e.said.length, 1, 'the same id arrives once');
         const ans = await p.call({ method: 'POST', path: '/api/answer', auth: a.token, body: JSON.stringify({ questionId: 'task#1#abcdef12', pick: 0 }) });
         assert.equal(ans.status, 200); assert.equal(e.answered.length, 1);
-        assert.equal((await p.call({ method: 'POST', path: '/api/floor', auth: a.token, body: JSON.stringify({ spot: 'sales-a1', x: 3, y: -2 }) })).status, 200, 'moving a cubicle is on the relay allowlist');
+        for (const path of ['/api/say', '/api/floor']) assert.notEqual((await p.call({ method: 'POST', path, auth: a.token, body: '{}' })).status, 200, path);
         assert.equal((await p.call({ method: 'GET', path: '/api/alerts', auth: a.token })).status, 404, 'allowed through, and the server (notify owns the route) has none yet');
       } finally { ph.forEach((x) => x.close()); e.done(); }
     });
@@ -141,15 +137,15 @@ function suite(label, getUrl) {
         const s = await p.start({ method: 'GET', path: '/api/events', auth: a.token });
         await until(() => s.parts.length > 0, 4000, 'first snapshot');
         assert.equal(s.status, 200); assert.match(s.type, /event-stream/); assert.match(Buffer.concat(s.parts).toString(), /event: snapshot/);
-        await until(() => e.watching.at(-1) === true, 2000, 'server counts a watcher');
+        await until(() => e.server.clients.size > 0, 2000, 'server counts a watcher');
         p.stop(s);
-        await until(() => e.watching.at(-1) === false, 3000, 'server saw the stream go');
+        await until(() => e.server.clients.size === 0, 3000, 'server saw the stream go');
         const n = s.parts.length; await sleep(300); assert.equal(s.parts.length, n, 'nothing more after stop');
         // Closing the phone's socket also cuts a stream.
         const s2 = await p.start({ method: 'GET', path: '/api/events', auth: a.token });
-        await until(() => s2.parts.length > 0); await until(() => e.watching.at(-1) === true);
+        await until(() => s2.parts.length > 0); await until(() => e.server.clients.size > 0);
         p.close();
-        await until(() => e.watching.at(-1) === false, 3000, 'phone gone cuts the stream');
+        await until(() => e.server.clients.size === 0, 3000, 'phone gone cuts the stream');
       } finally { e.done(); }
     });
 
@@ -161,8 +157,8 @@ function suite(label, getUrl) {
         assert.equal((await p.call({ method: 'POST', path: '/api/pair', body: JSON.stringify({ code, name: 'x', relay: true }) })).status, 403);
         assert.equal(e.server.phones().length, 1, 'nobody paired');
         for (const [m, u] of [['GET', '/app.apk'], ['GET', '/phone.json'], ['GET', '/api/pair'], ['DELETE', '/api/state'], ['GET', '/api/state?x=1'], ['GET', '/api/alerts?after=../x'], ['GET', '/../x']]) assert.equal((await p.call({ method: m, path: u, auth: a.token })).status, 403, m + u);
-        assert.equal((await p.call({ method: 'POST', path: '/api/say', auth: a.token, body: 'x'.repeat(MAX_BODY + 1) })).status, 413);
-        assert.equal(e.said.length, 0);
+        assert.equal((await p.call({ method: 'POST', path: '/api/answer', auth: a.token, body: 'x'.repeat(MAX_BODY + 1) })).status, 413);
+        assert.equal(e.answered.length, 0);
         p.close();
       } finally { e.done(); }
     });

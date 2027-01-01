@@ -33,7 +33,7 @@ public class AlertRulesTest {
     }
 
     @Test public void bridgeJsonIsWhatThePageReads() {
-        assertEquals("{\"on\":true,\"question\":true,\"done\":false,\"stuck\":true,\"reply\":true,\"allowed\":false,\"sleepOk\":true}", AlertRules.choiceJson(true, true, false, true, true, false, true));
+        assertEquals("{\"on\":true,\"question\":true,\"allowed\":false,\"sleepOk\":true}", AlertRules.choiceJson(true, true, false, true));
     }
 
     private static String run(String... lines) {
@@ -54,9 +54,9 @@ public class AlertRulesTest {
     }
 
     @Test public void kindsAndPlacesAreFixed() {
-        assertTrue(AlertRules.has(AlertRules.KINDS, "stuck"));
+        assertTrue(AlertRules.has(AlertRules.KINDS, "question"));
         assertFalse(AlertRules.has(AlertRules.KINDS, "on"));
-        assertTrue(AlertRules.has(AlertRules.PLACES, "michael"));
+        assertTrue(AlertRules.has(AlertRules.PLACES, "questions"));
         assertFalse(AlertRules.has(AlertRules.PLACES, "notifications"));
     }
 

@@ -247,7 +247,7 @@
   },
   "phone": {
     "title": "Phone view",
-    "about": "See your office on your phone: who works on what, the task board and {{godName}}'s questions. You can message {{godName}} and answer from your phone. Only phones you pair here can connect.",
+    "about": "Answer your team from your phone: their questions, and {{godName}} asking to hire. Only phones you pair here can connect.",
     "aboutAway": "At home it stays on your home network. Use your own network for that: on a shared one, others could read along. Away from home it goes through your own relay, locked so the relay cannot read it.",
     "aboutHome": "It works while your phone is on your home network. Use it on your own home network only: on a shared one, others could read along.",
     "turnOn": "Turn on Phone view",
