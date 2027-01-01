@@ -4,7 +4,8 @@
  * Plain node:fs, no electron import, so it tests as a node module.
  */
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { writeFileAtomic } from './atomicFile';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import {
@@ -43,18 +44,10 @@ export function readOfficeRecord(home: string): OfficeRecord | null {
   }
 }
 
-/** Write the record: temp file then rename, so a crash never leaves half a file. */
+/** Write the record whole or not at all. */
 export function writeOfficeRecord(home: string, rec: OfficeRecord): void {
-  const p = officeRecordPath(home);
-  const tmp = `${p}.tmp`;
-  try {
-    mkdirSync(home, { recursive: true });
-    writeFileSync(tmp, JSON.stringify(rec, null, 2), 'utf8');
-    renameSync(tmp, p);
-  } catch (e) {
-    try { rmSync(tmp, { force: true }); } catch { /* noop */ }
-    throw e;
-  }
+  mkdirSync(home, { recursive: true });
+  writeFileAtomic(officeRecordPath(home), JSON.stringify(rec, null, 2), 0o644);
 }
 
 /**

@@ -186,7 +186,7 @@ test('the hook server passes on the usage limit, the reset times and finished tu
   const hive = new HiveManager(() => home);
   const inj = await hive.ensureAgent({ id: 'a1', name: 'Sales', provider: 'claude', cwd: home }, { cliVersion: '2.1.314' });
   const signals = [];
-  const server = new HookServer(hive, () => null, () => ({ notifications: false }), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, (s) => signals.push(s));
+  const server = new HookServer(hive, () => null, () => ({ notifications: false }), undefined, undefined, undefined, undefined, undefined, undefined, (s) => signals.push(s));
   const rl = { five_hour: { used_percentage: 23.5, resets_at: 1738425600 } };
 
   server.handle({ agent_id: 'a1', hook_event_name: 'Status', context_window: { total_input_tokens: 1, context_window_size: 200000 }, rate_limits: rl });
@@ -221,7 +221,7 @@ test('during a break nothing types into a Claude terminal, and schedules still r
   assert.doesNotMatch(index.slice(index.indexOf('function standupOnOfficeOpen('), index.indexOf('function migrateMissionOwners(')), /officeBreak|Break/, 'the launch standup runs as configured');
   assert.match(index, /if \(heldByBreak\(officeBreak\.view\(\), a\?\.provider\)\) continue;/);
   assert.match(index, /persist\.open\(\); \} catch[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*try \{ relabelPulseOffice\(\); \} catch[^\n]*\n[^\n]*\n\s*armOfficeBreak\(\);/);
-  assert.match(read('src/renderer/src/hooks/useHive.ts'), /if \(heldByBreak\(getOfficeBreak\(\), target\.provider\) && !next\.manual\) return \{ sent: false \};/);
+  assert.match(read('src/renderer/src/hooks/useHive.ts'), /if \(heldByBreak\(getOfficeBreak\(\), target\.provider\)\) return \{ sent: false \};/);
   // After a restart, the queue holds Claude terminals until main first says whether a saved break is on.
   assert.match(read('src/renderer/src/components/OfficeBreakNotice.tsx'), /return known \? view : \{ until: null, checking: false, reason: 'limit', again: false \};/);
   // Shown at the top of Needs you and in the top bar. The plan limit never
@@ -229,7 +229,7 @@ test('during a break nothing types into a Claude terminal, and schedules still r
   // The two cards that hold the office come first, together (owner, 2026-12-01).
   assert.match(read('src/renderer/src/components/AskMeTab.tsx'), /<OfficeBreakCard \/>\s*<EngineSetupCard status=\{engineCard \? engineSetup : null\} \/>\s*\{restFolded \? \(/);
   // The team upgrade chip is gone (docs/designs/team-upgrade-card.md): the break chip follows the update badge.
-  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /<UpdateBadge \/>\s*<OfficeBreakChip \/>/);
+  assert.match(read('src/renderer/src/shell/TopBar.tsx'), /<OfficeBreakChip \/>/);
   assert.match(read('src/renderer/src/shell/useNeedsYou.ts'), /if \(stopNeedsOwner\(merged\.stop\)\) feed = \{ \.\.\.feed, count: feed\.count \+ 1 \};/);
   assert.equal(stopNeedsOwner({ until: null, checking: false, reason: 'limit', again: false }), false, 'the plan limit never counts');
   for (const loc of ['en']) {
@@ -255,7 +255,7 @@ test('the hook passes on no credit and a sign in that stopped working; other err
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'a1', name: 'Sales', provider: 'claude', cwd: home });
   const signals = [];
-  const server = new HookServer(hive, () => null, () => ({ notifications: false }), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, (s) => signals.push(s));
+  const server = new HookServer(hive, () => null, () => ({ notifications: false }), undefined, undefined, undefined, undefined, undefined, undefined, (s) => signals.push(s));
   server.handle({ agent_id: 'a1', hook_event_name: 'StopFailure', error: 'billing_error', last_assistant_message: 'Credit balance is too low' });
   server.handle({ agent_id: 'a1', hook_event_name: 'StopFailure', error: 'authentication_failed', last_assistant_message: 'Login expired' });
   server.handle({ agent_id: 'a1', hook_event_name: 'StopFailure', error: 'server_error' });

@@ -2,7 +2,7 @@
  * What a member's terminal said on its way out (owner, 2026-10-30): a first
  * time owner's Michael exited at once on an option his Claude Code did not
  * know, and nothing outside his Work tab said so. The line is shown on the
- * owner's own screen only; the failure report carries the closed cause alone.
+ * owner's own screen only; the office log carries the closed cause alone.
  *
  * Plain TypeScript with no main or renderer imports, so the tests can run it.
  */
@@ -57,7 +57,7 @@ export function exitLine(tail: string | undefined): string | null {
   return why.length > 200 ? `${clipUnits(why, 199)}…` : why;
 }
 
-/** The closed cause a failure report may carry. */
+/** The closed cause the office log carries. */
 export function exitCause(tail: string | undefined): ExitCause {
   const text = plainLines(tail).slice(-LAST_LINES).join('\n').toLowerCase();
   if (/unknown option|unknown argument|unrecognized option|unexpected argument/.test(text)) return 'unknown-option';

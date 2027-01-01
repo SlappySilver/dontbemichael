@@ -76,9 +76,8 @@ test('the request stays Michael\'s open work until he replies, and is sent only 
   assert.match(read('src/preload/index.ts'), /hiveFirstTask: \(sourceCard: string \| undefined, agentId: string, name: string, edited\?: \{ ask: string; role\?: string; existing\?: boolean \}\)/);
 });
 
-test('both hire paths send the first task; a job description update does not', () => {
+test('a new hire gets its first task; a job description update does not', () => {
   // Value: protects=a hire from Add agent and the onboarding team both get their card, and an existing member never does, a retried first start does; fails_when=a path forgets it or an update offer sends one; why_new=new; seam=source pin
-  assert.match(read('src/renderer/src/components/AddAgentModal.tsx'), /void seedStarterJobs\(sourceCard, id\);[\s\S]{0,600}else if \(sourceCard && chosenJob\?\.source === 'card'\) void window\.cth\.hiveFirstTask\(sourceCard, id, name\.trim\(\)\)/);
   assert.match(read('src/renderer/src/hooks/useHive.ts'), /await seedStarterJobs\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id\)[\s\S]{0,500}if \(retry \|\| !reg\?\.agents\?\.\[id\]\) \{\s*const sent = await window\.cth\.hiveFirstTask\(`\$\{cardPack\.businessType\}\/\$\{id\}`, id, name\)/);
   assert.doesNotMatch(read('src/renderer/src/shell/workStyleOffers.ts'), /hiveFirstTask/);
 });
@@ -168,12 +167,6 @@ test('a bare First task section ends at the old packs\' bare headings, a typed F
   const s = W.firstTaskSection("The job\nSort mail.\n\nFirst task\nFind the suppliers.\n\nNeeds the owner's approval\nRefunds.");
   assert.equal(s.body, 'Find the suppliers.');
   assert.equal(s.without, "The job\nSort mail.\n\nNeeds the owner's approval\nRefunds.");
-  const add = read('src/renderer/src/components/AddAgentModal.tsx');
-  // One-time work the owner describes comes back from the rewrite on its own
-  // (work-style-change-request.md, finding 4) and becomes a card.
-  assert.match(add, /if \(ok\.oneTimeTask\) \{ const task = ok\.oneTimeTask; setHireTask\(\(t\) => \(t\.trim\(\) \? `\$\{t\}\\n\$\{task\}` : task\)\); \}/, 'each applied change adds its one-time work');
-  assert.match(add, /const typedFirstTask = hireTask\.trim\(\)\.slice\(0, FIRST_TASK_EDITED_MAX\);/);
-  assert.match(add, /if \(typedFirstTask\) void sendTypedFirstTask\(sourceCard, id, name\.trim\(\), \{ ask: typedFirstTask, role: title\.trim\(\), existing: false \}\);/);
   const edit = read('src/renderer/src/components/EditAgentModal.tsx');
   assert.match(edit, /if \(ok\.oneTimeTask && !agent\.isGod\) \{\s*void sendTypedFirstTask\(cur\.sourceCard, agent\.id, cur\.name, \{ ask: ok\.oneTimeTask\.slice\(0, FIRST_TASK_EDITED_MAX\), role: title, existing: true \}\);/);
   const main = read('src/main/index.ts');

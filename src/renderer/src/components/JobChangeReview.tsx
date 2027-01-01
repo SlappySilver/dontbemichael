@@ -197,11 +197,7 @@ export function JobChangeReview(p: JobChangeReviewProps) {
       typed: typed.trim(), extras: more, answers, requestId,
       ...(expl ? { explanation: expl, teammates: [...named.current.values()] } : {})
     }).catch((e: unknown): ReviseResult => {
-      // A run that failed in this window never reaches the office log, so it
-      // is reported from here (owner, 2026-11-13: a Ryan update card failed
-      // on every try and nothing was logged or reported).
-      // A run stopped or replaced meanwhile is nobody's failure.
-      if (e instanceof Error && runId.current === requestId) { try { window.cth.reportFailure?.({ kind: 'renderer-error', name: e.name, stack: e.stack ?? '' }); } catch { /* best-effort */ } }
+      console.error('[work style] the run failed in this window', e);
       return { kind: 'error', reason: 'failed' };
     });
     off?.();

@@ -139,7 +139,7 @@ test('ordinary fragmented frame retains existing one-request behavior', async (t
 
   assert.equal(result.didClose, true);
   assert.deepEqual(routed, [{ ...payload, agent_id: 'a1' }], 'the frame now names its authenticated sender');
-  assert.equal(result.response, '{}');
+  assert.equal(result.response, '{}\n');
 });
 
 test('oversized incomplete frame is rejected without routing a payload', async (t) => {
@@ -167,7 +167,7 @@ test('payload exactly at the byte limit is accepted', async (t) => {
   assert.equal(result.didClose, true);
   assert.equal(routed.length, 1);
   assert.equal(routed[0].message.length > 0, true);
-  assert.equal(result.response, '{}');
+  assert.equal(result.response, '{}\n');
 });
 
 test('a bare null frame is normalized to an object payload', async (t) => {
@@ -176,7 +176,7 @@ test('a bare null frame is normalized to an object payload', async (t) => {
   const result = await sendChunks(sock, [Buffer.from('null\n', 'utf8')], 0, 400);
 
   assert.equal(result.didClose, true, 'server left the connection open on a null frame');
-  assert.equal(result.response, '{}');
+  assert.equal(result.response, '{}\n');
   // The frame becomes an empty object, then the sender check names it by its
   // secret's owner (the stub's 'a1').
   assert.deepEqual(routed, [{ agent_id: 'a1' }], 'a non-object JSON frame must reach handle() as an empty object');
@@ -192,7 +192,7 @@ test('a frame that makes the gate throw still answers and closes', async (t) => 
   const result = await sendChunks(sock, [Buffer.from('null\n', 'utf8')], 0, 400);
 
   assert.equal(result.didClose, true, 'a throwing gate left the connection open');
-  assert.equal(result.response, '{}');
+  assert.equal(result.response, '{}\n');
 });
 
 test('payload one byte above the limit is rejected', async (t) => {

@@ -2,7 +2,7 @@
 
 /**
  * Nothing in the app, its build, or this repo's GitHub setup points at the
- * upstream munder-difflin project (owner, 2026-09-24): not updates, not
+ * upstream munder-difflin project (owner, 2026-09-24) or at Don't Be Michael's own copy: not updates, not
  * fetched content, not links, not the URL scheme its website uses, not its
  * funding page. Credit for the fork stays in README.md, which is not scanned.
  */
@@ -15,7 +15,7 @@ const loadTs = require('./load-ts.cjs');
 
 const root = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-const UPSTREAM = /chaitanyagiri|munderdiffl\.in|girichaitanya|munderdifflinfund|discord\.gg\/SEDzP5ZPk5/i;
+const UPSTREAM = /chaitanyagiri|munderdiffl\.in|girichaitanya|agentvivekkumar\/|munderdifflinfund|discord\.gg\/SEDzP5ZPk5/i;
 
 function files(dir) {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
@@ -28,7 +28,7 @@ function files(dir) {
 test('no file the app ships or builds from points upstream', () => {
   const scanned = [
     ...files('src'), ...files('resources'), ...files('scripts'), ...files('tools'), ...files('.github'),
-    'electron-builder.yml', 'electron.vite.config.ts', 'package.json', 'SECURITY.md', 'CONTRIBUTING.md'
+    'electron-builder.yml', 'electron.vite.config.ts', 'package.json', 'SECURITY.md', 'TELEMETRY.md'
   ];
   assert.ok(scanned.length > 300, `sanity: ${scanned.length} files`);
   for (const f of scanned) {
@@ -37,34 +37,24 @@ test('no file the app ships or builds from points upstream', () => {
   }
 });
 
-test('updates come from this repo, with installers named for this app', () => {
-  const { REPO, installerUrl } = loadTs('src/shared/updateState.ts');
-  assert.equal(REPO, 'agentvivekkumar/dontbemichael');
-  assert.equal(installerUrl('1.0.0', 'darwin', 'arm64'),
-    'https://github.com/agentvivekkumar/dontbemichael/releases/download/v1.0.0/Virtual-Office-1.0.0-mac-universal.dmg', 'Mac releases ship one universal dmg');
-  assert.match(read('src/main/updater.ts'), /import \{[^}]*\bREPO\b[^}]*\} from '\.\.\/shared\/updateState';/, 'one REPO, shared');
-  const builder = read('electron-builder.yml');
-  assert.match(builder, /^publish: null\r?$/m, 'the package carries no update address');
-  // The file names the build produces are the ones installerUrl() links to.
-  for (const name of ['Virtual-Office-${version}-mac-${arch}.${ext}', 'Virtual-Office-${version}-win-x64-setup.exe', 'Virtual-Office-${version}-linux-x86_64.AppImage']) {
-    assert.ok(builder.includes(`artifactName: ${name}`), name);
+test('nothing the app fetches, opens or is built from leads to the original makers\' copy', () => {
+  // Value: protects=the model list, What's new and Report a problem are this copy's own; fails_when=an address of the original project comes back anywhere in the app
+  const files = ['src', 'resources'].flatMap((d) => fs.readdirSync(path.join(root, d), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && /\.(tsx?|cjs|json|md|html)$/.test(e.name)).map((e) => path.join(e.parentPath ?? e.path, e.name)));
+  assert.ok(files.length > 300, 'the whole app was read');
+  const hits = [...files, path.join(root, 'electron-builder.yml')].filter((f) => /github(usercontent)?\.com\/(agentvivekkumar|munderdifflin)|vivekkumar\.ai|austinasianchamber/i.test(fs.readFileSync(f, 'utf8')));
+  assert.deepEqual(hits.map((f) => path.relative(root, f)), []);
+  const { REPO_URL, REPO_BRANCH } = loadTs('src/shared/version.ts');
+  assert.equal(REPO_URL, 'https://github.com/SlappySilver/dontbemichael');
+  assert.ok(loadTs('src/main/modelCatalog.ts').CATALOG_URL.endsWith(`/${REPO_BRANCH}/docs/model-catalog.json`));
+  assert.ok(fs.existsSync(path.join(root, 'docs/model-catalog.json')), 'the file it fetches is in the repo');
+  assert.match(read('electron-builder.yml'), /^publish: null\r?$/m, 'the package carries no update address');
+});
+
+test('the phone app and the page it shows call the program by its own name', () => {
+  // Value: protects=an owner whose PC is out of reach is told to open a program that exists; fails_when=an old name comes back on a phone screen
+  for (const f of [...files('android/app/src/main'), ...files('src/phone')].concat('android/app/src/main/java/com/dontbemichael/phone/MainActivity.java')) {
+    assert.doesNotMatch(read(f), /Don('|’|\\u2019)t Be Michael/, f);
   }
-});
-
-test('fetched content comes from this repo', () => {
-  assert.match(read('src/main/hero.ts'), /raw\.githubusercontent\.com\/agentvivekkumar\/dontbemichael\/main\/docs\/hero\.json/);
-  assert.match(read('src/main/modelCatalog.ts'), /raw\.githubusercontent\.com\/agentvivekkumar\/dontbemichael\/main\/docs\/model-catalog\.json/);
-  assert.ok(fs.existsSync(path.join(root, 'docs/hero.json')) && fs.existsSync(path.join(root, 'docs/model-catalog.json')));
-});
-
-test('the app registers its own URL scheme, not the one upstream\'s website links to', () => {
-  const main = read('src/main/index.ts');
-  assert.doesNotMatch(main, /setAsDefaultProtocolClient\('munderdifflin'/);
-  // One constant, used everywhere the scheme appears.
-  assert.equal(loadTs('src/shared/appName.ts').APP_URL_SCHEME, 'dontbemichael');
-  assert.match(main, /setAsDefaultProtocolClient\(APP_URL_SCHEME/);
-  assert.doesNotMatch(main + read('src/shared/hire.ts'), /'dontbemichael(:|:\/\/)?'/);
-  assert.match(read('electron-builder.yml'), /schemes:\n\s+- dontbemichael\n/);
-  const { parseHireDeepLink } = loadTs('src/shared/hire.ts');
-  assert.equal(parseHireDeepLink('munderdifflin://hire?src=https://example.com/a.hire.json'), null);
+  assert.match(read('android/app/src/main/java/com/dontbemichael/phone/MainActivity.java'), /on with Virtual Office open/);
 });

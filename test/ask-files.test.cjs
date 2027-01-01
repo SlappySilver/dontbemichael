@@ -14,7 +14,7 @@ const os = require('node:os');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
-const { askFilePaths, isFileSpan, kindOf, fileTitle, OPEN_EXTENSIONS } = loadTs('src/shared/askFiles.ts');
+const { isFileSpan, kindOf, fileTitle, OPEN_EXTENSIONS } = loadTs('src/shared/askFiles.ts');
 const { askFileVerdict, askFileRootsFor, resolveAskFileRoots } = loadTs('src/main/fs.ts');
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 
@@ -27,40 +27,11 @@ test('only code spans with a known file ending are files; money, emails and doma
     assert.equal(isFileSpan(s), false, s);
   }
   const q = '**Review the checklist.** It is `Quality/Cleanup checklist.md`: `29` merges, `$1,687.50` paid, mail `ops@example.com`.\n\n```\ncat `skip.md`\n```\nAgain: `Quality/Cleanup checklist.md` and `Sales/Forecast.xlsx`.';
-  assert.deepEqual(askFilePaths(q), ['Quality/Cleanup checklist.md', 'Sales/Forecast.xlsx'], 'in order, each once, nothing from a code fence');
   assert.equal(kindOf('a.MD'), 'markdown');
   assert.equal(kindOf('a.xls'), 'excel');
   assert.equal(kindOf('a.zip'), 'file');
   assert.equal(fileTitle('Quality/Cleanup checklist for owner.md'), 'Cleanup checklist for owner');
   assert.equal(OPEN_EXTENSIONS.has('xls'), false, 'old Excel can carry macros: shown, never opened (eng R2)');
-});
-
-test('a Markdown link to a file is a chip when its path has spaces or the link has a title', () => {
-  // Value: protects=links into an office folder named after the business become chips; fails_when=a space or a title drops the link; why_new=the link pattern stopped at the first space, then the link was blanked; seam=none
-  assert.deepEqual(askFilePaths('See [the report](</Users/me/Harbor & Pine/Q3 report.md>) please'), ['/Users/me/Harbor & Pine/Q3 report.md']);
-  assert.deepEqual(askFilePaths('See [r](/Users/me/Biz/report.md "Q3 numbers")'), ['/Users/me/Biz/report.md']);
-  assert.deepEqual(askFilePaths('See [r](<C:/Harbor & Pine/Q3 report.xlsx> "Q3")'), ['C:/Harbor & Pine/Q3 report.xlsx']);
-  assert.deepEqual(askFilePaths("See [r](/Users/me/Biz/report.md 'Q3') and [s](/Users/me/Biz/sheet.csv (Q3))"), ['/Users/me/Biz/report.md', '/Users/me/Biz/sheet.csv'], 'single quoted and parenthesised titles');
-  assert.deepEqual(askFilePaths('See [r](</Users/me/Biz/Q3 (final)/report.md>)'), ['/Users/me/Biz/Q3 (final)/report.md'], 'a ) inside the target leaves no tail behind');
-  assert.deepEqual(askFilePaths('See [r](/Users/me/a.md "draft (old) /Users/me/b.md")'), ['/Users/me/a.md'], 'a path inside a title is not a file');
-  assert.deepEqual(askFilePaths('See [r](/Users/me/Biz/report.md) and [site](https://example.com/a.md)'), ['/Users/me/Biz/report.md'], 'plain links unchanged, URLs stay links');
-});
-
-test('Markdown link destinations keep balanced and escaped parentheses', () => {
-  const question = 'See [first](/Users/me/Q3(final(v2))/report.md "review") and '
-    + '[again](/Users/me/Q3(final(v2))/report.md) then '
-    + '[escaped](/Users/me/Q3\\(final\\)/notes.md) and '
-    + '[space](</Users/me/Harbor & Pine/Q3 (final)/report.md> "draft /Users/me/not-a-file.md") '
-    + 'but not [site](https://example.com/Q3(final)/report.md).';
-  assert.deepEqual(askFilePaths(question), [
-    '/Users/me/Q3(final(v2))/report.md',
-    '/Users/me/Q3(final)/notes.md',
-    '/Users/me/Harbor & Pine/Q3 (final)/report.md'
-  ]);
-});
-
-test('a Markdown link title may start on the next line', () => {
-  assert.deepEqual(askFilePaths('See [report](/Users/me/report.md\n "Q3")'), ['/Users/me/report.md']);
 });
 
 test('main opens only allowlisted documents inside the roots, judged on the canonical path', async (t) => {
@@ -199,7 +170,6 @@ test('a file named without its ending opens from its chip when the office holds 
   const A = loadTs('src/shared/askFiles.ts');
   const { askFileByName } = loadTs('src/main/fs.ts');
   const q = '**Dwight needs two decisions.** The follow up draft is in the Sales folder as `First contact follow up draft 2026-10-19`. It costs `$1,200` for `IQM`; write to `ann@example.com`.\n```\n`not a file`\n```';
-  assert.deepEqual(askFilePaths(q), [], 'as written, no ending: this is the bug the owner saw');
   assert.deepEqual(A.askFileNames(q), ['First contact follow up draft 2026-10-19', 'IQM'], 'amounts, addresses and fenced code are never looked up');
 
   // The real path: Windows CI's temp folder comes back in its short 8.3 form (RUNNER~1).
@@ -226,7 +196,6 @@ test('a file named without its ending opens from its chip when the office holds 
   assert.equal(await askFileByName(path.join(outside, 'Secret'), roots), null, 'a full path outside the office is not opened either');
 
   const shown = A.withNamedFiles(q, { 'First contact follow up draft 2026-10-19': found.path, 'not a file': '/nope' });
-  assert.deepEqual(askFilePaths(shown), [found.path], 'the found name draws as its file chip');
   assert.match(shown, /```\n`not a file`\n```/, 'fenced code is left as written');
 });
 
@@ -283,7 +252,6 @@ test('a link to a full path with spaces and no angle brackets still opens the fi
   const { bracketSpacedPathLinks } = loadTs('src/shared/askFiles.ts');
   const card = 'Fill in the [certificate form](/Users/me/Dropbox/Admin_Erin/Email attachments/Compliance Certification.pdf) with Moblize.it LLC.';
   assert.equal(bracketSpacedPathLinks(card), 'Fill in the [certificate form](</Users/me/Dropbox/Admin_Erin/Email attachments/Compliance Certification.pdf>) with Moblize.it LLC.');
-  assert.deepEqual(askFilePaths(card), ['/Users/me/Dropbox/Admin_Erin/Email attachments/Compliance Certification.pdf']);
   assert.equal(bracketSpacedPathLinks('[r](C:\\Shared Files\\Q3 report.xlsx)'), '[r](<C:\\Shared Files\\Q3 report.xlsx>)');
   // A home path, as agents often print it, and two links on one line each get their own brackets.
   assert.equal(bracketSpacedPathLinks('[plan](~/Documents/Q3 notes/plan v2.md) and [r](/Users/me/Q3 report.pdf)'), '[plan](<~/Documents/Q3 notes/plan v2.md>) and [r](</Users/me/Q3 report.pdf>)');

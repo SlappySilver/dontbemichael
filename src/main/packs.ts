@@ -18,7 +18,7 @@
  * files valid so this path stays theoretical for bundled packs.
  *
  * Electron is imported ONLY for the path lookup, behind an injectable seam, so
- * the loader can be unit-tested under plain node like `integrationBroker.ts` is.
+ * the loader can be unit-tested under plain node like `broker.ts` is.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';

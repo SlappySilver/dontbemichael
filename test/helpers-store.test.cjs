@@ -8,7 +8,7 @@ const loadTs = require('./load-ts.cjs');
 
 const { agentModel, validateHookEvent } = loadTs('src/shared/hookEvents.ts');
 const { helperFromEvent, useHelpers, clearStoppedManagers } = loadTs('src/renderer/src/store/helpers.ts');
-const { helperSpots, MAX_HELPER_SEATS, SLOTS: SLOTS_FOR_TEST } = loadTs('src/renderer/src/scene/studio/layout.ts');
+
 
 const pre = (o) => ({ agentId: 'mccool', event: 'PreToolUse', tool: 'Agent', toolUseId: 't1', detail: 'scout: read the plan', model: 'haiku', ...o });
 const reset = () => useHelpers.setState({ helpers: [] });
@@ -72,46 +72,6 @@ test('an async helper stays on the floor past its launch result, the batch and t
   assert.equal(useHelpers.getState().helpers.length, 0);
   assert.equal(validateHookEvent({ event: 'PostToolUse', background: true }), true);
   assert.equal(validateHookEvent({ event: 'PostToolUse', background: 'yes' }), false);
-});
-
-test('helper spots: seats inside the manager\'s own cubicle, off every other cubicle and open card, for 0/1/6/9 helpers beside 1, 4 and 9 pods', () => {
-  const { helperObstacles, helperBox, helperClear } = loadTs('src/renderer/src/scene/studio/layout.ts');
-  const { STAGE_W, STAGE_H } = loadTs('src/renderer/src/scene/studio/iso.ts');
-  const hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
-  let seated = 0;
-  for (const open of [true, false]) for (const n of [1, 4, 9]) {
-    const pods = SLOTS_FOR_TEST.slice(0, n).map((slot, i) => ({ slot, members: i % 2 ? 4 : 1, open }));
-    for (let self = 0; self < n; self++) {
-      const walls = helperObstacles(pods, self); // every other pod's cubicle and every open card
-      for (const count of [0, 1, 6, 9]) {
-        const r = helperSpots(pods, self, count);
-        const tag = `${n} pods (cards ${open ? 'open' : 'closed'}), pod ${self}, ${count} helpers`;
-        assert.equal(r.at.length, r.shown, tag);
-        assert.ok(r.shown <= Math.min(count, MAX_HELPER_SEATS), tag);
-        assert.equal(r.shown, Math.min(count, MAX_HELPER_SEATS), tag); // a cubicle always has eight seats
-        seated += r.shown;
-        for (const [x, y] of r.at) {
-          const b = helperBox(x, y);
-          assert.ok(helperClear(x, y, walls), `${tag}: desk at ${x},${y} in another cubicle or under a card`);
-          assert.ok(!walls.cards.some((w) => hit(b, w)), `${tag}: desk under a card`);
-          assert.ok(b.l >= 0 && b.r <= STAGE_W && b.t >= 0 && b.b <= STAGE_H, `${tag}: desk off the stage`);
-        }
-        r.at.forEach((p, i) => r.at.slice(i + 1).forEach((q) => assert.ok(Math.abs(p[0] - q[0]) >= 64 || Math.abs(p[1] - q[1]) >= 38, `${tag}: two desks on one spot`)));
-      }
-    }
-  }
-  assert.ok(seated > 100, `desks do get seated (${seated})`); // a layout that seats nobody would pass the overlap checks
-  // All managers at once: no two managers' desks share a spot, and every desk still clears the walls.
-  const { helperLayouts } = loadTs('src/renderer/src/scene/studio/layout.ts');
-  for (const n of [4, 9]) {
-    const pods = SLOTS_FOR_TEST.slice(0, n).map((slot) => ({ slot, members: 1, open: true }));
-    const lays = helperLayouts(pods, pods.map(() => 9));
-    const all = lays.flatMap((l) => l.at);
-    assert.equal(all.length, n * MAX_HELPER_SEATS);
-    all.forEach((p, i) => all.slice(i + 1).forEach((q) => assert.ok(Math.abs(p[0] - q[0]) >= 64 || Math.abs(p[1] - q[1]) >= 38, `${n} pods: two desks on one spot`)));
-    lays.forEach((l, self) => { const walls = helperObstacles(pods, self); l.at.forEach(([x, y]) => assert.ok(helperClear(x, y, walls), `${n} pods: a desk in another cubicle or under a card`)); });
-  }
-  assert.equal(helperSpots([{ slot: SLOTS_FOR_TEST[0], members: 1, open: false }], 0, 0).shown, 0);
 });
 
 test('the hive feeds the store: Agent start, its own end (done, failed or batch), the manager\'s Stop or his leaving', () => {

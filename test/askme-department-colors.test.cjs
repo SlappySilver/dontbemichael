@@ -164,7 +164,7 @@ test('the board wires the filter, the washes and the focus rules', () => {
 
 test('hidden list cards stay mounted and draw nothing, whatever their own layout', () => {
   // Value: protects=eng W1: inline display flex beats the hidden attribute; fails_when=a card kind goes back to the hidden attribute or drops the none branch; why_new=new; seam=source pin; no_claim=real rendering
-  for (const f of ['ScheduleRequestCards', 'WorkStyleUpdateCards', 'MailProposalCards']) {
+  for (const f of ['ScheduleRequestCards', 'WorkStyleUpdateCards']) {
     const src = read(`src/renderer/src/components/${f}.tsx`);
     assert.match(src, /style=\{foldCardStyle\(f\.open, hide\)\}/, f);
     assert.doesNotMatch(src, /lk\?\.fill|lk\?\.ring/, `${f}: stays white`);
@@ -187,21 +187,20 @@ test('the new words exist in every language, with no dashes', () => {
   }
 });
 
-test('mail, schedule and Work style cards fold under the board\'s one open card rule', () => {
+test('schedule and Work style cards fold under the board\'s one open card rule', () => {
   // Value: protects=the owner's 2026-11-05 ask (fold them like questions) and edits surviving a fold; fails_when=a card kind loses its header, unmounts its body when folded, or opens apart from the board's rule; why_new=new behavior; seam=source pin; no_claim=the look and real clicks (source check only)
   const fold = read('src/renderer/src/components/AskCardFold.tsx');
   assert.match(fold, /role="button"\s+tabIndex=\{0\}\s+aria-expanded=\{open\}/);
   assert.match(fold, /if \(e\.key === 'Enter' \|\| e\.key === ' '\)/);
   assert.match(fold, /<div onFocusCapture=\{pin\} style=\{\{ display: open \? 'flex' : 'none'/, 'folded bodies stay mounted');
   assert.match(fold, /className="cth-askme-chevron"/);
-  for (const f of ['ScheduleRequestCards', 'WorkStyleUpdateCards', 'MailProposalCards']) {
+  for (const f of ['ScheduleRequestCards', 'WorkStyleUpdateCards']) {
     const src = read(`src/renderer/src/components/${f}.tsx`);
     assert.match(src, /<FoldHeader open=\{f\.open\} toggle=\{f\.toggle\}/, f);
     assert.match(src, /<FoldBody open=\{f\.open\} pin=\{f\.pin\}>/, f);
     assert.match(src, /className=\{foldCardClass\(f\.open\)\}/, f);
   }
-  assert.match(read('src/renderer/src/components/MailProposalCards.tsx'), /summary=\{<>\{t\('askMe\.mailTo', \{ to: isolate\(p\.to\) \}\)\}<br \/>\{subject\}\{kept\.length > 0 && <><br \/>\{t\('askMe\.mailFilesCount', \{ count: kept\.length \}\)\}<\/>\}<\/>\}/, 'folded mail shows the recipient and subject, and the file count when files go with it (agent-attach-files.md)');
   const ask = read('src/renderer/src/components/AskMeTab.tsx');
-  for (const k of ['schedule:', 'offer:', 'mail:']) assert.ok(ask.includes(`fold={foldFor('${k}')}`), k);
+  for (const k of ['schedule:', 'offer:']) assert.ok(ask.includes(`fold={foldFor('${k}')}`), k);
   assert.match(ask, /toggle: \(\) => setOpenId\(openKey === key \? null : key\), pin: \(\) => setOpenId\(key\)/);
 });

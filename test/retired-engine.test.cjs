@@ -102,18 +102,6 @@ test('Claude Code, Codex and Gemini members are left exactly as they are', () =>
   for (const id of ['claude', 'codex', 'gemini']) assert.equal(P.onRetiredEngine(undefined, id), false, `Michael on ${id}`);
 });
 
-test('a hire link may name Claude Code or Codex, never a removed engine', () => {
-  // Value: protects=a shared hire link cannot set a member up on a removed engine; fails_when=a removed id or the agy alias is accepted again, or claude and codex stop being accepted; why_new=owner 2026-11-11; seam=pure; no_claim=the import preview
-  const { validateHireManifest, HIRE_SPEC_V1 } = loadTs('src/shared/hire.ts');
-  const hire = (provider) => validateHireManifest({ spec: HIRE_SPEC_V1, name: 'Helper', provider });
-  for (const provider of ['claude', 'codex']) assert.equal(hire(provider).manifest?.provider, provider, provider);
-  for (const provider of ['antigravity', 'agy', 'cursor', 'custom']) {
-    const r = hire(provider);
-    assert.equal(r.ok, false, provider);
-    assert.ok(r.errors.some((e) => e === '"provider" must be one of claude, codex'), provider);
-  }
-});
-
 test('every saved roster slice and Michael\'s settings go through the move', () => {
   // Value: protects=the move happens wherever a saved member or Michael is loaded; fails_when=a slice (live, stopped, archived) or the config read skips it; why_new=owner 2026-11-11; seam=source pins; no_claim=a rendered office
   const store = read('src/renderer/src/store/store.ts');

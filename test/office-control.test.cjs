@@ -404,8 +404,29 @@ test('a start that put no terminal up leaves nobody counted as running; one whos
   assert.match(src, /const res = ptyManager\.spawn\(opts, owner\);\s*if \(!res\.ok\) startFailed\(opts\);/);
   const body = /function startFailed\(opts: AgentSpawnOptions\): void (\{[\s\S]*?\n\})/.exec(src)[1];
   const down = [];
-  const startFailed = (live, id) => new Function('ptyManager', 'teardownPty', 'opts', body)({ list: () => live.map((x) => ({ id: x })) }, (x, o) => down.push([x, o]), { id });
+  const startFailed = (live, id) => new Function('ptyManager', 'teardownPty', 'opts', body)({ list: () => live.map((x) => ({ id: x })) }, (x) => down.push(x), { id });
   startFailed(['pty-jim'], 'pty-pam');
   startFailed(['pty-pam'], 'pty-pam');
-  assert.deepEqual(down, [['pty-pam', { keepWorktree: true }]]);
+  assert.deepEqual(down, ['pty-pam']);
+});
+
+test('one stop for Michael, the owner and the safety watch: the terminal ends and the window hears it', () => {
+  // Value: protects=a member the safety watch stopped leaves the floor; fails_when=a stop ends the terminal without telling the window
+  const src = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../src/main/index.ts'), 'utf8').replace(/\r\n/g, '\n');
+  const body = /\nfunction stopMember\(id: string\): void (\{[\s\S]*?\n\})\n/.exec(src)[1];
+  const did = [];
+  const note = (n) => (...a) => { did.push([n, ...a]); return { ok: true }; };
+  new Function('ptyForAgent', 'ptyManager', 'teardownPty', 'claudeBlocked', 'control', 'liveWebContents', 'id', body)(
+    (id) => `pty-${id}`, { kill: note('kill') }, note('teardown'), { delete: note('unblock') }, { resume: note('resume') }, () => ({ send: note('send') }), 'pam');
+  assert.deepEqual(did, [['kill', 'pty-pam'], ['teardown', 'pty-pam'], ['unblock', 'pty-pam'], ['resume', 'pam'], ['send', 'office:stopped', { id: 'pam' }]]);
+  assert.match(src, /\n  stop: stopMember,/);
+  assert.match(src, /d\.action === 'stop'\) \{\n\s+try \{ stopMember\(d\.state\.agentId\); \}/);
+});
+
+test('a member stopped while its engine installs does not start by itself later; a start that fails after one says so', () => {
+  // Value: protects=a stop stays a stop; fails_when=the planned start outlives the terminal, or its error is dropped
+  const src = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../src/main/index.ts'), 'utf8').replace(/\r\n/g, '\n');
+  const down = /\nfunction teardownPty\(id: string\): void (\{[\s\S]*?\n\})\n/.exec(src)[1];
+  assert.match(down, /pendingInstallRelaunch\.delete\(id\);/);
+  assert.match(src, /noAutoInstall: true \}, pending\.owner\)\n\s+\.then\(\(r\) => \{ if \(!r\.ok\) failed\(r\.error\); \}/);
 });

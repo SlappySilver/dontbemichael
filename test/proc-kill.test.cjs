@@ -2,15 +2,15 @@
 /**
  * procKill tests — prove the PID-release hardening works on a REAL process
  * tree. Self-contained, no framework — run with `node test/proc-kill.test.cjs`
- * (mirrors test/breaker.test.cjs). POSIX-only assertions (the Windows path is
- * `taskkill /T /F`, exercised in CI on a Windows runner if ever added); on
- * win32 this file exits 0 after a smoke import.
+ * (mirrors test/breaker.test.cjs). On Windows one check: what the
+ * parent started ends with it. The rest is POSIX.
  *
  * Scenario mirroring the leak: a session leader that IGNORES SIGHUP (like a
  * wedged TUI) with a live child of its own. A bare pty kill() leaves both
- * running forever; ensureKilled() must reap the whole group.
+ * running forever; endTree() must reap the whole group.
  */
 
+require('./scratch.cjs');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -24,11 +24,24 @@ const js = ts.transpileModule(fs.readFileSync(SRC, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
 }).outputText;
 fs.writeFileSync(path.join(out, 'procKill.js'), js, 'utf8');
-const { isAlive, hardKillTree, ensureKilled, groupMembers, shouldSweep } = require(path.join(out, 'procKill.js'));
+const { isAlive, hardKillTree, endTree, groupMembers, shouldSweep } = require(path.join(out, 'procKill.js'));
 
 if (process.platform === 'win32') {
-  console.log('  ok  (win32: smoke import only — POSIX group semantics not applicable)');
-  process.exit(0);
+  // What a member started on its own (a server in the background) ends with it.
+  // Value: protects=a stop leaves no server behind; fails_when=the parent is closed before its tree is looked up
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const parent = spawn(process.execPath, ['-e', `const c=require('child_process').spawn(process.execPath,['-e','setInterval(()=>{},1e3)'],{detached:true,windowsHide:true,stdio:'ignore'});console.log(c.pid);setInterval(()=>{},1e3)`], { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
+  parent.stdout.once('data', (d) => {
+    const kid = Number(String(d));
+    endTree(parent.pid, () => parent.kill());
+    setTimeout(() => {
+      const left = [parent.pid, kid].filter(alive);
+      for (const p of left) process.kill(p);
+      console.log(left.length ? 'FAIL  still running after the stop' : '  ok  a stop ends what the member started, on Windows too');
+      process.exit(left.length ? 1 : 0);
+    }, 500);
+  });
+  return;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,21 +96,19 @@ async function test(name, fn) {
     hardKillTree(pid); // cleanup
   });
 
-  await test('ensureKilled escalates after the grace and releases every PID', async () => {
+  await test('endTree escalates after the grace and releases every PID', async () => {
     const pid = spawnStubbornTree();
     await sleep(200);
-    try { process.kill(pid, 'SIGHUP'); } catch { /* noop */ } // the polite kill that gets ignored
-    ensureKilled(pid, 400);
+    endTree(pid, () => process.kill(pid, 'SIGHUP'), 400); // the polite kill gets ignored
     await sleep(1200);
     assert.ok(!isAlive(pid), 'leader must be gone after escalation');
     assert.deepEqual(groupPids(pid), [], 'no survivors in the group');
   });
 
-  await test('ensureKilled tolerates bad pids', async () => {
-    ensureKilled(undefined);
-    ensureKilled(-5);
-    ensureKilled(0);
-    ensureKilled(1.5);
+  await test('endTree tolerates bad pids', async () => {
+    let closed = 0;
+    for (const pid of [undefined, -5, 0, 1.5]) endTree(pid, () => { closed++; });
+    assert.equal(closed, 4, 'still closed politely');
   });
 
   await test('shouldSweep: sweeps survivors, skips recycled or empty groups, sweeps blind on ps failure', async () => {
@@ -121,7 +132,7 @@ async function test(name, fn) {
     hardKillTree(pid); // cleanup
   });
 
-  await test('ensureKilled never group-kills a stranger group that inherited the pgid (T1007)', async () => {
+  await test('endTree never group-kills a stranger group that inherited the pgid (T1007)', async () => {
     // Deterministic pid reuse cannot be forced, so prove the guard at its seam:
     // a snapshot of tree A (then fully killed) against the live membership of an
     // unrelated tree B must refuse the sweep.

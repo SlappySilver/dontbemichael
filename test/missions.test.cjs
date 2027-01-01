@@ -16,7 +16,6 @@ const { scheduledRunBody, relayRunBody } = loadTs('src/shared/scheduleMessage.ts
 
 const HOUR = 3_600_000;
 const at = (y, m, d, h = 0, min = 0) => new Date(Date.UTC(y, m - 1, d, h, min)).getTime();
-const ctx = { standupId: 'ops-standup', standupFiredThisLaunch: true };
 const mk = (over = {}) => ({ id: 'm1', label: 'Triage the inbox', intervalMs: HOUR, to: 'pam', body: '', enabled: true, ...over });
 
 /* ─────────────────────────── ownership ─────────────────────────── */
@@ -60,41 +59,35 @@ test('migrateMissions is idempotent', () => {
 /* ────────────────── scheduler regression contract (D6) ────────────────── */
 
 test('armPlan: disabled never arms', () => {
-  assert.deepEqual(M.armPlan(mk({ enabled: false }), 0, ctx), { type: 'skip' });
+  assert.deepEqual(M.armPlan(mk({ enabled: false }), 0), { type: 'skip' });
 });
 
 test('armPlan: no interval and no weekly never arms', () => {
-  assert.deepEqual(M.armPlan(mk({ intervalMs: 0 }), 0, ctx), { type: 'skip' });
+  assert.deepEqual(M.armPlan(mk({ intervalMs: 0 }), 0), { type: 'skip' });
 });
 
 test('armPlan: heartbeat arms its own adaptive timer, even with a weekly value', () => {
-  assert.deepEqual(M.armPlan(mk({ kind: 'heartbeat', weekly: { days: [1], minute: 540 } }), 0, ctx), { type: 'heartbeat' });
+  assert.deepEqual(M.armPlan(mk({ kind: 'heartbeat', weekly: { days: [1], minute: 540 } }), 0), { type: 'heartbeat' });
 });
 
 test('armPlan: interval honors lastFiredAt', () => {
   const now = 10 * HOUR;
-  assert.deepEqual(M.armPlan(mk({ lastFiredAt: now - 20 * 60_000 }), now, ctx), { type: 'interval', firstDelayMs: 40 * 60_000, everyMs: HOUR });
-  assert.equal(M.armPlan(mk({ lastFiredAt: now - 3 * HOUR }), now, ctx).firstDelayMs, 0, 'overdue fires now');
-  assert.equal(M.armPlan(mk(), now, ctx).firstDelayMs, 0, 'never fired fires now');
-});
-
-test('armPlan: the standup waits a full interval until the office opens', () => {
-  const standup = mk({ id: 'ops-standup', to: 'god', lastFiredAt: 0 });
-  assert.equal(M.armPlan(standup, 10 * HOUR, { ...ctx, standupFiredThisLaunch: false }).firstDelayMs, HOUR);
-  assert.equal(M.armPlan(standup, 10 * HOUR, ctx).firstDelayMs, 0);
+  assert.deepEqual(M.armPlan(mk({ lastFiredAt: now - 20 * 60_000 }), now), { type: 'interval', firstDelayMs: 40 * 60_000, everyMs: HOUR });
+  assert.equal(M.armPlan(mk({ lastFiredAt: now - 3 * HOUR }), now).firstDelayMs, 0, 'overdue fires now');
+  assert.equal(M.armPlan(mk(), now).firstDelayMs, 0, 'never fired fires now');
 });
 
 test('armPlan: weekly waits for the next slot', () => {
   const monday9 = { days: [1], minute: 540 };
   const now = at(2026, 9, 21, 8, 0); // a Monday, 08:00
-  assert.deepEqual(M.armPlan(mk({ weekly: monday9 }), now, ctx), { type: 'weekly', weekly: monday9, firstDelayMs: HOUR });
+  assert.deepEqual(M.armPlan(mk({ weekly: monday9 }), now), { type: 'weekly', weekly: monday9, firstDelayMs: HOUR });
 });
 
 test('armPlan: weekly catches up a slot missed within the window, once', () => {
   const monday9 = { days: [1], minute: 540 };
   const now = at(2026, 9, 21, 9, 30);
-  assert.equal(M.armPlan(mk({ weekly: monday9 }), now, ctx).firstDelayMs, 0, 'missed 30m ago: fire now');
-  const done = M.armPlan(mk({ weekly: monday9, lastFiredAt: at(2026, 9, 21, 9, 0) }), now, ctx);
+  assert.equal(M.armPlan(mk({ weekly: monday9 }), now).firstDelayMs, 0, 'missed 30m ago: fire now');
+  const done = M.armPlan(mk({ weekly: monday9, lastFiredAt: at(2026, 9, 21, 9, 0) }), now);
   assert.ok(done.firstDelayMs > 6 * 24 * HOUR, 'already ran: wait for next week');
 });
 
@@ -167,14 +160,14 @@ test('a new job waits for its next slot instead of running one that passed befor
   const now = TUE(18, 2);
   const added = M.upsertMission([], mk({ id: 'n', weekly: weekdaysAt(17) }), now)[0];
   assert.equal(added.scheduledSince, now);
-  assert.equal(M.armPlan(added, now, ctx).firstDelayMs, at(2026, 10, 14, 17, 0) - now, 'tomorrow 17:00');
+  assert.equal(M.armPlan(added, now).firstDelayMs, at(2026, 10, 14, 17, 0) - now, 'tomorrow 17:00');
 });
 
 test('a new job with several "when" lines waits too', () => {
   const now = TUE(18, 2);
   const times = [{ kind: 'at', days: [1, 2, 3, 4, 5], minute: 17 * 60 }, { kind: 'at', days: [0, 6], minute: 14 * 60 }];
   const added = M.upsertMission([], mk({ id: 'n', times }), now)[0];
-  assert.equal(M.armPlan(added, now, ctx).firstDelayMs, at(2026, 10, 14, 17, 0) - now);
+  assert.equal(M.armPlan(added, now).firstDelayMs, at(2026, 10, 14, 17, 0) - now);
 });
 
 test('moving a job that ran today to a slot that has passed does not run it twice', () => {
@@ -182,27 +175,27 @@ test('moving a job that ran today to a slot that has passed does not run it twic
   const now = TUE(10);
   const moved = M.upsertMission([ran], { ...ran, weekly: weekdaysAt(9, 30) }, now)[0];
   assert.equal(moved.scheduledSince, now);
-  assert.equal(M.armPlan(moved, now, ctx).firstDelayMs, at(2026, 10, 14, 9, 30) - now);
+  assert.equal(M.armPlan(moved, now).firstDelayMs, at(2026, 10, 14, 9, 30) - now);
 });
 
 test('turning a job back on does not run the slot that passed while it was off', () => {
   const paused = mk({ id: 'a', enabled: false, weekly: weekdaysAt(9), lastFiredAt: TUE(9) - 24 * HOUR });
   const now = TUE(14, 30);
   const resumed = M.setMissionEnabled([paused], 'a', true, now)[0];
-  assert.equal(M.armPlan(resumed, now, ctx).firstDelayMs, at(2026, 10, 14, 9, 0) - now);
+  assert.equal(M.armPlan(resumed, now).firstDelayMs, at(2026, 10, 14, 9, 0) - now);
   const viaEdit = M.upsertMission([paused], { ...paused, enabled: true }, now)[0];
-  assert.equal(M.armPlan(viaEdit, now, ctx).firstDelayMs, at(2026, 10, 14, 9, 0) - now);
+  assert.equal(M.armPlan(viaEdit, now).firstDelayMs, at(2026, 10, 14, 9, 0) - now);
 });
 
 test('an approved add or resume from an agent waits for the next slot too', () => {
   const now = TUE(18, 2);
   const add = M.buildScheduleRequest('pam', { op: 'add', label: 'Chase invoices', when: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], at: '17:00' }, focus: 'Unpaid ones' }, [], 'god', 0, 'r', 'why').request;
   const added = M.applyScheduleRequest(add, [], 'new1', now).missions[0];
-  assert.equal(M.armPlan(added, now, ctx).firstDelayMs, at(2026, 10, 14, 17, 0) - now);
+  assert.equal(M.armPlan(added, now).firstDelayMs, at(2026, 10, 14, 17, 0) - now);
   const paused = [mk({ enabled: false, weekly: weekdaysAt(9) })];
   const resume = M.buildScheduleRequest('pam', { op: 'resume', id: 'm1' }, paused, 'god', 0, 'r', 'why').request;
   const resumed = M.applyScheduleRequest(resume, paused, 'x', TUE(14, 30)).missions[0];
-  assert.equal(M.armPlan(resumed, TUE(14, 30), ctx).firstDelayMs, at(2026, 10, 14, 9, 0) - TUE(14, 30));
+  assert.equal(M.armPlan(resumed, TUE(14, 30)).firstDelayMs, at(2026, 10, 14, 9, 0) - TUE(14, 30));
 });
 
 test('a rename or focus edit keeps when the times were set, and a client cannot move it', () => {
@@ -223,7 +216,7 @@ test('an approved change of times from an agent counts as new times', () => {
   const now = TUE(10);
   const retimed = M.applyScheduleRequest(req({ op: 'update', id: 'm1', when: { days: ['tue'], at: '09:30' } }), list, 'x', now).missions[0];
   assert.equal(retimed.scheduledSince, now);
-  assert.equal(M.armPlan(retimed, now, ctx).firstDelayMs, at(2026, 10, 20, 9, 30) - now, 'next Tuesday 09:30');
+  assert.equal(M.armPlan(retimed, now).firstDelayMs, at(2026, 10, 20, 9, 30) - now, 'next Tuesday 09:30');
   const refocused = M.applyScheduleRequest(req({ op: 'update', id: 'm1', focus: 'Only the big ones' }), list, 'x', now).missions[0];
   assert.equal(refocused.scheduledSince, since, 'a focus change keeps its times');
 });
@@ -231,7 +224,7 @@ test('an approved change of times from an agent counts as new times', () => {
 test('a slot missed while the app was closed still runs once', () => {
   // Set yesterday, app closed through today's 09:00, opened at 09:30.
   const job = mk({ id: 'a', weekly: weekdaysAt(9), scheduledSince: TUE(8) - 24 * HOUR, lastFiredAt: TUE(9) - 24 * HOUR });
-  assert.equal(M.armPlan(job, TUE(9, 30), ctx).firstDelayMs, 0);
+  assert.equal(M.armPlan(job, TUE(9, 30)).firstDelayMs, 0);
   assert.equal(M.catchUpFloor(job), TUE(9) - 24 * HOUR, 'the later of the last run and when the times were set');
   assert.equal(M.catchUpFloor(mk()), 0, 'a row from before this existed keeps the old rule');
 });
@@ -318,7 +311,7 @@ test('armPlan: an hourly job closed overnight fires once on opening, never once 
   const H = 3_600_000;
   const closedAt = Date.UTC(2026, 8, 27, 2, 0);            // 9:00 pm Central
   const openedAt = closedAt + 10 * H + 15 * 60_000;        // 7:15 am next day
-  const plan = M.armPlan(mk({ id: 'check-mail', intervalMs: H, lastFiredAt: closedAt }), openedAt, { standupId: 'ops-standup', standupFiredThisLaunch: false });
+  const plan = M.armPlan(mk({ id: 'check-mail', intervalMs: H, lastFiredAt: closedAt }), openedAt);
   assert.equal(plan.type, 'interval');
   assert.equal(plan.firstDelayMs, 0, 'one catch-up run at 7:15');
   assert.equal(plan.everyMs, H, 'then every hour from 7:15, with no backlog of the ten missed runs');
@@ -374,4 +367,24 @@ test('armHeartbeat takes every wait from the clamped helpers', () => {
   assert.match(body, /setTimeout\(beat, heartbeatFirstDelayMs\(base, m\.lastFiredAt, Date\.now\(\)\)\)/);
   assert.match(body, /setTimeout\(beat, next\)/);
   assert.doesNotMatch(body, /base \* 2\.5|base \/ 4/, 'no unclamped arithmetic left in main');
+});
+
+test('a last run in the future (the clock was set back) never makes a job wait longer than its interval', () => {
+  // Value: protects=an interval job and the heartbeat keep running after the clock is corrected (run 3, 2027-01-01); fails_when=the wait is counted from a time still to come
+  const now = 10 * HOUR;
+  const job = mk({ lastFiredAt: now + 365 * 24 * HOUR });
+  assert.equal(M.armPlan(job, now).firstDelayMs, HOUR);
+  assert.equal(M.nextRunAt(job, now), now + HOUR, 'the row says the same');
+  assert.equal(M.heartbeatFirstDelayMs(HOUR, now + 365 * 24 * HOUR, now), HOUR);
+});
+
+test('an interval job switched on again waits its interval; a new one and one missed while closed run now', () => {
+  // Value: protects=switching a job on never starts it by surprise; fails_when=the time it was paused counts as a missed run
+  const now = 1000 * HOUR;
+  const paused = mk({ enabled: false, lastFiredAt: now - 168 * HOUR });
+  const on = M.setMissionEnabled([paused], paused.id, true, now)[0];
+  assert.equal(M.armPlan(on, now).firstDelayMs, HOUR);
+  assert.equal(M.nextRunAt(on, now), now + HOUR);
+  assert.equal(M.armPlan(mk({ scheduledSince: now }), now).firstDelayMs, 0);
+  assert.equal(M.armPlan(mk({ lastFiredAt: now - 5 * HOUR, scheduledSince: now - 50 * HOUR }), now).firstDelayMs, 0);
 });

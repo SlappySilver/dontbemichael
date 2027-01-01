@@ -11,7 +11,6 @@
  *   view ─ pulse:undo / pulse:dismiss
  *   view ─ pulse:held(fromMs, toMs) ─► held() ─► private/held.jsonl rows (the held tile's list)
  *   view ─ pulse:checked(fromMs, toMs, way) ─► checked() ─► private/checked.jsonl rows (questions and answers lists)
- *   view ─ pulse:organized(fromMs, toMs, agentId?) ─► organized() ─► private/organized.jsonl rows (the emails organized list)
  */
 import type Database from 'better-sqlite3';
 import type { ScheduledMission } from '../shared/missions';
@@ -26,7 +25,6 @@ import { METER_LOOKBACK_MS, planCostFor, planRate, scaleSnapshot, usdPerMeterPoi
 import { countFromDay, learnedNotes, learning, type AddedNote, type LearnedNote, type NoteFact } from '../shared/teamLearning';
 import { parseHeld, type HeldRow } from '../shared/heldRecord';
 import { parseChecked, type CheckedList, type CheckedRow } from '../shared/checkedRecord';
-import { parseOrganized, type OrganizedList, type OrganizedRow } from '../shared/organizedRecord';
 import { countFor, foundationsPulse, replayFoundations, type FoundationEvent, type FoundationJob, type FoundationsPulse } from '../shared/foundations';
 import type { TelemetryStore } from './telemetryStore';
 import type { TelemetryProcessor } from './telemetryProcessor';
@@ -55,8 +53,6 @@ export interface PulseDeps {
   readHeld?: () => string;
   /** private/checked.jsonl, the lists of what the check let through or stopped. */
   readChecked?: () => string | Promise<string>;
-  /** The private organized mail record (organizedRecord.ts); '' when there is none. */
-  readOrganized?: () => string | Promise<string>;
   now?: () => number;
   /** Each member's job, for Company foundations (office-foundations.md). */
   memberJobs?: () => Record<string, FoundationJob[]>;
@@ -80,10 +76,6 @@ export function earliest(all: Advice[]): Advice[] {
   const weight = (a: Advice): number => a.evidence.runs ?? (a.evidence.decisions ?? 0) + (a.evidence.reopens ?? 0);
   return [...all].sort((a, b) => weight(b) - weight(a)).slice(0, EARLY_MAX);
 }
-
-/** The case study invitation's row in telemetry_dismissed, and its day count (D7). */
-export const CASE_STUDY_INVITE = 'case-study-invite';
-export const CASE_STUDY_INVITE_DAYS = 30;
 
 interface MeasureSource {
   now: number;
@@ -234,7 +226,7 @@ export class PulseService {
       const kept = keptAsIs(m.agentId, decisions, cards, early ? Math.ceil(MIN_DECISIONS * early.scale) : undefined);
       return {
         agentId: m.agentId, provider: m.provider, model: m.model, isGod: m.agentId === godId,
-        pieces: mine.reduce((s, x) => s + x.emails + x.sent + x.tasks + x.checks, 0),
+        pieces: mine.reduce((s, x) => s + x.tasks + x.checks, 0),
         mailDecisions: decisions.filter((x) => x.agentId === m.agentId && x.decision !== 'cancelled').length,
         keptShare: kept.share, keptDecisions: kept.decisions, kept: kept.kept,
         reopens: reopensSince(m.agentId, cards, since),
@@ -316,8 +308,7 @@ export class PulseService {
       ...(price && rate === null ? { planLearning: true } : {}),
       compare: prev ? { snapshot: prev.snapshot, keptSafe: prev.keptSafe } : null,
       compareReady,
-      compareFrom: readyFrom,
-      caseStudyInvite: this.caseStudyInvite(office)
+      compareFrom: readyFrom
     };
   }
 
@@ -338,16 +329,6 @@ export class PulseService {
     // The first kept row says from when words are kept (design DD4).
     const since = all.reduce<number | null>((m, r) => (m === null || r.at < m ? r.at : m), null);
     return { rows: all.filter((r) => r.at >= fromMs && r.at <= toMs).sort((a, b) => b.at - a.at), since };
-  }
-
-  /** The emails organized in a span, newest first, all members or one (owner,
-   *  2026-10-21). Throws when the record can't be read, so the list says so. */
-  async organized(fromMs: number, toMs: number, agentId?: string): Promise<OrganizedList> {
-    const text = (await this.d.readOrganized?.()) ?? '';
-    const all = text.split('\n').map(parseOrganized).filter((r): r is OrganizedRow => !!r);
-    // The first kept row says from when emails are named.
-    const since = all.reduce<number | null>((m, r) => (m === null || r.at < m ? r.at : m), null);
-    return { rows: all.filter((r) => r.at >= fromMs && r.at <= toMs && (!agentId || r.agentId === agentId)).sort((a, b) => b.at - a.at), since };
   }
 
   private planPrice(): PlanPrice | null {
@@ -384,12 +365,11 @@ export class PulseService {
   }
 
   /** One span measured the way Pulse shows it: the tiles, and on a plan the
-   *  dollars scaled to the plan (Compare and the case study use it too). */
+   *  dollars scaled to the plan (Compare uses it too). */
   private measureRange(office: string, period: Period, r: DayRange, src: MeasureSource): { snapshot: PulseSnapshot; keptSafe: KeptSafe; periodCost: number; payPerUse: number } {
     const { now, days, cards, decisions, asks, ids, gapDays, running, godId, price, rate } = src;
     const raw = pulseSnapshot({
       period, now, range: r, days, cards, decisions, asks, members: ids, gapDays, running,
-      sentAsWritten: decisions.filter((x) => x.decision === 'approve' && x.at >= r.fromMs && x.at <= r.toMs).length,
       ...(godId ? { michael: { agentId: godId, ...this.d.processor.michaelCounts(office, godId, r.fromMs, r.toMs) } } : {})
     });
     // Never more than the whole plan for the days so far.
@@ -400,66 +380,6 @@ export class PulseService {
       periodCost,
       payPerUse: raw.totalUsd
     };
-  }
-
-  /**
-   * The case study's figures for a span (docs/designs/case-study.md, eng A6):
-   * Pulse's own measure, plan scaled spend included, and the office's running
-   * hours per local day (D18). Running points are already split at local
-   * midnight and stamped inside their day (telemetryStore.add), so each sums
-   * by its own day. Null with no office or store.
-   */
-  caseStudyFigures(r: DayRange): { snapshot: PulseSnapshot; days: Array<{ day: string; ms: number; awayMs: number }> } | null {
-    const office = this.d.office();
-    const db = this.d.db();
-    if (!office || !db) return null;
-    const billing = this.d.billing();
-    const price = billing === 'account' ? this.planPrice() : null;
-    const src: MeasureSource = {
-      now: this.now(),
-      days: this.d.processor.days(office, r.from),
-      cards: this.d.processor.cards(office, r.fromMs),
-      decisions: this.d.processor.decisions(office, r.fromMs),
-      asks: this.asks(),
-      ids: this.d.members().map((m) => m.id),
-      gapDays: this.d.store.failureDays(office),
-      running: this.d.processor.running(office, r.fromMs),
-      godId: this.d.godId(),
-      price,
-      rate: price ? this.planRate(office, price) : null
-    };
-    const { snapshot } = this.measureRange(office, 'this-month', r, src);
-    const byDay = new Map<string, { ms: number; awayMs: number }>();
-    for (let t = r.fromMs; dayKey(t) <= r.to; t += 86_400_000) if (!byDay.has(dayKey(t))) byDay.set(dayKey(t), { ms: 0, awayMs: 0 });
-    for (const p of src.running.points) {
-      if (p.ts < r.fromMs || p.ts > r.toMs) continue;
-      const d = byDay.get(dayKey(p.ts));
-      if (d) { d.ms += p.ms; d.awayMs += p.awayMs; }
-    }
-    return { snapshot, days: [...byDay].map(([day, v]) => ({ day, ...v })) };
-  }
-
-  /** The case study invitation (D7): once the office has 30 distinct days
-   *  with an outcome, until dismissed or sent. Kept in the Pulse store per
-   *  office, never in office.json, which is rewritten from the config (eng A1). */
-  caseStudyInvite(office: string): boolean {
-    const db = this.d.db();
-    if (!db) return false;
-    try {
-      if (db.prepare('SELECT 1 FROM telemetry_dismissed WHERE office = ? AND advice_id = ?').get(office, CASE_STUDY_INVITE)) return false;
-      const row = db.prepare('SELECT COUNT(DISTINCT day) AS n FROM telemetry_daily WHERE office = ? AND emails + sent + tasks + checks > 0').get(office) as { n: number } | undefined;
-      return (row?.n ?? 0) >= CASE_STUDY_INVITE_DAYS;
-    } catch { return false; }
-  }
-
-  /** Dismissed or sent: the invitation never shows again for this office. */
-  caseStudyInviteDone(): boolean {
-    const office = this.d.office();
-    const db = this.d.db();
-    if (!office || !db) return false;
-    db.prepare(`INSERT INTO telemetry_dismissed (office, advice_id, band, at) VALUES (?, ?, 0, ?)
-      ON CONFLICT(office, advice_id) DO UPDATE SET at = excluded.at`).run(office, CASE_STUDY_INVITE, this.now());
-    return true;
   }
 
   /** Learning for the period and, with Compare, the span before. */

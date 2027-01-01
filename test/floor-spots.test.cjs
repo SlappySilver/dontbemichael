@@ -57,8 +57,6 @@ test('floorSpots is a business setting, so each office keeps its own', () => {
   move.setFloorSpot('sales-x', 9, 9);
   config.writeConfig({ harnessHome: a });
   assert.deepEqual(move.readFloorSpots()['sales-x'], { x: 4, y: 5 });
-  assert.deepEqual(move.resetFloorSpot('sales-x'), { ok: true });
-  assert.deepEqual(move.readFloorSpots(), { 'it-y': { x: -1, y: 0 } });
   assert.ok(bId);
 });
 
@@ -67,7 +65,6 @@ test('bad moves are refused and change nothing; the 65th cubicle is refused', ()
   file.ensureOfficeId(home);
   fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify({ harnessHome: home }));
   for (const [s, x, y] of [['', 1, 1], ['a', 1.5, 1], ['a', 1, 'x'], ['a', 1e9, 1], [5, 1, 1]]) assert.equal(move.setFloorSpot(s, x, y).ok, false);
-  assert.equal(move.resetFloorSpot('').ok, false);
   assert.deepEqual(move.readFloorSpots(), {});
   for (let i = 0; i < 64; i++) assert.equal(move.setFloorSpot('k' + i, i, i).ok, true);
   assert.equal(move.setFloorSpot('k64', 0, 0).ok, false);

@@ -478,10 +478,6 @@ export function OnboardingWizard({ preview, add }: OnboardingWizardProps) {
         // Research starts with the team when picked; a new office never gets
         // the update card (design review D10).
         research: { on: researchPicked, notice: false },
-        // Nor the Claude connectors update card: a new office never had its
-        // agents reach every connector, so nothing was turned off (owner,
-        // 2026-10-30: a first time owner got "Claude connectors are now off").
-        connectorsMigrated: true,
         registeredRepos: finishPlan.folders,
         autoMode,
         godProvider,

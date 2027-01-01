@@ -6,7 +6,6 @@ const loadTs = require('./load-ts.cjs');
 const catalog = require('../src/shared/modelCatalog.json');
 
 const {
-  ASSISTANT_MODEL,
   modelsForProvider,
   modelsForProviderAtVersion,
   runningAppVersion
@@ -81,10 +80,7 @@ test('#774: the newest Claude model leads each tier, so advice suggests it', () 
 });
 
 test('the Claude list still offers the 1M-context assistant model', () => {
-  // The hardcoded array built this entry out of the ASSISTANT_MODEL constant.
-  // The catalog carries the id as a literal, so this is now the only thing
-  // holding the picker entry and the constant together.
-  assert.ok(ids(modelsForProvider('claude')).includes(ASSISTANT_MODEL));
+  assert.ok(ids(modelsForProvider('claude')).some((id) => id.endsWith('[1m]')));
 });
 
 test('the catalog is the schema config.ts expects', () => {

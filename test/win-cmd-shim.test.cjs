@@ -163,7 +163,7 @@ test('the win32 branch is genuinely platform-gated', () => {
   // Proves the macOS/Linux spawn path is untouched: on any non-win32 host the shim
   // probe short-circuits before it ever looks at the filesystem.
   const mgr = new PtyManager();
-  const probe = mgr['resolveWindowsShimSpawn'].bind(mgr);
+  const probe = (p) => { const r = mgr['windowsShimSpawn'](p); return 'refused' in r ? null : r; };
   if (process.platform === 'win32') return; // the guard under test is the negative one
   assert.equal(probe(SHIM), null);
   assert.equal(probe(`${NPM_DIR}\\opencode`), null);
@@ -372,54 +372,3 @@ test('an interpreter-less shim pointing at a NON-executable is still refused', (
   assert.equal(parseNpmCmdShim('C:\\npm\\opencode.cmd', odd), null);
 });
 
-test('the lossy fallback report says why the shim could not be read, as a fixed word (issue 781)', () => {
-  // Value: protects=a Windows cmd.exe fallback report names the decoder's reason, so the next one can be fixed; fails_when=a refusal path returns no reason, or the reason stops matching the report schema; why_new=issue 781 arrived as bare "multiline" with no frames and nothing to act on; seam=process.platform, fs.existsSync/statSync/readFileSync and spawnSync (where)
-  const fs = require('node:fs');
-  const cp = require('node:child_process');
-  const { validateReport } = loadTs('src/shared/failureReport.ts');
-  const DIR = 'C:\\Users\\Sam\\AppData\\Roaming\\npm';
-  const EXE = `${DIR}\\node_modules\\pkg\\bin\\tool.exe`;
-  const JS = `${NPM_DIR}\\node_modules\\opencode-ai\\bin\\opencode.js`;
-  const DIRECT = `"%dp0%\\node_modules\\pkg\\bin\\tool.exe"   %*\r\n`;
-  let files = {};
-  let whereNode = '';
-  const real = { platform: Object.getOwnPropertyDescriptor(process, 'platform'), exists: fs.existsSync, stat: fs.statSync, read: fs.readFileSync, spawn: cp.spawnSync };
-  const env = ['APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'ProgramFiles'].map((k) => [k, process.env[k]]);
-  Object.defineProperty(process, 'platform', { value: 'win32' });
-  for (const [k] of env) process.env[k] = 'C:\\nowhere';
-  fs.existsSync = (p) => p in files;
-  fs.statSync = (p) => ({ isFile: () => true, size: (files[p] ?? '').length });
-  fs.readFileSync = (p) => files[p];
-  cp.spawnSync = (cmd, args) => ({ stdout: cmd === 'where' && args[0] === 'node' ? whereNode : '', status: 0 });
-  try {
-    const why = (resolved) => {
-      const r = new PtyManager()['windowsShimSpawn'](resolved);
-      return 'refused' in r ? r.refused : 'ok';
-    };
-    files = {};
-    assert.equal(why(`${DIR}\\claude.ps1`), 'not-a-shim');
-    files = { [`${DIR}\\x.cmd`]: 'echo hello %*' };
-    assert.equal(why(`${DIR}\\x.cmd`), 'unknown-shape');
-    files = { [`${DIR}\\tool.cmd`]: DIRECT };
-    assert.equal(why(`${DIR}\\tool.cmd`), 'target-missing');
-    files = { [`${DIR}\\tool.cmd`]: DIRECT, [EXE]: 'MZ' };
-    assert.equal(why(`${DIR}\\tool.cmd`), 'ok');
-    files = { [SHIM]: MODERN, [JS]: '' };
-    assert.equal(why(SHIM), 'no-interpreter');
-    whereNode = 'C:\\shims\\node.cmd';
-    files = { [SHIM]: MODERN, [JS]: '', [whereNode]: '' };
-    assert.equal(why(SHIM), 'interpreter-not-exe');
-    // Every reason passes the report schema (the Action validates with it), and
-    // a report from 0.5.5 or earlier, with no reason, still does.
-    const report = (detail) => validateReport({ kind: 'cmd-fallback', detail, errorName: 'Error', frames: [], fingerprint: '59285d775f9e', appVersion: '0.5.6', os: 'win32', osVersion: '10.0.19045', arch: 'x64', engine: 'claude', engineVersion: '2.1.177', count: 1 });
-    for (const d of ['multiline', 'multiline:not-a-shim', 'multiline:unknown-shape', 'multiline:target-missing', 'multiline:no-interpreter', 'multiline:interpreter-not-exe']) {
-      assert.equal(report(d), null, d);
-    }
-    assert.equal(report('multiline:C:\\Users\\Sam'), 'detail', 'never a path');
-  } finally {
-    Object.defineProperty(process, 'platform', real.platform);
-    for (const [k, v] of env) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-    Object.assign(fs, { existsSync: real.exists, statSync: real.stat, readFileSync: real.read });
-    cp.spawnSync = real.spawn;
-  }
-});

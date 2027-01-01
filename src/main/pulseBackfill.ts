@@ -4,7 +4,7 @@
  * recording from what the office already keeps, and writes them as points
  * marked `bf` (from the past):
  *
- *   office log (hive/log.jsonl)  ─► emails organized, emails sent, messages,
+ *   office log (hive/log.jsonl)  ─► messages,
  *                                   reopened cards, trust layer decisions,
  *                                   frames from a sender the app could not confirm
  *   members' sessions (transcripts) ─► working time per request, steps a setting stopped
@@ -54,7 +54,6 @@ export function gateOfTool(tool: string, reason: string): RefusalGate | null {
   if (/^AskUserQuestion$/.test(tool)) return null;
   // Every floor control refusal (a paused member or a gated tool) counts as paused, as hooks.ts counts it live.
   if (/paused|gated by the operator|Denied by operator/i.test(reason)) return 'paused';
-  if (/QuickBooks/i.test(tool)) return 'quickbooks';
   if (/^mcp__md-(mail|whatsapp)__/.test(tool)) return 'mail';
   if (/^mcp__/.test(tool)) return 'connector';
   if (tool === 'WebFetch' || tool === 'WebSearch') return 'internet';
@@ -117,8 +116,6 @@ export function logPoints(entries: Iterable<Record<string, unknown>>, since: num
     if (!Number.isFinite(ts) || ts < since || ts >= until) continue;
     const agent = typeof e.agentId === 'string' ? e.agentId : null;
     switch (e.kind) {
-      case 'mail-organize': if (agent) out.push({ agentId: agent, kind: 'email', ts, value: Array.isArray(e.ids) ? e.ids.length : 1, attrs: { ...BF } }); break;
-      case 'mail-sent': if (agent) out.push({ agentId: agent, kind: 'sent', ts, attrs: { ...BF } }); break;
       case 'message': {
         const from = typeof e.from === 'string' ? e.from : '';
         if (members.has(from)) out.push({ agentId: from, kind: 'message', ts, attrs: { act: typeof e.act === 'string' ? e.act : null, ...BF } });

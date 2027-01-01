@@ -108,7 +108,7 @@ test('an approved request with times adds or updates one schedule with them', ()
 
 test('the timer plan, next run and fingerprint know about times', () => {
   const m = { id: 'm', label: 'Check Emails', intervalMs: 2 * H, times: owners, to: 'nick', body: '', enabled: true };
-  const plan = M.armPlan(m, at(27, 9), { standupId: 's', standupFiredThisLaunch: true });
+  const plan = M.armPlan(m, at(27, 9));
   assert.equal(plan.type, 'times');
   assert.equal(plan.firstDelayMs, at(27, 14) - at(27, 9));
   assert.equal(M.nextRunAt(m, at(27, 9)), at(27, 14));

@@ -154,7 +154,6 @@ export function MichaelSetup({ onComplete }: { onComplete: (config: HarnessConfi
         registeredRepos: plan.folders,
         // A new office never gets the Research and connectors update cards.
         research: { on: false, notice: false },
-        connectorsMigrated: true,
         autoMode: autoMode ?? false,
         godProvider: 'claude',
         godModel,

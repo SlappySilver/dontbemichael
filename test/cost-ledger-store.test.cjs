@@ -37,7 +37,7 @@ require.cache[electron] = {
 };
 const { PersistStore } = loadTs('src/main/db.ts');
 const { CostLedgerStore } = loadTs('src/main/costLedger.ts');
-const { CostLedgerTotals, lifetimeUsdFromLedger } = loadTs('src/main/costLifetime.ts');
+const { CostLedgerTotals } = loadTs('src/main/costLifetime.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
 const { runBackfill } = loadTs('src/main/pulseBackfill.ts');
 const { readLedgerTable } = require('../tools/agent-metrics.cjs');
@@ -137,12 +137,14 @@ test('lifetime totals from the table equal the file fold for the same rows, rest
   assert.equal(totals.ready, true);
   assert.equal(totals.usdFor('pam'), 28);
   assert.equal(Number(totals.usdFor('jim').toFixed(4)), 1.32);
-  assert.deepEqual(totals.all(), lifetimeUsdFromLedger(fs.readFileSync(file, 'utf8')));
+  assert.deepEqual([...totals.all().keys()].sort(), ['dwight', 'jim', 'pam']);
+  assert.equal(totals.usdFor('dwight'), 2, 'a row without a session counts, a figure that is no number does not');
   const later = [row('pam', 's1', 0.5), row('pam', 's1', 1), row('jim', 's2', 2)];
   for (const r of later) store.append(OFFICE, r);
   store.append('/other', row('pam', 's1', 99));
   await totals.refreshFromStore(store, OFFICE);
-  assert.deepEqual(totals.all(), lifetimeUsdFromLedger(lines([...old, ...later])), 'later rows fold onto the same state; another office stays apart');
+  assert.equal(totals.usdFor('pam'), 29, '0.5 is under the 3 before it, so a restart: 0.5, then 0.5 more; another office stays apart');
+  assert.equal(Number(totals.usdFor('jim').toFixed(4)), 2.92, 'later rows fold onto the same state');
 });
 
 test('a failed write is dropped and logged once, never thrown, and never sent to the file', async (t) => {

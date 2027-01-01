@@ -1,20 +1,14 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import { resolve, dirname } from 'node:path';
+import { notesOf } from './src/shared/releaseNotes';
 import { readFileSync, copyFileSync, mkdirSync, statSync } from 'node:fs';
 
 // Single source of truth for the displayed app version: package.json.
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'));
 const define = { __APP_VERSION__: JSON.stringify(pkg.version) };
-
-// Main-process only build-time values.
-const defineMain = {
-  ...define,
-  // Automatic failure reports (docs/designs/auto-report-failures.md): a key that
-  // can write issues in the private reports repo only. Release CI injects it;
-  // local and forked builds get '' and never send.
-  __REPORT_KEY__: JSON.stringify(process.env.FAILURE_REPORT_KEY ?? '')
-};
+// What's new in Settings: this version's part of CHANGELOG.md, read at build time.
+const defineRenderer = { ...define, __RELEASE_NOTES__: JSON.stringify(notesOf(readFileSync(resolve(__dirname, 'CHANGELOG.md'), 'utf-8'), pkg.version)) };
 
 // Copy raw .cjs main-process sidecars into out/main after the main bundle is
 // written. electron-vite/rollup neither bundles nor copies require()'d .cjs
@@ -26,12 +20,7 @@ function copyMainSidecars() {
   const ASSETS: Array<[string, string]> = [
     // Knowledge Graph core: required by knowledge.ts at runtime (pure-JS, no
     // native deps), so it must be emitted next to the main bundle.
-    ['src/main/kg-core.cjs', 'out/main/kg-core.cjs'],
-    // The case study page's faces (src/main/caseStudy.ts): main reads them for
-    // the screen's preview and the PDF, so both draw the same fonts.
-    ['src/renderer/src/assets/fonts/sora-latin-var.woff2', 'out/main/fonts/sora-latin-var.woff2'],
-    ['src/renderer/src/assets/fonts/ibm-plex-mono-regular.woff2', 'out/main/fonts/ibm-plex-mono-regular.woff2'],
-    ['src/renderer/src/assets/fonts/ibm-plex-mono-medium.woff2', 'out/main/fonts/ibm-plex-mono-medium.woff2']
+    ['src/main/kg-core.cjs', 'out/main/kg-core.cjs']
   ];
   return {
     name: 'copy-main-cjs-sidecars',
@@ -53,7 +42,7 @@ function copyMainSidecars() {
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin(), copyMainSidecars()],
-    define: defineMain,
+    define,
     build: {
       rollupOptions: {
         input: {
@@ -76,7 +65,7 @@ export default defineConfig({
     }
   },
   renderer: {
-    define,
+    define: defineRenderer,
     root: resolve(__dirname, 'src/renderer'),
     build: {
       // The main screen shipped as readable source (3.5 MB). Minified it is a third of that, so it loads and parses faster.

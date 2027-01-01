@@ -80,8 +80,8 @@ export const RUN_COMPARE_DIR = 'run-compare';
 /** The job and memory checks' own empty folder (issue 712): the office folder
  *  is not theirs to trust, as agents write in it. */
 export const JOB_CHECK_DIR = 'job-check';
-/** The case study draft's own empty folder (docs/designs/case-study.md). */
-export const CASE_STUDY_DIR = 'case-study';
+/** An empty folder older builds left (the case study's). */
+const CASE_STUDY_DIR = 'case-study';
 export const CHECK_FOLDERS = [STANDING_CHECK_DIR, TRUST_CHECK_DIR, RUN_COMPARE_DIR, CASE_STUDY_DIR, JOB_CHECK_DIR] as const;
 
 /** Created by the app in its own data folder for the office it runs. */
@@ -100,6 +100,8 @@ export const APP_DATA_ENTRIES = [
   'opened-attachments',
   'trigger-history.json',
   'owner-dock-keys.json',
+  // The last questions sent to the owner's phone (phone/phoneAlerts.ts).
+  'phone-alerts.json',
   // Slack's files, which an older build may have left.
   'slack-reply.json',  'slack-done-notified.json',
   'slack-files',
@@ -116,9 +118,11 @@ export const APP_DATA_ENTRIES = [
  *  not the office (test/factory-reset.test.cjs checks every name is in one list). */
 export const APP_DATA_KEPT = [
   'config.json', 'hero.json', 'model-catalog.json', 'skill-catalog.json', 'last-run-version', 'updater.log',
-  // Automatic failure reports and its one old file (failureReport.ts): fixed
+  // The failure reports older builds kept: fixed
   // fields about this install, no office data, and reports still owed.
-  'failures.jsonl', 'failures.1.jsonl'
+  'failures.jsonl', 'failures.1.jsonl',
+  // The owner's own phones stay paired, and the relay they use.
+  'phone-view.json', 'phone-relay.json'
 ] as const;
 
 /** Is this folder an office the app made, and not the owner's home folder or a
@@ -193,7 +197,7 @@ export function eraseOfficeData(p: { home: string | null; userData: string; extr
     // opened; the shared database, secrets file and other offices stay (their
     // rows and keys are erased by office in the reset itself).
     ...(p.officeId
-      ? [businessDataFolder(p.userData, p.officeId), join(p.userData, 'opened-attachments')]
+      ? [businessDataFolder(p.userData, p.officeId), join(p.userData, 'opened-attachments'), join(p.userData, 'phone-alerts.json')]
       : [...APP_DATA_ENTRIES.map((n) => join(p.userData, n)), ...setAsideJournals(p.userData)]),
     ...(p.extra ?? []).filter(Boolean)
   ];

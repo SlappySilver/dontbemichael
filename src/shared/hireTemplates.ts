@@ -19,7 +19,6 @@ import type { AgentDefinitionV2 } from './agentDefinition';
 import type { OfficePack } from './officePack';
 import { splitAgentRole, joinAgentRole } from './agentRole';
 import { teamMemberGoal, teamMemberName, folderNameFor } from './teamPlan';
-import { OFFICE_ROLES } from './officeRoles';
 import { clipUnits } from './cutText';
 import { readObject } from './jsonReply';
 import { cleanFolderName, suffixedFolderName } from './folderName';
@@ -51,69 +50,11 @@ export interface HireJob {
   character?: string;
 }
 
-export const NEW_JOB_KEY = 'new';
-
-/**
- * Who does a clone of a teammate's job (owner, 2026-10-03: the people already
- * on the team are greyed with "Clone", so nobody hires a second Dwight). The
- * first free person in the same job family (Dwight to Jim), else in the same
- * cast group, else anyone free, in the cast's order. Michael is the office
- * manager on every team, never a hire. Null when nobody is free.
- */
-export function cloneCharacter(of: string, taken: ReadonlySet<string>, groups: ReadonlyArray<ReadonlyArray<string>>): string | null {
-  const order = groups.flat().filter((c) => c !== 'michael' && !taken.has(c) && c !== of);
-  const family = CHARACTER_CARD[of];
-  const group = groups.find((g) => g.includes(of)) ?? [];
-  return order.find((c) => !!family && CHARACTER_CARD[c] === family)
-    ?? order.find((c) => group.includes(c))
-    ?? order[0]
-    ?? null;
-}
-
-/** The Who step's groups with a free person first, in their usual order, and
- *  the groups whose people are all on the team at the end (owner, 2026-10-03). */
-export function freeGroupsFirst<T extends { members: readonly string[] }>(groups: readonly T[], taken: ReadonlySet<string>): T[] {
-  const full = (g: T) => g.members.every((m) => taken.has(m));
-  return [...groups.filter((g) => !full(g)), ...groups.filter(full)];
-}
-
 /** The first person free to hire, for the wizard's opening pick. */
 export function firstFreeCharacter(preferred: string, taken: ReadonlySet<string>, groups: ReadonlyArray<ReadonlyArray<string>>): string {
   if (preferred !== 'michael' && !taken.has(preferred)) return preferred;
   return groups.flat().find((c) => c !== 'michael' && !taken.has(c)) ?? preferred;
 }
-
-/**
- * What "Write a new job" starts with: the job of the character the owner
- * picked (owner, 2026-10-03: picking Creed and writing a new job should keep
- * "Quality Control", for the owner to change). Their family's role and folder
- * from the office role map, the same ones every pack card uses; empty for a
- * character with no job family.
- */
-export function newJobStart(character: string): { title: string; folder?: string } {
-  const card = CHARACTER_CARD[character] as keyof typeof OFFICE_ROLES | undefined;
-  const role = card ? OFFICE_ROLES[card] : undefined;
-  return role ? { title: role.role, folder: role.folder } : { title: '' };
-}
-
-/**
- * Each character's own job: the pack card of their job family. Characters with
- * no card of their own (Erin, Jim, Kevin...) take their family's card, matching
- * the job each tile names (addAgent.castRole).
- */
-export const CHARACTER_CARD: Readonly<Record<string, string>> = {
-  pam: 'pam', erin: 'pam',
-  dwight: 'dwight', jim: 'dwight', stanley: 'dwight', phyllis: 'dwight', andy: 'dwight',
-  oscar: 'oscar', angela: 'oscar', kevin: 'oscar',
-  kelly: 'kelly',
-  ryan: 'ryan',
-  toby: 'toby',
-  nick: 'nick',
-  sadiq: 'sadiq',
-  creed: 'creed',
-  meredith: 'meredith',
-  darryl: 'darryl'
-};
 
 export interface Business { name?: string; city?: string }
 
@@ -178,71 +119,6 @@ export interface Teammate {
   isGod?: boolean;
   isAssistant?: boolean;
   archived?: boolean;
-}
-
-/** The team the owner works with: not Michael, his assistant or archived agents. */
-export function activeTeam<T extends Teammate>(agents: T[]): T[] {
-  return agents.filter((a) => !a.isGod && !a.isAssistant && !a.archived);
-}
-
-/** The pack card a teammate traces back to, if any: the one it was hired from,
- *  or the card with its id (setup starts pack members under their card's id). */
-export function teammateCard(t: Teammate, cards: HireJob[]): string | undefined {
-  if (t.sourceCard) return t.sourceCard;
-  return cards.find((c) => c.sourceCard?.endsWith(`/${t.id}`))?.sourceCard;
-}
-
-/** Every teammate's job as it is today ("Your office"), teammates without a
- *  job line left out. */
-export function teamJobs(agents: Teammate[], cards: HireJob[] = []): HireJob[] {
-  const out: HireJob[] = [];
-  for (const t of activeTeam(agents)) {
-    const { role, roleDescription } = splitAgentRole(t.description);
-    if (!role && !roleDescription) continue;
-    const card = teammateCard(t, cards);
-    const cardJob = card ? cards.find((c) => c.sourceCard === card) : undefined;
-    out.push({
-      key: `team:${t.id}`,
-      source: 'team',
-      title: role,
-      routing: roleDescription,
-      workStyle: t.goal ?? '',
-      summary: cardJob?.summary ?? roleDescription,
-      folder: cardJob?.folder ?? (role || undefined),
-      modelTier: cardJob?.modelTier,
-      sourceCard: card,
-      fromName: t.name,
-      character: t.character
-    });
-  }
-  return out;
-}
-
-/**
- * The job a character comes with (D2): a teammate in this office doing that
- * character's family job first (their text as it stands), else the family card
- * from this office's pack, else from any pack. `cards` is cardJobs' order, so
- * the first matching card is this office's.
- */
-export function ownJob(character: string, team: HireJob[], cards: HireJob[]): HireJob | undefined {
-  const cardId = CHARACTER_CARD[character];
-  if (!cardId) return undefined;
-  const mate = team.find((j) => sameFamily(j, character));
-  if (mate) return mate;
-  return cards.find((c) => c.sourceCard?.split('/')[1] === cardId);
-}
-
-/**
- * True when an office job is in the character's job family (owner, 2026-09-27:
- * picking Erin, an Executive Admin, lists only the office's admin jobs). It
- * matches the card the job traces back to, or the teammate's own character, so
- * a job the owner wrote for Jim still lists under Jim's Sales family.
- */
-export function sameFamily(job: HireJob, character: string): boolean {
-  const cardId = CHARACTER_CARD[character];
-  if (!cardId) return false;
-  if (job.sourceCard?.split('/')[1] === cardId) return true;
-  return !!job.character && CHARACTER_CARD[job.character] === cardId;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -588,7 +464,7 @@ function changePrompt(job: JobProfile, team: JobProfile[]): string {
   ].join('\n');
 }
 
-/** Why a verdict did not read (issue 677): a fixed word the failure report carries. */
+/** Why a verdict did not read (issue 677), as a fixed word. */
 export type DistinctParseFail = 'json' | 'verdict';
 
 /** The JSON verdict from the model's answer, names limited to the team's, or

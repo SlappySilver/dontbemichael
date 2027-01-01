@@ -15,7 +15,7 @@
  * turn after that; it ends at the first stop after which the agent stays idle
  * for 2 minutes, at the agent's next dispatched run, or after 60 minutes
  * (outcome unknown). Work inside the window (messages, Write or Edit tool
- * uses, cards finished, mails organized or sent) means it did work.
+ * uses, cards finished, checks) means it did work.
  */
 import type Database from 'better-sqlite3';
 import { CostFold } from '../shared/costFold';
@@ -238,18 +238,6 @@ export class TelemetryProcessor {
         return;
       }
       case 'message': if (agent && !past) this.work(db, office, state, agent, r.ts, 1); return;
-      case 'email': {
-        if (!agent) return;
-        const n = Math.max(1, Math.round(r.value ?? 1));
-        this.bump(db, office, agent, day, 'emails', n); away(n);
-        if (!past) this.work(db, office, state, agent, r.ts, n);
-        return;
-      }
-      case 'sent':
-        if (!agent) return;
-        this.bump(db, office, agent, day, 'sent', 1); away(1);
-        if (!past) this.work(db, office, state, agent, r.ts, 1);
-        return;
       case 'card-status':
         if (agent && r.attrs?.to === 'done' && !r.attrs?.excluded) { this.bump(db, office, agent, day, 'tasks', 1); away(1); }
         if (agent) this.work(db, office, state, agent, r.ts, 1);
@@ -298,7 +286,7 @@ export class TelemetryProcessor {
     if (!db) return [];
     return (db.prepare('SELECT * FROM telemetry_daily WHERE office = ? AND day >= ?').all(office, fromDay) as Array<Record<string, number | string>>).map((r) => ({
       agentId: String(r.agent_id), day: String(r.day), usd: Number(r.usd), runUsd: Number(r.run_usd),
-      emails: Number(r.emails), sent: Number(r.sent), tasks: Number(r.tasks), checks: Number(r.checks),
+      tasks: Number(r.tasks), checks: Number(r.checks),
       checksNothing: Number(r.checks_nothing), awayPieces: Number(r.away_pieces),
       busyMs: Number(r.busy_ms ?? 0), turns: Number(r.turns ?? 0)
     }));

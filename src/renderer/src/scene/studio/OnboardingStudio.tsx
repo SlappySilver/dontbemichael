@@ -55,7 +55,7 @@ export function OnboardingStudio({ picked, unpicked, businessName }: {
   const oy = 70 + Math.max(0, (box.h - 70 - cropH * k) / 2) - cropY * k;
 
   return (
-    <div ref={hostRef} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', borderRadius: alone ? 'var(--cth-r-2xl)' : undefined }}>
+    <div ref={hostRef} style={{ position: 'relative', width: '100%', height: '100%', overflow: 'clip', borderRadius: alone ? 'var(--cth-r-2xl)' : undefined }}>
       <div style={{ position: 'absolute', zIndex: 1, top: alone ? 20 : 0, left: 0, right: 0, textAlign: 'center' }}>
         <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--cth-ink)' }}>{businessName || t('onboarding.studio.yourBusiness')}</div>
         <div style={{ fontSize: 12.5, color: 'var(--cth-ink-3)', marginTop: 2 }}>{alone ? t('onboarding.studio.justMichael', { godName }) : t('onboarding.studio.yourOffice')}</div>

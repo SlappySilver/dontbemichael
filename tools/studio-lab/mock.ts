@@ -54,17 +54,6 @@ const log = [
 const noop = () => () => {};
 const w = window as unknown as Record<string, any>;
 
-/** One WhatsApp reply Kelly suggests (docs/designs/whatsapp-channel.md), in the
- *  words of the site's /whatsapp picture (branding/DESIGN.md 9.24). The lab's
- *  WhatsApp play and the `whatsapp` reference screen put it on Needs you by
- *  assigning window.__proposals, never by adding to it, so the count rises by
- *  one at most. 555 01xx is a number range kept for fiction. */
-export const WA_PROPOSAL = {
-  id: 'wa-northwind', agentId: 'kelly', channel: 'whatsapp', mailbox: 'whatsapp',
-  to: '+15550100142', contact: { key: '+15550100142', name: 'Ana, Northwind Cafe' },
-  subject: '', body: 'Hi Ana, done. Your delivery is now Friday, between 8 and 10 AM. Thanks for letting us know.',
-  state: 'waiting', createdAt: Date.now(), lastInboundAt: Date.now() - 3 * 60e3
-};
 
 w.cth = new Proxy({
   hiveTasks: async () => (w.__extraDone ? { tasks: [...tasks.tasks, ...w.__extraDone] } : tasks),
@@ -79,7 +68,6 @@ w.cth = new Proxy({
   // Custom integrations (the Access tab): none in this office, a list as the bridge returns.
   integrationsList: async () => [],
   // Needs you's suggestion cards: none, until a play or a shot sets some.
-  listMailProposals: async () => w.__proposals ?? [],
   // Claude set up, unless a shot says otherwise (get-michael-ready.md).
   engineSetupStatus: async () => w.__engine ?? { applies: true, installed: true, signedIn: true, needed: false }
 }, {
@@ -110,18 +98,11 @@ export const roster = () => [
 ];
 
 export const officeConfig = {
-  mailboxes: [
-    { id: 'ceo', address: 'ceo@harborpine.com', status: 'connected' },
-    { id: 'support', address: 'support@harborpine.com', status: 'connected' },
-    { id: 'sales', address: 'sales@harborpine.com', status: 'connected' },
-    { id: 'billing', address: 'billing@harborpine.com', status: 'needs-attention', statusReason: 'The mail provider rejected the app password' }
-  ],
-  whatsapp: { id: 'wa', businessNumber: '+1 555 0142', status: 'connected' },
   agentCapabilities: {
-    pam: { email: { enabled: true, mailboxes: ['ceo'], send: false } },
-    kelly: { email: { enabled: true, mailboxes: ['support'], send: true }, connectors: ['HubSpot'], whatsapp: { enabled: true } },
-    dwight: { email: { enabled: true, mailboxes: ['sales'], send: true } },
-    oscar: { email: { enabled: true, mailboxes: ['billing'], send: false } }
+    pam: {},
+    kelly: { connectors: ['HubSpot'] },
+    dwight: {},
+    oscar: {}
   },
   // Connectors on the owner's Claude account (docs/designs/claude-connectors.md),
   // so the Access tab shows the Claude connectors card.

@@ -48,5 +48,3 @@ export function skillAllowed(skill: string, roleKey: string | undefined, title: 
   return !!id && roles.includes(id);
 }
 
-export interface CrewMember { role: string; covered: boolean }
-

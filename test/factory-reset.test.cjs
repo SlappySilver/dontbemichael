@@ -106,9 +106,10 @@ test('every app data file the main process names is erased by a reset or kept on
   // Value: protects=a new app data file can't silently carry across a reset; fails_when=a join(app.getPath('userData'), name) is added to neither list; why_new=ship testing review; seam=none; no_claim=names built at run time
   const dir = path.join(__dirname, '..', 'src', 'main');
   const names = new Set();
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ts'))) {
-    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/getPath\('userData'\),\s*'([^']+)'/g)) names.add(m[1]);
+  for (const f of fs.readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.ts'))) {
+    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/(?:getPath\('userData'\)|\b\w+\.userData),\s*'([^']+)'/g)) names.add(m[1]);
   }
+  assert.ok(names.has('phone-alerts.json'), 'the phone folder is looked at too');
   assert.ok(names.size >= 6, 'the scan finds the app data files');
   // A business's own files, kept per office once settings are per office
   // (officeDataPath): erased by a reset, before the move as after it.
@@ -120,7 +121,7 @@ test('every app data file the main process names is erased by a reset or kept on
   for (const n of business) assert.ok(APP_DATA_ENTRIES.includes(n), `${n} belongs to a business, so a reset erases it`);
   // Files reached through a helper or a variable, which the scan can't see.
   for (const n of ['pastes', 'updater.log', 'last-run-version']) names.add(n);
-  assert.match(fs.readFileSync(path.join(dir, 'pastes.ts'), 'utf8'), /return join\(userData, 'pastes'\);/);
+  assert.match(fs.readFileSync(path.join(dir, 'index.ts'), 'utf8'), /savePaste\(officeDataPath\('pastes'\)/);
   for (const n of names) assert.ok(APP_DATA_ENTRIES.includes(n) || APP_DATA_KEPT.includes(n), `${n} is neither erased nor kept`);
 });
 
@@ -203,7 +204,7 @@ test('app:resetAll erases the office data before it resets the config', () => {
   assert.ok(body.indexOf("stopForReset('reset'") < erase);
   assert.ok(body.indexOf('persist.eraseOffice(') < body.indexOf('persist.close();'), 'the rows go, then the store closes');
   const helper = src.slice(src.indexOf('function stopForReset('), src.indexOf("ipcMain.handle('app:resetAll'"));
-  for (const call of ['clearMissionTimers()', 'hive.stopRouter()', 'hookServer.stop()', 'memoryTidy.stop()', 'ptyManager.killAll()', 'integrationBroker.stop()', 'mailService.closeAll()']) {
+  for (const call of ['clearMissionTimers()', 'hive.stopRouter()', 'hookServer.stop()', 'memoryTidy.stop()', 'ptyManager.killAll()', 'integrationBroker.stop()']) {
     assert.ok(helper.includes(call), `the shared stops include ${call}`);
   }
   assert.match(helper, /if \(!opts\.keepPersist\) step\('persist\.close', \(\) => persist\.close\(\)\);/, 'the full reset closes the store');

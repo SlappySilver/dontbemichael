@@ -111,7 +111,7 @@ test('the card, the tag and the panel line are placed where the design says (SD1
   // First after the cards that hold the office (the break and Get Michael ready, owner 2026-12-01).
   assert.match(ask, /<OfficeBreakCard \/>\s*<EngineSetupCard status=\{engineCard \? engineSetup : null\} \/>\s*\{restFolded \? \([\s\S]*?\) : \(<>\s*<SilentEngineCards \/>/);
   // All clear reads the whole board, whatever department is picked.
-  assert.match(ask, /const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown &&/);
+  assert.match(ask, /const boardEmpty = !engineCard && !silentShown &&/);
   assert.match(ask, /\{boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded\.length === 0 && \(/);
   assert.match(read('src/renderer/src/shell/PanelChrome.tsx'), /\{silent \? <NotReportingTag/);
   const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
@@ -149,10 +149,10 @@ test('the main process watches archived members as not running, stops without ar
   assert.match(beat, /running: !!s, pid: s\?\.pid,/);
   assert.match(beat, /isResearch: id === RESEARCH_ID,/);
   assert.match(main, /stop: \(m\) => \{ if \(m\.ptyId\) \{ try \{ ptyManager\.kill\(m\.ptyId\); \} catch \{ \/\* already gone \*\/ \} pausePty\(m\.ptyId\); \} \},/);
-  const pause = main.slice(main.indexOf('function pausePty(id: string): void {'), main.indexOf('function teardownPty(id: string, opts'));
+  const pause = main.slice(main.indexOf('function pausePty(id: string): void {'), main.indexOf('function teardownPty(id: string)'));
   assert.match(pause, /ptyToAgent\.delete\(id\);/);
   assert.match(pause, /breaker\.forget\(agentId\)/);
-  assert.doesNotMatch(pause, /setArchived|removeWorktree/, 'not archived, its worktree kept');
+  assert.doesNotMatch(pause, /setArchived/, 'not archived');
   assert.match(pause, /pausedPty\.set\(id, agentId\);/);
   assert.match(pause, /closingTime\.refresh\(agentId\)/);
   assert.match(main, /const agentId = ptyToAgent\.get\(id\) \?\? pausedPty\.get\(id\);/, 'a later teardown still archives a paused member');
@@ -195,18 +195,6 @@ test('held copies for Michael: one per message naming every silent member, under
   assert.ok(msgs('god').some((m) => /^\[held: "Pete" isn't reporting to the app/.test(m.subject) && /Flour/.test(m.subject)));
   assert.equal(msgs('pam').filter((m) => m.subject === R.SENT_AS_SUBJECT).length, 0, 'Pam is not told it reached Pete');
   assert.equal(msgs('research').length, 0);
-});
-
-test('a restart keeps the member\'s worktree; closing or deleting removes it', () => {
-  // Value: protects=an isolated member's uncommitted work survives Restart and Continue and the watch's restarts; fails_when=the restart's kill runs the full teardown; why_new=Codex adversarial review 2026-10-17; seam=source pin, the teardown needs Electron
-  assert.match(read('src/renderer/src/hooks/useHive.ts'), /await window\.cth\.killPty\(ptyId, \{ restart: true \}\);/);
-  const main = read('src/main/index.ts');
-  assert.match(main, /teardownPty\(id, \{ keepWorktree: restart \}\);/);
-  assert.match(main, /const wtPath = opts\.keepWorktree \? undefined : worktreePaths\.get\(id\);/);
-  assert.match(read('src/renderer/src/components/EditAgentModal.tsx'), /killPty: \(ptyId\) => window\.cth\.killPty\(ptyId\),/, 'delete still tears down fully');
-  // Restart and Continue and the model switch restart in the worktree too.
-  const cc = read('src/renderer/src/components/CommandCenterPanel.tsx');
-  assert.match(cc, /const cwd = a\.worktreePath && \(await window\.cth\.gitIsRepo\(a\.worktreePath\)\) \? a\.worktreePath : a\.cwd;\n\s*const killed = await window\.cth\.killPty\(a\.ptyId, \{ restart: true \}\);/);
 });
 
 test('main tells the watch when a member is only waiting on Claude, from its own transcript, and logs what it saw (2026-12-08)', () => {

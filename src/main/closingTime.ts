@@ -146,10 +146,6 @@ export class ClosingTimeController {
     private notReporting?: (agentId: string) => boolean
   ) {}
 
-  isActive(): boolean {
-    return this.active;
-  }
-
   /** Kick off the protocol. Returns an error string when the floor cannot run
    *  it (no live god agent) so the UI can fall back to the hard quit. */
   start(opts: { relaunch?: boolean; switching?: { from: string; to: string | null } } = {}): { ok: boolean; error?: string } {

@@ -16,9 +16,9 @@ export const BUSINESS_KEYS = [
   'businessType', 'businessName', 'businessCity', 'companyProfile', 'businessFolder', 'officeFolder', 'registeredRepos', 'officePurpose', 'projects', 'owner',
   // setup and team
   'onboardingComplete', 'businessTeam', 'businessTeamStarted', 'businessTeamRetry', 'instructionsRewritten',
-  'firstTasksRemoved', 'firstDay', 'workStyleUpdatesDecided', 'agentCapabilities', 'agentTokenCaps', 'autoDeliveryPausedAgents',
+  'firstTasksRemoved', 'firstDay', 'workStyleUpdatesDecided', 'agentTokenCaps',
   // mail and connectors
-  'mailboxes', 'whatsapp', 'google', 'teamGithub', 'quickbooksClaude', 'connectorsOn', 'connectorsSeen', 'connectorsMigrated', 'claudeConnectors', 'mcpDefaults',
+  'google', 'teamGithub',
   // its Claude account
   'claudeAuth', 'claudeLogin', 'planPriceMonthly',
   // schedules
@@ -31,7 +31,7 @@ export const BUSINESS_KEYS = [
   // owner messages
   'ownerAnswerKeys', 'ownerDockKeys',
   // integrations and budget
-  'integrations', 'costCapTokens', 'costCapUsd',
+  'costCapTokens', 'costCapUsd',
   // the one time notice after the move (D11)
   'setupNoticePending',
   // where the owner dragged the cubicles
@@ -44,7 +44,7 @@ export const BUSINESS_KEYS = [
  *  model choices stay here until a login per office lands (plan, T4). */
 export const INSTALL_KEYS = [
   'harnessHome', 'recentHives', 'offices', 'officesMigrated', 'audience', 'autoMode', 'maxTurns', 'circuitBreaker', 'notifications',
-  'strongKeepalive', 'autoUpdate', 'terminalTheme', 'tvShowOffices', 'phoneView',
+  'strongKeepalive', 'terminalTheme', 'tvShowOffices', 'phoneView',
   'godProvider', 'godModel', 'defaultModel', 'defaultCommand', 'providerDefaultModels'
 ] as const satisfies readonly (keyof HarnessConfig)[];
 

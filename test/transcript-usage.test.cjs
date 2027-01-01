@@ -12,6 +12,7 @@
  * filters — correctness of the incremental path, not just speed.
  */
 
+require('./scratch.cjs');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');

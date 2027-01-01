@@ -46,7 +46,6 @@ require.cache[electron] = {
 
 const { folderPolicy } = loadTs('src/shared/folderAccess.ts');
 const { folderLayoutFor } = loadTs('src/main/officeFile.ts');
-const C = loadTs('src/shared/claudeConnectors.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
 const { HookServer } = loadTs('src/main/hooks.ts');
 
@@ -101,15 +100,6 @@ function claudeView(settings, cwd) {
   };
 }
 
-// `claude mcp list` lines, as claude-connectors.test.cjs has them.
-const MCP_LIST = [
-  'claude.ai HubSpot: https://mcp.hubspot.com/anthropic - ✔ Connected',
-  'claude.ai Google Drive: https://drivemcp.googleapis.com/mcp/v1 - ✔ Connected',
-  'claude.ai Intuit QuickBooks: https://ai-inc.quickbooks.intuit.com/v1/mcp - ✔ Connected',
-  'claude.ai Windsor.ai: https://mcp.windsor.ai - ! Needs authentication',
-  'serena: uvx --from git+https://github.com/oraios/serena serena start-mcp-server - ✔ Connected'
-].join('\n');
-
 // Tool name prefix, and a read only tool that name would offer, per connector.
 const CONNECTORS = {
   HubSpot: { prefix: 'mcp__claude_ai_HubSpot', tool: 'mcp__claude_ai_HubSpot__search_crm_objects' },
@@ -118,10 +108,6 @@ const CONNECTORS = {
   'Windsor.ai': { prefix: 'mcp__claude_ai_Windsor_ai', tool: 'mcp__claude_ai_Windsor_ai__list_sources' },
   serena: { prefix: 'mcp__serena', tool: 'mcp__serena__find_symbol' }
 };
-// Who was given what. Google Drive is on for the team and given to nobody.
-// QuickBooks comes to Oscar by the Finance role default, HubSpot to Pam by grant.
-const GRANTS = { oscar: ['Intuit QuickBooks'], pam: ['HubSpot'], kelly: [] };
-const readsBooks = (id) => id === 'oscar';
 
 async function buildOffice(t) {
   // Real paths: folderLayoutFor resolves links (macOS /var is /private/var).
@@ -137,28 +123,22 @@ async function buildOffice(t) {
   };
   for (const d of [home, business, ...Object.values(agents).map((a) => a.cwd)]) fs.mkdirSync(d, { recursive: true });
 
-  const parsed = C.parseMcpList(MCP_LIST);
   const cfg = {
     harnessHome: home,
     businessFolder: business,
-    businessTeam: [],
-    claudeConnectors: { list: parsed.connectors, servers: parsed.servers, readAt: 1 },
-    connectorsOn: { HubSpot: true, 'Google Drive': true },
-    quickbooksClaude: true,
-    agentCapabilities: { pam: { connectors: GRANTS.pam } }
+    businessTeam: []
   };
 
   const hive = new HiveManager(() => home);
   const layout = folderLayoutFor(business, Object.values(agents).filter((a) => !a.isGod).map((a) => a.cwd), home);
   const spawned = {};
   for (const [id, a] of Object.entries(agents)) {
-    // What index.ts passes to ensureAgent: the folder policy and the connector plan.
+    // What index.ts passes to ensureAgent: the folder policy.
     const inj = await hive.ensureAgent(
       { id, name: a.name, provider: 'claude', cwd: a.cwd, isGod: !!a.isGod },
       {
         businessFolder: business,
-        folderPolicy: folderPolicy({ isGod: !!a.isGod, cwd: a.cwd }, layout, CASE_INSENSITIVE),
-        connectors: C.spawnConnectorPlan(cfg, id, readsBooks(id))
+        folderPolicy: folderPolicy({ isGod: !!a.isGod, cwd: a.cwd }, layout, CASE_INSENSITIVE)
       }
     );
     const settings = JSON.parse(fs.readFileSync(inj.args[inj.args.indexOf('--settings') + 1], 'utf8'));
@@ -167,7 +147,7 @@ async function buildOffice(t) {
 
   const server = new HookServer(
     hive, () => ({ send() {} }), () => cfg,
-    undefined, undefined, undefined, undefined, undefined, undefined, readsBooks
+    undefined, undefined
   );
   const hook = (agent_id, tool_name, tool_input) =>
     server.handle({ agent_id, session_id: 's1', hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: agents[agent_id].cwd });
@@ -254,19 +234,11 @@ test('office privacy conformance: folders, shell writes and connectors hold for 
     }
   });
 
-  await t.test('3. a connector that was not given is refused at spawn and on every call', async () => {
+  await t.test('3. a connector of the owner\'s Claude account is refused at spawn and on every call', async () => {
     for (const id of team) {
-      const { inj, settings } = o.spawned[id];
-      const given = GRANTS[id];
-      const stripped = inj.env.ENABLE_CLAUDEAI_MCP_SERVERS === 'false' && inj.args.includes('--strict-mcp-config');
-      const denyList = (settings.permissions && settings.permissions.deny) || [];
-      assert.equal(stripped, given.length === 0, `${id}: starts with no connector at all only when it was given none`);
-      for (const [key, c] of Object.entries(CONNECTORS)) {
-        const allowedByRule = !stripped && !denyList.includes(c.prefix);
-        assert.equal(allowedByRule, given.includes(key), `${id}: spawn settings for ${key}`);
-        const allowedByHook = !denied(await o.hook(id, c.tool, {}));
-        assert.equal(allowedByHook, given.includes(key), `${id}: hook decision for ${key}`);
-      }
+      const { inj } = o.spawned[id];
+      assert.ok(inj.env.ENABLE_CLAUDEAI_MCP_SERVERS === 'false' && inj.args.includes('--strict-mcp-config'), `${id}: starts with no connector at all`);
+      for (const [key, c] of Object.entries(CONNECTORS)) assert.ok(denied(await o.hook(id, c.tool, {})), `${id}: hook decision for ${key}`);
     }
   });
 });

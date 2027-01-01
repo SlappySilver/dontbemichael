@@ -107,13 +107,6 @@ export class CostLedgerTotals {
     return this.warm;
   }
 
-  /** True lifetime spend across every agent in the ledger. */
-  floorTotal(): number {
-    let t = 0;
-    for (const v of this.totals.values()) t += v;
-    return t;
-  }
-
   /**
    * Fold whatever has been appended since the last pass. Returns immediately;
    * the work happens off the caller's stack. Safe to call from a timer and
@@ -141,15 +134,6 @@ export class CostLedgerTotals {
     return this.foldStore(store, office)
       .catch(() => { /* keep last good totals */ })
       .finally(() => { this.folding = false; });
-  }
-
-  /** Fold repeatedly until caught up to EOF. Convenience for callers that want
-   *  the number now rather than over the next few timer ticks. */
-  async refreshFully(ledgerPath: string): Promise<void> {
-    for (let i = 0; i < 4096; i++) {
-      await this.refresh(ledgerPath);
-      if (this.warm) return;
-    }
   }
 
   private async fold(ledgerPath: string): Promise<void> {
@@ -247,16 +231,4 @@ export class CostLedgerTotals {
     this.totals = new Map();
     this.warm = false;
   }
-}
-
-/**
- * One-shot fold of a ledger already in memory. Used by tests and by any caller
- * that wants the number without holding an incremental reader.
- */
-export function lifetimeUsdFromLedger(text: string): Map<string, number> {
-  const t = new CostLedgerTotals();
-  // Reuse the exact same fold path so the two can never disagree.
-  (t as unknown as { consume(b: Buffer): void }).consume(Buffer.from(text.endsWith('\n') ? text : `${text}\n`));
-  (t as unknown as { recompute(): void }).recompute();
-  return t.all();
 }

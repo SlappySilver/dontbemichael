@@ -17,41 +17,11 @@ const loadTs = require('./load-ts.cjs');
 
 const root = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const { parseCliFlags } = loadTs('src/shared/modelCliFloor.ts');
-const { claudeCliFlags } = loadTs('src/main/claudeCliVersion.ts');
 const { exitLine, exitCause } = loadTs('src/shared/agentExit.ts');
-const { classifyLogEvent, validateReport } = loadTs('src/shared/failureReport.ts');
 
 // What that owner's Michael printed, as the terminal got it.
 const TAIL = "\x1b[?25l\x1b[2Kerror: unknown option '--remote-control-session-name-prefix'\r\n";
 
-const skip = process.platform === 'win32' ? 'shell-script fixtures' : false;
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'md-cli-flags-'));
-test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-
-test('the naming option is added only when the installed Claude Code lists it', { skip }, async () => {
-  // Value: protects=Michael starts on a Claude Code that lacks an option the app adds for its own convenience; fails_when=the option is passed to a CLI whose --help does not list it, an unanswered probe still passes it, or a failed probe is cached; why_new=owner 2026-10-30 (unknown option ended Michael); seam=a shell script standing in for claude; no_claim=which Claude Code version added the option
-  const help = '  --remote-control [name]   Start with Remote Control\n  --remote-control-session-name-prefix <prefix>\n  -c, --continue   Continue';
-  assert.ok(parseCliFlags(help).has('--remote-control-session-name-prefix'));
-  assert.ok(parseCliFlags(help).has('--continue'));
-  assert.ok(!parseCliFlags('  --remote-control [name]').has('--remote-control-session-name-prefix'), 'a longer option is never read from a shorter one');
-
-  const fake = (name, body) => { const bin = path.join(tmp, name); fs.writeFileSync(bin, `#!/bin/sh\n${body}\n`, { mode: 0o755 }); return bin; };
-  const newer = await claudeCliFlags(fake('claude-new', `printf '%s\\n' '  --remote-control-session-name-prefix <prefix>'`));
-  assert.ok(newer.has('--remote-control-session-name-prefix'));
-  const older = await claudeCliFlags(fake('claude-old', `printf '%s\\n' '  --model <model>'`));
-  assert.ok(!older.has('--remote-control-session-name-prefix'), 'an older Claude Code does not get it');
-  const runs = path.join(tmp, 'runs');
-  const broken = fake('claude-broken', `echo run >> "${runs}"; exit 3`);
-  assert.equal(await claudeCliFlags(broken), null, 'unknown: the caller leaves the option out');
-  assert.equal(await claudeCliFlags(broken), null);
-  assert.equal(fs.readFileSync(runs, 'utf8').trim().split('\n').length, 2, 'a failure is asked again');
-
-  const main = read('src/main/index.ts');
-  assert.match(main, /if \(!args\.includes\('--remote-control-session-name-prefix'\) && \(await cliFlags\)\?\.has\('--remote-control-session-name-prefix'\)\) \{/);
-  // The version is read on every Claude start, so a failure report can name it.
-  assert.match(main, /const cliFlags = claudeCliFlags\(cliBin\);\s*const cliVersion = await claudeCliVersion\(cliBin\);/);
-});
 
 test('a long exit line is cut to its limit, never through an emoji', () => {
   // Value: protects=the line shown on the owner's screen never ends in a broken character; fails_when=the cut is a plain slice and lands between the two halves of an emoji; why_new=an engine's error can quote text with an emoji at the cut; seam=none
@@ -73,11 +43,6 @@ test('an exit says why on screen, and the failure report carries the closed caus
   assert.equal(exitCause('zsh: command not found: claude'), 'not-found');
   assert.equal(exitCause('Segmentation fault'), 'other');
 
-  const c = classifyLogEvent({ kind: 'agent-exit', exitCode: 1, cause: 'unknown-option' });
-  assert.deepEqual(c, { kind: 'agent-exit', detail: 'code-1:unknown-option' });
-  assert.deepEqual(classifyLogEvent({ kind: 'agent-exit', exitCode: 1, cause: '--remote-control' }), { kind: 'agent-exit', detail: 'code-1' }, 'free text never reaches the report');
-  const report = { kind: 'agent-exit', detail: c.detail, errorName: 'Error', frames: [], fingerprint: 'abcdef012345', appVersion: '0.3.2', os: 'darwin', osVersion: '27.0.1', arch: 'arm64', engine: 'claude', engineVersion: '2.1.100', count: 1 };
-  assert.equal(validateReport(report), null);
   assert.match(read('src/main/hive.ts'), /cause: exitCause\(tail\),/);
 });
 
@@ -89,12 +54,6 @@ test('#771: Claude shutting down on a stop request is reported as stopped, never
   assert.equal(exitCause(`error: unknown option '--x'\r\n${goodbye}`), 'unknown-option', 'a real cause still wins');
   assert.equal(exitCause('I will resume this session with the client tomorrow.\r\n' + 'line\r\n'.repeat(20) + 'Segmentation fault'), 'other', 'the words long before the end are business text');
 
-  const c = classifyLogEvent({ kind: 'agent-exit', exitCode: 143, cause: 'stopped' });
-  assert.deepEqual(c, { kind: 'agent-exit', detail: 'code-143:stopped' });
-  const report = { kind: 'agent-exit', detail: c.detail, errorName: 'Error', frames: [], fingerprint: 'abcdef012345', appVersion: '0.5.4', os: 'darwin', osVersion: '27.2.1', arch: 'arm64', engine: 'claude', engineVersion: '2.1.339', count: 12 };
-  assert.equal(validateReport(report), null);
-  const { hiddenErrorClass } = loadTs('src/shared/failureReport.ts');
-  assert.equal(hiddenErrorClass('ended without an answer: stopped'), 'session-ended-stopped', 'a background check stopped the same way keeps its own report');
 });
 
 test('#791: the engine crashing is reported as engine-crash, never as other', () => {
@@ -109,13 +68,6 @@ test('#791: the engine crashing is reported as engine-crash, never as other', ()
   assert.equal(exitCause('panic(main thread): x\r\n' + 'line\r\n'.repeat(20)), 'other', 'a banner long before the end is not this exit');
   assert.equal(exitCause('FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r\nnpm ERR! build failed\r\nResume this session with:\r\nclaude --resume 1234\r\n'), 'stopped', 'a member\'s own build running out of memory, then a clean goodbye, is a stop');
 
-  const c = classifyLogEvent({ kind: 'agent-exit', exitCode: 3, cause: 'engine-crash' });
-  assert.deepEqual(c, { kind: 'agent-exit', detail: 'code-3:engine-crash' });
-  const report = { kind: 'agent-exit', detail: c.detail, errorName: 'Error', frames: [], fingerprint: 'abcdef012345', appVersion: '0.5.8', os: 'win32', osVersion: '10.0.22631', arch: 'x64', engine: 'claude', engineVersion: '2.1.303', count: 1 };
-  assert.equal(validateReport(report), null);
-  assert.equal(validateReport({ ...report, detail: 'ntstatus-C0000409:engine-crash' }), null, 'with a Windows crash code too (#790)');
-  const { hiddenErrorClass } = loadTs('src/shared/failureReport.ts');
-  assert.equal(hiddenErrorClass('ended without an answer: engine-crash'), 'session-ended-engine-crash', 'a background check whose engine crashed is still reported');
 });
 
 test('main keeps who stopped by itself, and forgets them on their next start or report', () => {
@@ -158,5 +110,4 @@ test('the exit line reads only the end of the tail, and says nothing it cannot b
   assert.equal(exitLine('─ process exited (code 1) ─'), null);
   assert.equal(exitLine(undefined), null);
   assert.equal(exitLine(`error: ${'x'.repeat(300)}`).length, 200);
-  assert.ok(parseCliFlags('  --allowedTools <tools>').has('--allowedTools'), 'a camelCase option is read whole');
 });

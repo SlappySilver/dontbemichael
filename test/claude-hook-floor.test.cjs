@@ -16,7 +16,7 @@ const { CLAUDE_HOOK_CLI_FLOOR, hooksForCli } = loadTs('src/shared/modelCliFloor.
 const root = path.resolve(__dirname, '..');
 
 const { HiveManager } = loadTs('src/main/hive.ts');
-const { claudeCliVersion, claudeCliFlags } = loadTs('src/main/claudeCliVersion.ts');
+const { claudeCliVersion } = loadTs('src/main/claudeCliVersion.ts');
 
 async function settingsFor(cliVersion) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-hook-floor-'));
@@ -69,7 +69,6 @@ test('a start with no Claude binary runs no probe, and a missing one answers unk
   // Value: protects=the earlier probe cannot fail a start; fails_when=a null or missing binary rejects instead of answering null; why_new=the probe now runs before every Claude start's settings; seam=none; no_claim=a real slow machine
   for (const bin of [null, path.join(os.tmpdir(), 'md-no-such-claude')]) {
     assert.equal(await claudeCliVersion(bin), null);
-    assert.equal(await claudeCliFlags(bin), null);
   }
 });
 

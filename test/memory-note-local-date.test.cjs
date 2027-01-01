@@ -21,7 +21,6 @@ require.cache[electron] = {
 };
 
 const mi = loadTs('src/shared/memoryIndex.ts');
-const { MailApprovals } = loadTs('src/main/mailApprovals.ts');
 const { MemoryTidy } = loadTs('src/main/memoryTidy.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
 
@@ -35,22 +34,6 @@ function losAngeles(t, clock = false) {
   t.after(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
   if (clock) t.mock.timers.enable({ apis: ['Date'], now: EVENING });
 }
-
-test('a note about email is dated with the local day', (t) => {
-  // Value: protects=the owner's notes carry the day the owner made them; fails_when=today() is taken from the UTC date; why_new=notes written in the evening were dated tomorrow; seam=clock
-  losAngeles(t);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-notedate-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const notes = [];
-  const approvals = new MailApprovals({
-    path: path.join(dir, 'mail-proposals.json'),
-    send() {}, remember: (_id, line) => notes.push(line), toast() {},
-    agentName: (id) => id, godId: () => 'god', changed() {},
-    now: () => EVENING
-  });
-  approvals.sendingChanged('pam', 'ceo', 'ceo@shop.com', 'draft');
-  assert.match(notes[0], /^- From the owner \(2026-10-10\): /);
-});
 
 test('the owner\'s answer is dated with the local day', async (t) => {
   // Value: protects=an Ask me answer is filed under the day it was given; fails_when=rememberOwnerAnswer uses the UTC date; why_new=same fault as the email notes; seam=clock

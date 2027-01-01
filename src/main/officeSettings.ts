@@ -21,7 +21,7 @@
  * helpers live in officeKeys.ts.
  */
 import { BUSINESS_DATA_FILES, configDefaults, keepConfigCopy, moveIntoOffice, officeDataPath, readConfig, readStoredConfig, replaceConfig, writeConfig, type HarnessConfig } from './config';
-import { copySecretsToOffices } from './integrations';
+import { copySecretsToOffices } from './secrets';
 import { describesBusiness, type OfficeRecord } from '../shared/officeRecord';
 import {
   BUSINESS_KEYS, businessKeySet, installKeySet, officeIdIn, officesWith, pick, samePath, settingsIn,
@@ -335,11 +335,6 @@ export function noteOfficeClosed(now: number = Date.now()): void {
   const id = officeIdIn(cfg, readOfficeId(cfg.harnessHome));
   if (!id || !cfg.offices?.[id]) return;
   writeConfig({ offices: { ...cfg.offices, [id]: { ...cfg.offices[id], closedAt: now } } });
-}
-
-/** How the app behaves, without any business's settings. */
-export function installConfig(): InstallConfig {
-  return pick(readStoredConfig(), installKeySet) as InstallConfig;
 }
 
 // ─── The move to per office settings (E2, decision D11) ─────────────────────

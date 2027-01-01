@@ -71,10 +71,9 @@ function bakery(root, home, extra = {}) {
     businessFolder: folder,
     businessTeam: teamIn(folder, ['oscar', 'pam']),
     businessTeamStarted: true,
-    mailboxes: [{ id: 'mb1', address: 'orders@bakery.example', label: 'Orders' }],
-    agentCapabilities: { pam: { email: { enabled: true, mailboxes: ['mb1'] } } },
+    google: [{ id: 'mb1', address: 'orders@bakery.example', label: 'Orders' }],
     missions: [{ id: 'm1', name: 'Morning orders', prompt: 'Check orders', target: 'pam', everyMinutes: 60, enabled: true }],
-    connectorsOn: { gmail: true },
+    teamGithub: { login: 'bakery', repos: [] },
     notifications: false,
     autoMode: true,
     ...extra
@@ -133,7 +132,7 @@ test('several offices: by team match (D11), another business keeps only its iden
 
   assert.equal(of(open).businessName, 'Harbor Bakery');
   assert.equal(of(oldCopy).businessName, 'Harbor Bakery', 'the same team elsewhere is the same business');
-  assert.equal(of(oldCopy).mailboxes.length, 1);
+  assert.equal(of(oldCopy).google.length, 1);
 
   const r = of(realty);
   assert.equal(r.businessName, 'Northgate Realty');
@@ -141,9 +140,8 @@ test('several offices: by team match (D11), another business keeps only its iden
   assert.deepEqual(r.businessTeam.map((m) => m.agentId), ['oscar', 'dwight']);
   assert.equal(r.onboardingComplete, true);
   assert.equal(r.setupNoticePending, true, 'the owner is told its mail and schedules did not carry over');
-  assert.equal(r.mailboxes, undefined, 'none of the bakery\'s mailboxes');
-  assert.equal(r.agentCapabilities, undefined, 'none of its grants');
-  assert.equal(r.connectorsOn, undefined, 'none of its connectors');
+  assert.equal(r.google, undefined, 'none of the bakery\'s google');
+  assert.equal(r.teamGithub, undefined, 'none of its connectors');
   assert.ok(!JSON.stringify(r).includes('Morning orders'), 'none of its schedules');
 
   assert.deepEqual(of(unknown), {}, 'nothing to go on: setup runs');
@@ -159,7 +157,7 @@ test('a business with no team yet moves to its open office', () => {
   writeRaw(bakery(root, home, { businessTeam: [] }));
   assert.equal(settings.migrateToOfficeSettings(quiet), 'done');
   assert.equal(settings.officeSettings().businessName, 'Harbor Bakery');
-  assert.equal(settings.officeSettings().mailboxes.length, 1);
+  assert.equal(settings.officeSettings().google.length, 1);
 });
 
 test('setup not finished: what was typed so far goes to the open office', () => {
@@ -203,10 +201,10 @@ test('a run that stopped midway resumes: entries and the first copy are kept', (
 });
 
 test('the pure rule: identity only from a record that describes a business', () => {
-  const cfg = { businessName: 'Harbor Bakery', mailboxes: [{ id: 'mb1' }], notifications: true };
+  const cfg = { businessName: 'Harbor Bakery', google: [{ id: 'mb1' }], notifications: true };
   const mine = settings.settingsForMigration(cfg, { home: '/o', id: 'office-aaaa1111', isThisBusiness: true, record: null });
   assert.equal(mine.outcome, 'business');
-  assert.deepEqual(Object.keys(mine.settings).sort(), ['businessName', 'mailboxes'], 'install keys never go into an office');
+  assert.deepEqual(Object.keys(mine.settings).sort(), ['businessName', 'google'], 'install keys never go into an office');
   const idOnly = settings.settingsForMigration(cfg, { home: '/o', id: 'office-aaaa1111', isThisBusiness: false, record: { version: 1, id: 'office-aaaa1111', team: [] } });
   assert.equal(idOnly.outcome, 'setup');
 });

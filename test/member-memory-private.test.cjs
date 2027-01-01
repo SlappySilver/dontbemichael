@@ -90,7 +90,7 @@ test('a search over every member\'s folder is refused while someone hired since 
   assert.match(late.reason, /^Jim joined after this session started.*ask the office manager, who sends them a "query" message\. Your next session covers them\.$/);
   assert.doesNotMatch(late.reason, /[–—]/);
   assert.equal(d('Glob', '/h', ['god', 'pam']).deny, true, 'a listing from further up too');
-  assert.match(d('Grep', '/h/hive', ['god'], ['god', 'pam', 'jim', 'erin']).reason, /^Jim, Erin joined.*ask each of them/);
+  assert.match(d('Grep', '/h/hive', ['god'], ['god', 'pam', 'jim', 'erin']).reason, /^Jim, Erin joined.*who sends each of them a "query"/);
   assert.equal(d('Grep', '/h/hive', null).deny, true, 'no record of its start: refused');
   assert.equal(d('Grep', '/h/hive', ['god', 'PAM', 'JIM']).deny, false, 'ids as the disk spells them');
   for (const target of ['/h/hive/triage', '/h/hive/agents/pam', '/h/other']) assert.equal(d('Grep', target, ['god', 'pam']).deny, false, `narrower: ${target}`);

@@ -52,20 +52,24 @@ export interface BackupSummary {
   appVersion: string;
   businesses: string[];
   hasSecrets: boolean;
-  fromOtherHome: boolean;
+  /** Folders this computer has no place for (a drive it lacks): not put back. */
+  missing: string[];
 }
 
 /** The app's own files a backup carries: those a reset erases or keeps on
- *  purpose (factoryReset.ts, so a new one is never forgotten), each business's
- *  place, and the window's saved state; not the secrets file (sealed apart),
- *  the database (a snapshot), caches, or scratch folders. */
+ *  purpose (factoryReset.ts, so a new one is never forgotten) and each
+ *  business's place; not the secrets file (sealed apart), the phone's keys (the
+ *  owner pairs it again), the database (a snapshot), caches, or scratch folders.
+ *  Nor the window's own storage: Windows keeps it locked while the app runs, and
+ *  the team and its waiting messages are in the office's roster.json. */
 const LEFT_OUT = new Set<string>([
   'integration-secrets.json', 'harness.db', 'harness.db-wal', 'harness.db-shm', 'opened-attachments',
   'last-run-version', 'updater.log', 'hero.json', 'model-catalog.json', 'skill-catalog.json', 'trigger-history.json',
+  'phone-view.json', 'phone-relay.json',
   ...CHECK_FOLDERS
 ]);
 export const USER_DATA_ITEMS: readonly string[] = [
-  ...new Set([...APP_DATA_ENTRIES, ...APP_DATA_KEPT, 'offices', 'Local Storage', 'config.before-offices.json'])
+  ...new Set([...APP_DATA_ENTRIES, ...APP_DATA_KEPT, 'offices', 'config.before-offices.json'])
 ].filter((n) => !LEFT_OUT.has(n));
 
 /** Never carried, wherever they are. `.credentials.json` is where Claude Code
@@ -143,9 +147,9 @@ export function backupRoots(src: Pick<BackupSource, 'config' | 'home'>): { offic
 
 /** Every regular file under `dir`, skipping links, sockets, SKIP_NAMES and any
  *  folder in `except` (another root, carried on its own). */
-function* walk(dir: string, except: string[]): Generator<string> {
+function* walk(dir: string, except: string[], unread?: (p: string) => void): Generator<string> {
   let names: string[] = [];
-  try { names = readdirSync(dir); } catch { return; }
+  try { names = readdirSync(dir); } catch { unread?.(dir); return; }
   for (const n of names) {
     if (SKIP_NAMES.has(n) || isBackupFile(n)) continue;
     const p = join(dir, n);
@@ -153,7 +157,7 @@ function* walk(dir: string, except: string[]): Generator<string> {
     let st;
     try { st = lstatSync(p); } catch { continue; }
     if (st.isSymbolicLink()) continue;
-    if (st.isDirectory()) yield* walk(p, except);
+    if (st.isDirectory()) yield* walk(p, except, unread);
     else if (st.isFile()) yield p;
   }
 }
@@ -172,8 +176,9 @@ function agentFolders(offices: string[], folders: string[], cfg: Record<string, 
   return [...out];
 }
 
-/** Write the backup. Throws when it cannot be written (the partial file is the caller's to remove). */
-export async function writeBackup(outPath: string, password: string, src: BackupSource): Promise<{ files: number; bytes: number }> {
+/** Write the backup. Throws when it cannot be written, leaving a backup that was
+ *  there as it was. `missed`: what could not be read, and is not in it. */
+export async function writeBackup(outPath: string, password: string, src: BackupSource): Promise<{ files: number; bytes: number; missed: string[] }> {
   const { offices, folders, names } = backupRoots(src);
   const roots: BackupManifest['roots'] = { u: { kind: 'userData', path: src.userData } };
   offices.forEach((o, i) => { roots[`o${i}`] = { kind: 'office', path: o }; });
@@ -191,36 +196,41 @@ export async function writeBackup(outPath: string, password: string, src: Backup
   };
 
   const w = new BackupWriter(outPath, manifest);
+  const missed: string[] = [];
+  const unread = (p: string): void => { missed.push(p); };
   const tick = (): void => { const c = w.counts; src.onProgress?.(c.files, c.bytes); };
   const put = async (root: string, base: string, abs: string): Promise<void> => {
     let st;
     try { st = statSync(abs); } catch { return; }
-    await w.addFile(root, relative(base, abs), abs, st.mode, st.mtimeMs, st.size);
+    if (!await w.addFile(root, relative(base, abs), abs, st.mode, st.mtimeMs, st.size)) unread(abs);
     if (w.counts.files % 50 === 0) tick();
   };
-  // The app's own files, then the database as one consistent snapshot.
-  for (const item of USER_DATA_ITEMS) {
-    const p = join(src.userData, item);
-    if (!existsSync(p)) continue;
-    if (statSync(p).isDirectory()) { for (const f of walk(p, [])) await put('u', src.userData, f); }
-    else await put('u', src.userData, p);
-  }
   const snap = join(src.userData, `harness.db.backup-${process.pid}.tmp`);
   try {
-    if (await src.dbSnapshot(snap)) await w.addBuffer('u', 'harness.db', readFileSync(snap), 0o600);
+    // The app's own files, then the database as one consistent snapshot.
+    for (const item of USER_DATA_ITEMS) {
+      const p = join(src.userData, item);
+      if (!existsSync(p)) continue;
+      if (statSync(p).isDirectory()) { for (const f of walk(p, [], unread)) await put('u', src.userData, f); }
+      else await put('u', src.userData, p);
+    }
+    if (await src.dbSnapshot(snap) && !await w.addFile('u', 'harness.db', snap, 0o600, Date.now(), statSync(snap).size)) throw new Error('the history could not be read');
+    const everyRoot = [...offices, ...folders];
+    for (const [id, r] of Object.entries(roots)) {
+      if (r.kind === 'office' || r.kind === 'folder') {
+        for (const f of walk(r.path, everyRoot.filter((x) => resolve(x) !== resolve(r.path)), unread)) await put(id, r.path, f);
+      }
+    }
+    for (const [id, dir] of claude) for (const f of walk(dir, [], unread)) await put(id, dir, f);
+    const done = await w.finish();
+    src.onProgress?.(done.files, done.bytes);
+    return { ...done, missed };
+  } catch (e) {
+    await w.abort();
+    throw e;
   } finally {
     rmSync(snap, { force: true });
   }
-  const everyRoot = [...offices, ...folders];
-  for (const [id, r] of Object.entries(roots)) {
-    if (r.kind === 'office' || r.kind === 'folder') {
-      for (const f of walk(r.path, everyRoot.filter((x) => resolve(x) !== resolve(r.path)))) await put(id, r.path, f);
-    }
-  }
-  for (const [id, dir] of claude) for (const f of walk(dir, [])) await put(id, dir, f);
-  const done = await w.finish();
-  src.onProgress?.(done.files, done.bytes);
-  return done;
 }
 
 /** Throws 'wrong password' when the backup's secrets do not open with it (and
@@ -233,10 +243,10 @@ export async function checkBackupPassword(path: string, password: string): Promi
 
 /** The backup file's suggested name: letters, digits and underscores only
  *  (owner, 2026-11-19), so it moves through any drive, cloud or email intact:
- *  Dont_Be_Michael_backup_2026_11_19.dbmbackup. */
+ *  Virtual_Office_backup_2026_11_19.dbmbackup. */
 export function backupFileName(now: Date = new Date()): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
-  return `Dont_Be_Michael_backup_${now.getFullYear()}_${pad(now.getMonth() + 1)}_${pad(now.getDate())}.dbmbackup`;
+  return `Virtual_Office_backup_${now.getFullYear()}_${pad(now.getMonth() + 1)}_${pad(now.getDate())}.dbmbackup`;
 }
 
 /** What is in a backup, for the restore screen. Throws 'not a backup file'. */
@@ -245,7 +255,10 @@ export async function inspectBackup(path: string, home: string): Promise<BackupS
   if (!m || m.v !== 1 || !m.roots || typeof m.home !== 'string') throw new Error('not a backup file');
   return {
     createdAt: m.createdAt, appVersion: m.appVersion, businesses: Array.isArray(m.businesses) ? m.businesses : [],
-    hasSecrets: !!m.secrets, fromOtherHome: resolve(m.home) !== resolve(home)
+    hasSecrets: !!m.secrets,
+    missing: Object.values(m.roots)
+      .filter((r) => (r?.kind === 'office' || r?.kind === 'folder') && typeof r.path === 'string')
+      .map((r) => movePath(r.path, m.home, home)).filter((p) => !restorableFolder(p, home))
   };
 }
 
@@ -349,6 +362,9 @@ export async function restoreBackup(path: string, password: string, t: RestoreTa
   const counts = await readEntries(path, (h: EntryHeader) => {
     const b = bases[h.r];
     if (!b) return null;
+    // Only what a backup carries: an older one also holds the window's storage,
+    // which Windows keeps locked while the app runs.
+    if (b.kind === 'userData' && h.p !== 'harness.db' && !USER_DATA_ITEMS.includes(h.p.split('/')[0])) return null;
     const target = safeTarget(b.base, h.p);
     if (!target || !staysInside(b.base, target)) return null;
     // A document already on this computer is the owner's: it stays as it is.

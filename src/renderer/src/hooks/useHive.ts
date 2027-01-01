@@ -521,7 +521,7 @@ async function respawnResumed(a: Agent, ptyId: string): Promise<{ ok: boolean; e
   let cwd = a.cwd;
   if (a.worktreePath && (await window.cth.gitIsRepo(a.worktreePath))) cwd = a.worktreePath;
   // A restart: the worktree it re-enters stays (ship review 2026-10-17).
-  await window.cth.killPty(ptyId, { restart: true });
+  await window.cth.killPty(ptyId);
   // Soft-reset the pooled xterm in place (no-op if none): re-arm input and
   // clear the stale frame so the revived TUI paints clean, like the button.
   resetTerminal(ptyId);
@@ -548,9 +548,6 @@ async function respawnResumed(a: Agent, ptyId: string): Promise<{ ok: boolean; e
     args,
     cols,
     rows,
-    // The worktree (if any) already exists on disk: re-enter it, do NOT
-    // re-isolate (that conflicts on the existing path/branch).
-    isolate: false,
     // Reattach the agent's prior session so no context is lost.
     resume: true,
     hive
@@ -1252,20 +1249,12 @@ export function useHive(config: HarnessConfig | null): void {
       if (!next || !target?.ptyId) return { sent: false };
       const now = Date.now();
       // Idle, or breaker-pinned with a terminal that has genuinely gone quiet.
-      // This gate is a don't-type-mid-stream safety check, so `manual` does NOT
-      // bypass it — "send now" releases the auto-delivery PAUSE below, not this.
       if (!canDeliverToAgent(target.status, ptyQuietMs(target.ptyId, now), QUIESCE_IDLE_MS)) {
         return { sent: false };
       }
-      const control = await window.cth.controlSnapshot(target.id);
-      // The pause gate holds everything EXCEPT messages the user explicitly
-      // released with "send now" (m.manual) — otherwise a paused floor leaves
-      // the queue with no escape hatch at all. Idle/draft/picker safety below
-      // still applies to manual messages; only the pause is bypassed.
-      if (control?.autoDeliveryPaused && !next.manual) return { sent: false };
       // The Claude plan's usage limit holds the office (issue 124): nothing is
-      // typed into a Claude terminal until the break ends. "Send now" still goes.
-      if (heldByBreak(getOfficeBreak(), target.provider) && !next.manual) return { sent: false };
+      // typed into a Claude terminal until the break ends.
+      if (heldByBreak(getOfficeBreak(), target.provider)) return { sent: false };
       // The user owns the prompt: a draft they are writing, or a menu they
       // opened, holds delivery. Both blocks expire after half an hour, and when
       // one does we simply type after whatever is there — automation never
@@ -1380,10 +1369,10 @@ export function useHive(config: HarnessConfig | null): void {
           // Held by the usage limit break: no wait counts toward its place,
           // also a wait begun before the break, or all would go at once as it
           // lifts (ship review, 2026-12-09).
-          if (heldByBreak(getOfficeBreak(), a.provider) && !head.manual) { waitingSince.delete(key); continue; }
+          if (heldByBreak(getOfficeBreak(), a.provider)) { waitingSince.delete(key); continue; }
           const since = waitingSince.get(key) ?? now;
           waitingSince.set(key, since);
-          if (startWaveHold({ sinceLaunchMs: now - launchedAt, isMichael: !!a.isGod, ownerMessage: !!(head.manual || head.ownerRequestId), running, heldMs: now - since })) continue;
+          if (startWaveHold({ sinceLaunchMs: now - launchedAt, isMichael: !!a.isGod, ownerMessage: !!head.ownerRequestId, running, heldMs: now - since })) continue;
           starting.add(key);
           if (!a.isGod) running++;
           // Sent or not, its wait is over: one refused by a pause or a draft
@@ -1522,7 +1511,7 @@ export function useHive(config: HarnessConfig | null): void {
     const CEILING_MS = 10 * 60_000;
     const POLL_MS = 5_000;
     const BUSY = new Set(['thinking', 'working', 'compacting', 'looping']);
-    const WHY = { email: 'turn on email', whatsapp: 'turn on WhatsApp', google: 'turn on Google', connectors: 'apply its connectors', integrations: 'apply its integrations', engine: 'start on Claude Code', stuck: 'clear a stuck prompt', silent: 'report to the app again' } as const;
+    const WHY = { google: 'turn on Google', connectors: 'apply its connectors', integrations: 'apply its integrations', engine: 'start on Claude Code', stuck: 'clear a stuck prompt', silent: 'report to the app again' } as const;
     const inFlight = new Set<string>();
     const tick = (): void => {
       const { pendingRestart, agents, setPendingRestart, updateAgent } = useStore.getState();

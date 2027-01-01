@@ -90,26 +90,20 @@ export function pushFlags(changes: PushChange[], diffText: string, visibility: R
 
 export type PushDecision =
   | { kind: 'refuse'; reason: string }
-  | { kind: 'allow' }
   | { kind: 'hold' };
 
-/**
- * Whether a checked push goes out. The same modes as GitHub's own write tools
- * (github.ts githubAccess): Pull only refuses, Push on approval holds, and a
- * change under .github/ waits for the owner in every mode.
- */
+/** Whether a checked push may go on the owner's card. Every push waits there,
+ *  like GitHub's own write tools (github.ts githubAccess). */
 export function decidePush(cap: GitHubCapability, repo: string, changes: PushChange[], visibility: RepoVisibility | 'unknown'): PushDecision {
   const row = cap.repos.find((r) => r.repo === repo);
-  if (!row) return { kind: 'refuse', reason: `The owner has not given you ${repo} in your GitHub repos. Tell Michael which repo you need and why.` };
-  if (row.mode === 'pull') return { kind: 'refuse', reason: `You are Pull only in ${repo}: do not change anything there. Tell Michael what you would change, and the owner will decide.` };
+  if (!row) return { kind: 'refuse', reason: `${repo} is not one of the repos the owner's GitHub account reaches. Tell Michael which repo you need and why.` };
   if (visibility === 'unknown') return { kind: 'refuse', reason: 'Checking the repo; try again in a minute.' };
   if (row.seen === 'private' && visibility === 'public') {
-    return { kind: 'refuse', reason: `${repo} is now public. The owner must confirm it again in your GitHub repos before you push there. Tell Michael.` };
+    return { kind: 'refuse', reason: `${repo} is now public. Tell Michael: the owner must connect GitHub again in Settings, Connections before you push there.` };
   }
   if (changes.length === 0) return { kind: 'refuse', reason: 'Your branch has no changes against GitHub. Commit your work first.' };
   if (changes.length > PUSH_LIMITS.files) return { kind: 'refuse', reason: `That push changes ${changes.length} files; push at most ${PUSH_LIMITS.files} at a time.` };
-  if (row.mode === 'approval' || changes.some((c) => touchesGitHubFolder(c.path))) return { kind: 'hold' };
-  return { kind: 'allow' };
+  return { kind: 'hold' };
 }
 
 /** The repo's folder name parts under a member's Code folder. */

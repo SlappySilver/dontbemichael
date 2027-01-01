@@ -65,9 +65,6 @@ export const CAST_GROUPS: { key: string; members: OfficeCharacterName[] }[] = [
   { key: 'operations', members: ['creed', 'meredith', 'darryl'] }
 ];
 
-export const CAST_BY_NAME: Record<OfficeCharacterName, CastMember> =
-  Object.fromEntries(OFFICE_CAST.map((c) => [c.name, c])) as Record<OfficeCharacterName, CastMember>;
-
 export const DEFAULT_CHARACTER: OfficeCharacterName = 'jim';
 
 

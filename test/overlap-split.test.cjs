@@ -47,6 +47,8 @@ function stub(reply) {
 }
 const nick = { id: 'nick', name: 'Nick', title: 'IT Engineer' };
 
+const parseRevise = (...a) => { const r = T.readRevise(...a); return 'answer' in r ? r.answer : null; };
+
 test('a scope is cleaned for a role line, or refused when it would read as another binding', () => {
   // Value: protects=a model scope can't break splitBindings or add a dash; fails_when=a scope with "Only " or "that goes to" or a trailing period reaches the line; why_new=spec review 2 scope cleaning; seam=none
   assert.equal(J.cleanHandoffScope(' Technical questions. '), 'Technical questions');
@@ -87,18 +89,18 @@ test('the rewrite prompt carries the split, the teammates and the live handoffs 
 test('a parse keeps handoffs only to named teammates, drops by number, and a home question only when asked', () => {
   // Value: protects=validation of every model field (spec review 2, eng); fails_when=a handoff names someone the check never named, a drop index is out of range, or home is read on a replay; why_new=T2; seam=none
   const opts = { teammates: [nick, { id: 'erin', name: 'Erin' }], handoffList: [{ toId: 'erin', scope: 'refunds' }] };
-  const ok = T.parseRevise(okReply({
+  const ok = parseRevise(okReply({
     handoffs: [{ to: 'nick', scope: 'technical questions.' }, { to: 'nick', scope: 'Technical questions' }, { to: 'oscar', scope: 'invoices' }, { to: 'nick', scope: 'x; y' }, 'junk'],
     drops: [1, 5, 'two', 1.5]
   }), ctx, false, opts);
   assert.deepEqual(ok.handoffs, [{ toId: 'nick', scope: 'technical questions' }]);
   assert.deepEqual(ok.drops, [{ toId: 'erin', scope: 'refunds' }]);
-  const none = T.parseRevise(okReply({ handoffs: [{ to: 'nick', scope: 'bugs' }] }), ctx, false, {});
+  const none = parseRevise(okReply({ handoffs: [{ to: 'nick', scope: 'bugs' }] }), ctx, false, {});
   assert.equal(none.handoffs, undefined, 'a replay names no teammates, so nothing is kept');
-  assert.equal(T.parseRevise(okReply({ handoffs: [{ to: 'nick', scope: 'bugs' }] }), ctx, true, opts).handoffs, undefined, 'Michael hands nothing on');
+  assert.equal(parseRevise(okReply({ handoffs: [{ to: 'nick', scope: 'bugs' }] }), ctx, true, opts).handoffs, undefined, 'Michael hands nothing on');
   const home = JSON.stringify({ kind: 'home', question: 'Where should Kelly keep project hours and milestones?' });
-  assert.deepEqual(T.parseRevise(home, ctx, false, { askHome: true }), { kind: 'home', question: 'Where should Kelly keep project hours and milestones?' });
-  assert.equal(T.parseRevise(home, ctx, false, {}), null, 'not asked for: unreadable');
+  assert.deepEqual(parseRevise(home, ctx, false, { askHome: true }), { kind: 'home', question: 'Where should Kelly keep project hours and milestones?' });
+  assert.equal(parseRevise(home, ctx, false, {}), null, 'not asked for: unreadable');
 });
 
 test('main writes handoff lines into the role line before the check, and takes back only the dropped ones', async () => {
@@ -261,7 +263,6 @@ test('only overlaps the change adds count, and every verdict is logged', () => {
   assert.match(modal, /const added = addedOverlaps\(v\.overlapsWith, before\);\n\s+if \(!added\.length\) return null;/);
   const main = read('src/main/index.ts');
   assert.match(main, /kind: 'distinct-check', mode, phase: readCheckPhase\(p\.phase\), member: job\.name,\n\s+distinct: verdict\.distinct, overlapsWith: verdict\.overlapsWith, source: verdict\.source,/);
-  assert.doesNotMatch(read('src/renderer/src/components/AddAgentModal.tsx'), /'change'/, 'hiring keeps today\'s check');
 });
 
 test('Edit agent sends the split, checks in change mode, asks where numbers live, and shows who sends work here', () => {

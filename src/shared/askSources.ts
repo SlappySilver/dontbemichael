@@ -19,7 +19,6 @@
  */
 import { cardText } from './askMeRouting';
 import { isAbsolutePathText } from './askFiles';
-import { parseEmailHref } from './emailLink';
 
 /** Units a label keeps (cardText's units, with its "…"). */
 export const SOURCE_LABEL_MAX = 60;
@@ -31,7 +30,6 @@ export const SOURCE_SEARCHED_MAX = 6;
 
 export type Source =
   | { kind: 'web'; label: string; url: string }
-  | { kind: 'email'; label: string; url: string }
   | { kind: 'file'; label: string; url: string }
   | { kind: 'named'; label: string; id: string }
   | { kind: 'rejected'; label: string }
@@ -45,12 +43,11 @@ export interface EntrySources {
 }
 
 /** What kind of link `url` is, or null when the card must not open it. */
-function linkKind(url: string): 'web' | 'email' | 'file' | null {
+function linkKind(url: string): 'web' | 'file' | null {
   if (url.length > SOURCE_URL_MAX) return null;
   if (/^https?:\/\//i.test(url)) {
     try { return new URL(url).hostname ? 'web' : null; } catch { return null; }
   }
-  if (/^email:/i.test(url)) return parseEmailHref(url) ? 'email' : null;
   if (isAbsolutePathText(url) && !/[\r\n]/.test(url)) return 'file';
   return null;
 }

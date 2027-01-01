@@ -38,6 +38,6 @@ test('the stage seats everyone and every helper from the cubicle', () => {
   assert.match(stage, /cubs\[pi\]\.helperSeats/);
   assert.match(stage, /cubs\[pi\]\.label/);
   assert.match(stage, /cub=\{cubs\[plan\.pods\.indexOf\(pod\)\]\}/);
-  assert.match(read(dir + 'life.tsx'), /P\(seat\.at\[0\], seat\.at\[1\] - 0\.4, 72\)/);
+  assert.match(read(dir + 'life.tsx'), /P\(seat\.at\[0\], seat\.at\[1\] - 0\.4, 40\)/);
   assert.match(helpers, /HelperDesk\(\{ at: \[gx, gy\]/, 'a helper takes a grid seat');
 });

@@ -1,6 +1,6 @@
 {
   "name": "dontbemichael",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "description": "An AI office for small business owners: Michael, your office manager, runs a team of AI agents on your own computer.",
   "main": "out/main/index.js",
@@ -8,10 +8,10 @@
     "node": ">=20"
   },
   "author": "Vivek Kumar",
-  "homepage": "https://github.com/agentvivekkumar/dontbemichael",
+  "homepage": "https://github.com/SlappySilver/dontbemichael",
   "repository": {
     "type": "git",
-    "url": "https://github.com/agentvivekkumar/dontbemichael.git"
+    "url": "https://github.com/SlappySilver/dontbemichael.git"
   },
   "scripts": {
     "predev": "node tools/name-dev-electron.cjs",
@@ -27,8 +27,6 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "node tools/run-tests.cjs",
     "test:focused": "node tools/run-tests.cjs",
-    "check:links": "node tools/check-release-links.cjs",
-    "check:leadins": "node tools/check-release-leadins.cjs",
     "lab": "node tools/studio-lab/build.mjs",
     "demo": "node tools/studio-lab/build.mjs --demo",
     "shoot": "node tools/studio-lab/shoot.mjs",
@@ -44,10 +42,8 @@
     "@xterm/headless": "^5.5.0",
     "@xterm/xterm": "^5.5.0",
     "better-sqlite3": "^11.10.0",
-    "electron-updater": "^6.8.9",
     "fflate": "^0.8.3",
     "i18next": "^26.3.6",
-    "imapflow": "^2.0.7",
     "mailparser": "^3.9.28",
     "node-pty": "^1.0.0",
     "nodemailer": "^10.0.10",
@@ -75,8 +71,6 @@
     "electron": "^32.2.0",
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
-    "hoodiecrow-imap": "^2.1.0",
-    "smtp-server": "^3.19.13",
     "typescript": "^5.6.3",
     "vite": "^5.4.8"
   },

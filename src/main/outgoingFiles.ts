@@ -1,6 +1,5 @@
 /**
- * Files a team member attaches to an outgoing email from its folder
- * (docs/designs/agent-attach-files.md).
+ * Files a team member hands to a teammate from its own folder.
  *
  *  - A file must pass the member's own file tool check, and its real path
  *    must sit in the member's folder or a folder the owner named for its job.
@@ -11,48 +10,29 @@
  *    Windows has no sandbox for members' shells, so there the reader holds to
  *    path checks, and the member gains no reach it lacks today.
  *  - The kind is judged from the bytes, as a saved attachment's is.
- *  - An email that waits for the owner keeps copies in the app's private
- *    folder, which no agent opens, each with its sha256. What goes out is
- *    that copy, never the file on disk at send time.
  */
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, constants, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { attachmentKind, type AttachmentKindId } from '../shared/attachmentKind';
-import type { ProposalFile, ProposalFiles } from '../shared/mailProposals';
+import { realpathSync } from 'node:fs';
+import { basename, isAbsolute, join, resolve } from 'node:path';
+import { attachmentKind } from '../shared/attachmentKind';
 import { attachmentStem } from './attachmentSave';
-import { READ_REFUSALS, REFUSED_EXIT, readOneFile, type ReadRefusal } from './fileReader';
-import { openNoFollow } from './noFollow';
+import { READ_REFUSALS, REFUSED_EXIT, type ReadRefusal } from './fileReader';
 import { isSameOrInside } from './pathInside';
 import { hardKillTree } from './procKill';
 
-/** At most this many files go with one email. */
+/** At most this many files go in one hand-off. */
 export const OUTGOING_FILES_MAX = 20;
-/** All the files of one email together, and so any one of them: the usual
- *  25 MB message limit, less about a third for email encoding [estimated]. */
+/** All the files of one hand-off together, and so any one of them. */
 export const OUTGOING_BYTES_MAX = 18 * 1024 * 1024;
-/** Copies one member may hold for emails waiting on the owner [estimated]. */
-export const OUTGOING_HELD_MAX = 60 * 1024 * 1024;
-/** One file, and all of them: the read and then the send (at most two
- *  minutes, mail.ts) fit inside md-mail's three minutes. A cloud placeholder
- *  downloads while it is read. */
+/** Time for one file, and for all of them. A cloud placeholder downloads
+ *  while it is read. */
 export const OUTGOING_READ_MS = 45_000;
 export const OUTGOING_READ_BUDGET_MS = 50_000;
 const AT_ONCE = 3;
 const PATH_MAX = 4096;
 
-/** One attached file as the proposal keeps it, and an email's whole set:
- *  the key of its copies and each file in order (shared/mailProposals.ts). */
-export type OutgoingFileMeta = ProposalFile;
-export type OutgoingFileSet = ProposalFiles;
-
-export interface OutgoingFile extends OutgoingFileMeta {
-  bytes: Buffer;
-}
-
-/** A file ready for MailService (ComposeInput.files). */
-export interface OutgoingAttachment { filename: string; content: Buffer; contentType: string }
+/** One file read for a hand-off. `kind` is its ending, judged from the bytes. */
+export interface OutgoingFile { name: string; kind: string; size: number; bytes: Buffer }
 
 /** The folders a member's shell may not read, and those inside them it may. */
 export interface ReaderWalls { deny: string[]; allow: string[] }
@@ -60,28 +40,6 @@ export interface ReaderWalls { deny: string[]; allow: string[] }
 /** How to start the reader: a program and its first arguments. The reader's
  *  own two (most bytes, path) are added for each file. */
 export interface ReaderLaunch { file: string; args: string[]; env?: NodeJS.ProcessEnv }
-
-export class OutgoingFileError extends Error {}
-
-const CONTENT_TYPE: Record<AttachmentKindId, string> = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  txt: 'text/plain; charset=utf-8',
-  csv: 'text/csv; charset=utf-8',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp'
-};
-
-export const contentTypeOf = (kind: string): string => CONTENT_TYPE[kind as AttachmentKindId] ?? 'application/octet-stream';
-
-const KEY = /^[0-9a-f]{18}$/;
-
-/** A copy set's key as the store gives it back, or null when it isn't one. */
-export function validKey(key: unknown): key is string { return typeof key === 'string' && KEY.test(key); }
 
 const mb = (n: number): string => `${Math.max(0.1, Math.round((n / (1024 * 1024)) * 10) / 10)} MB`;
 
@@ -214,8 +172,6 @@ const REFUSED: Record<ReadRefusal | 'slow', string> = {
 // ── Reading, keeping and sending ────────────────────────────────────────────
 
 export interface OutgoingDeps {
-  /** `<harnessHome>/private/outgoing`, or undefined without an app folder. */
-  root(): string | undefined;
   /** The folder the member started in, kept in main at spawn. */
   memberFolder(agentId: string): string | undefined;
   /** Folders the owner named for its job on a Company foundations card. */
@@ -232,18 +188,15 @@ export interface OutgoingDeps {
 /** The paths an agent gave, cleaned, or why they can't be used. */
 export function parseAttachPaths(raw: unknown): { ok: true; paths: string[] } | { ok: false; error: string } {
   if (raw === undefined || raw === null) return { ok: true, paths: [] };
-  if (!Array.isArray(raw) || raw.some((p) => typeof p !== 'string')) return { ok: false, error: '"attach_files" is a list of file paths from your folder.' };
+  if (!Array.isArray(raw) || raw.some((p) => typeof p !== 'string')) return { ok: false, error: '"file" is a list of file paths from your folder.' };
   const paths = Array.from(new Set((raw as string[]).map((p) => p.trim()).filter((p) => p.length > 0)));
-  if (paths.some((p) => p.length > PATH_MAX || p.includes('\0'))) return { ok: false, error: 'One of the paths in "attach_files" is not a file path.' };
-  if (paths.length > OUTGOING_FILES_MAX) return { ok: false, error: `At most ${OUTGOING_FILES_MAX} files go with one email. Send the rest in another email.` };
+  if (paths.some((p) => p.length > PATH_MAX || p.includes('\0'))) return { ok: false, error: 'One of the paths in "file" is not a file path.' };
+  if (paths.length > OUTGOING_FILES_MAX) return { ok: false, error: `At most ${OUTGOING_FILES_MAX} files go at once. Send the rest in another message.` };
   return { ok: true, paths };
 }
 
 export class OutgoingFiles {
-  /** Copy sets written but not yet on a proposal: a sweep leaves them. */
-  private pending = new Set<string>();
-  /** Reader processes running now, for every caller together (email tool and
-   *  teammate hand-offs), and those waiting their turn. */
+  /** Reader processes running now, for every hand-off together, and those waiting their turn. */
   private readers = 0;
   private waiters: Array<() => void> = [];
 
@@ -280,7 +233,7 @@ export class OutgoingFiles {
    * time budget. Every file is checked before any is kept, so one refusal
    * leaves nothing behind and the member hears which file and why.
    */
-  async read(agentId: string, paths: string[], words: { lead: string; goes: string } = { lead: 'Not attached', goes: 'go with an email' }): Promise<{ ok: true; files: OutgoingFile[] } | { ok: false; error: string }> {
+  async read(agentId: string, paths: string[]): Promise<{ ok: true; files: OutgoingFile[] } | { ok: false; error: string }> {
     if (!paths.length) return { ok: true, files: [] };
     const folder = this.deps.memberFolder(agentId);
     if (!folder) return { ok: false, error: 'You have no folder to send files from. Tell Michael.' };
@@ -295,14 +248,14 @@ export class OutgoingFiles {
     for (const p of paths) {
       const abs = resolve(isAbsolute(p) ? p : join(folder, p));
       const asked = this.deps.check(agentId, abs);
-      if (asked.deny) return { ok: false, error: `${words.lead}: ${shown(p)}. ${asked.reason ?? 'You can\'t open that file.'}` };
+      if (asked.deny) return { ok: false, error: `Not sent: ${shown(p)}. ${asked.reason ?? 'You can\'t open that file.'}` };
       const real = this.real(abs);
-      if (!real) return { ok: false, error: `${words.lead}: ${shown(p)} ${REFUSED.missing}` };
+      if (!real) return { ok: false, error: `Not sent: ${shown(p)} ${REFUSED.missing}` };
       if (!roots.some((r) => isSameOrInside(r, real))) {
-        return { ok: false, error: `${words.lead}: ${shown(p)}. Only files in your own folder, or in a folder the owner named for your job, ${words.goes}.` };
+        return { ok: false, error: `Not sent: ${shown(p)}. Only files in your own folder, or in a folder the owner named for your job, go to a teammate.` };
       }
       const asReal = real === abs ? asked : this.deps.check(agentId, real);
-      if (asReal.deny) return { ok: false, error: `${words.lead}: ${shown(p)}. ${asReal.reason ?? 'You can\'t open that file.'}` };
+      if (asReal.deny) return { ok: false, error: `Not sent: ${shown(p)}. ${asReal.reason ?? 'You can\'t open that file.'}` };
       if (!targets.some((t) => t.real === real)) targets.push({ asked: abs, real });
     }
 
@@ -311,9 +264,9 @@ export class OutgoingFiles {
     const perFile = this.deps.readMs ?? OUTGOING_READ_MS;
     const out: Array<OutgoingFile | { error: string }> = new Array(targets.length);
     let next = 0;
-    // Bytes read so far: each read may take only what is left of the email's
+    // Bytes read so far: each read may take only what is left of the
     // total, and once it is spent nothing more is read, so one call never
-    // holds much more than one email's worth.
+    // holds much more than one hand-off's worth.
     let used = 0;
     let overTotal = false;
     const worker = async (): Promise<void> => {
@@ -329,105 +282,31 @@ export class OutgoingFiles {
           r = left <= 0 ? { ok: false as const, why: 'slow' as const } : await readApart(launch, t.real, room, Math.min(perFile, left));
         } finally { release(); }
         if (!r.ok && r.why === 'too-big' && room < OUTGOING_BYTES_MAX) { overTotal = true; continue; }
-        if (!r.ok) { out[i] = { error: `${words.lead}: ${shown(t.asked)} ${REFUSED[r.why]}` }; continue; }
+        if (!r.ok) { out[i] = { error: `Not sent: ${shown(t.asked)} ${REFUSED[r.why]}` }; continue; }
         used += r.bytes.length;
         const kind = attachmentKind(r.bytes, basename(t.real));
         if (!kind) {
-          out[i] = { error: `${words.lead}: ${shown(t.asked)} is not a kind of file the office sends. PDF, Word, Excel, PowerPoint, plain text, CSV and pictures are.` };
+          out[i] = { error: `Not sent: ${shown(t.asked)} is not a kind of file the office sends. PDF, Word, Excel, PowerPoint, plain text, CSV and pictures are.` };
           continue;
         }
         out[i] = {
           name: `${attachmentStem(basename(t.asked))}.${kind.ending}`,
           size: r.bytes.length,
           kind: kind.id,
-          sha256: createHash('sha256').update(r.bytes).digest('hex'),
-          from: dirname(t.real),
           bytes: r.bytes
         };
       }
     };
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, targets.length) }, worker));
-    const tooMuch = `These files come to over ${mb(OUTGOING_BYTES_MAX)} together, more than one email carries. Split them across emails.`;
+    const tooMuch = `These files come to over ${mb(OUTGOING_BYTES_MAX)} together, more than one message carries. Send them in several.`;
     if (overTotal) return { ok: false, error: tooMuch };
     const failed = out.find((x): x is { error: string } => !!x && 'error' in x);
     if (failed) return { ok: false, error: failed.error };
     const files = out as OutgoingFile[];
     const total = files.reduce((n, f) => n + f.size, 0);
     if (total > OUTGOING_BYTES_MAX) {
-      return { ok: false, error: `These files come to ${mb(total)} together, more than one email carries (${mb(OUTGOING_BYTES_MAX)}). Split them across emails.` };
+      return { ok: false, error: `These files come to ${mb(total)} together, more than one message carries (${mb(OUTGOING_BYTES_MAX)}). Send them in several.` };
     }
     return { ok: true, files };
-  }
-
-  /** Copies the files where no agent reaches; returns the set to keep on the
-   *  proposal. The set stays pending until `settled`, so a sweep in between
-   *  leaves it. */
-  keep(files: OutgoingFile[]): OutgoingFileSet {
-    const root = this.deps.root();
-    if (!root) throw new OutgoingFileError('The app has no private folder to keep the files in, so nothing was attached. Tell Michael.');
-    const key = randomBytes(9).toString('hex');
-    const dir = join(root, key);
-    this.pending.add(key);
-    try {
-      mkdirSync(root, { recursive: true, mode: 0o700 });
-      mkdirSync(dir, { mode: 0o700 });
-      files.forEach((f, i) => {
-        const fd = openNoFollow(join(dir, String(i)), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
-        try { writeFileSync(fd, f.bytes); } finally { closeSync(fd); }
-      });
-    } catch (e) {
-      this.drop(key);
-      throw new OutgoingFileError(`The files could not be kept for the owner: ${(e as NodeJS.ErrnoException).code ?? 'unknown error'}. Nothing was attached.`);
-    }
-    return { key, items: files.map(({ bytes: _bytes, ...meta }) => meta) };
-  }
-
-  /** The set is on a proposal now (or was dropped). */
-  settled(key: string): void { this.pending.delete(key); }
-
-  /** The copies of a set, each checked against its sha256: those at `keep`
-   *  positions when the owner took some off, else all. */
-  load(set: OutgoingFileSet, keep?: number[]): OutgoingAttachment[] {
-    const root = this.deps.root();
-    const gone = 'The files for this email are no longer kept, so it was not sent. Propose it again.';
-    if (!root || !validKey(set.key)) throw new OutgoingFileError(gone);
-    const at = keep ?? set.items.map((_, i) => i);
-    return at.map((i) => {
-      const meta = set.items[i];
-      if (!meta) throw new OutgoingFileError(gone);
-      const r = readOneFile(join(root, set.key, String(i)), OUTGOING_BYTES_MAX);
-      if (!r.ok) throw new OutgoingFileError(gone);
-      if (r.bytes.length !== meta.size || createHash('sha256').update(r.bytes).digest('hex') !== meta.sha256) {
-        throw new OutgoingFileError('A file kept for this email changed after it was proposed, so it was not sent. Propose it again.');
-      }
-      return { filename: meta.name, content: r.bytes, contentType: contentTypeOf(meta.kind) };
-    });
-  }
-
-  /** The path of one copy, for the owner to open from the card. */
-  copyPath(set: OutgoingFileSet, index: number): string | null {
-    const root = this.deps.root();
-    if (!root || !validKey(set.key) || !set.items[index]) return null;
-    return join(root, set.key, String(index));
-  }
-
-  drop(key: string): void {
-    this.pending.delete(key);
-    const root = this.deps.root();
-    if (!root || !validKey(key)) return;
-    try { rmSync(join(root, key), { recursive: true, force: true }); } catch (e) { console.warn('[mail] outgoing copies not removed:', key, (e as Error).message); }
-  }
-
-  /** Deletes every copy set no live proposal holds, but those being filed. */
-  sweep(live: Iterable<string>): void {
-    const root = this.deps.root();
-    if (!root) return;
-    const keep = new Set(live);
-    let names: string[];
-    try { names = readdirSync(root); } catch { return; }
-    for (const name of names) {
-      if (keep.has(name) || this.pending.has(name)) continue;
-      try { rmSync(join(root, name), { recursive: true, force: true }); } catch (e) { console.warn('[mail] outgoing copies not removed:', name, (e as Error).message); }
-    }
   }
 }

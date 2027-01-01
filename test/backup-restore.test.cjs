@@ -88,7 +88,7 @@ test('passwords travel sealed: the right password opens them, a wrong one or a c
 
 test('the suggested file name has no spaces or special characters', () => {
   const name = backup.backupFileName(new Date(2026, 10, 19));
-  assert.equal(name, 'Dont_Be_Michael_backup_2026_11_19.dbmbackup');
+  assert.equal(name, 'Virtual_Office_backup_2026_11_19.dbmbackup');
   assert.match(name, /^[A-Za-z0-9_]+\.dbmbackup$/);
   assert.match(read('src/main/index.ts'), /defaultPath: join\(app\.getPath\('documents'\), backupFileName\(\)\)/);
 });
@@ -102,10 +102,10 @@ test('paths move to the new home folder, only whole folders', { skip: process.pl
   assert.deepEqual(JSON.parse(backup.movePathsInText(text, '/Users/sam', '/Users/alex')), { a: '/Users/alex/Biz', b: '/Users/samuel/Biz', c: '/Users/alex' });
 });
 
-test('what the app data part carries: settings, each business\'s place and the window state; never the secrets file, the live database or caches', () => {
+test('what the app data part carries: settings, each business\'s place; never the secrets file, the phone\'s keys, the window\'s locked storage, the live database or caches', () => {
   const items = backup.USER_DATA_ITEMS;
-  for (const k of ['config.json', 'offices', 'knowledge', 'pastes', 'mail-proposals.json', 'owner-dock-keys.json', 'Local Storage', 'config.before-offices.json']) assert.ok(items.includes(k), k);
-  for (const k of ['integration-secrets.json', 'harness.db', 'harness.db-wal', 'Cache', 'GPUCache', 'opened-attachments', 'updater.log']) assert.ok(!items.includes(k), k);
+  for (const k of ['config.json', 'offices', 'knowledge', 'pastes', 'mail-proposals.json', 'owner-dock-keys.json', 'config.before-offices.json']) assert.ok(items.includes(k), k);
+  for (const k of ['integration-secrets.json', 'harness.db', 'harness.db-wal', 'Cache', 'GPUCache', 'opened-attachments', 'updater.log', 'Local Storage', 'phone-view.json', 'phone-relay.json']) assert.ok(!items.includes(k), k);
 });
 
 /** A whole computer: app data, an office, a business folder with documents,
@@ -144,7 +144,7 @@ test('back up a whole computer, restore it under another username, and it is all
   });
   assert.ok(done.files >= 7, String(done.files));
   const summary = await backup.inspectBackup(file, path.join(c.d, 'Users', 'alex'));
-  assert.deepEqual({ ...summary, createdAt: 0 }, { createdAt: 0, appVersion: '0.4.3', businesses: ['Harbor Bakery'], hasSecrets: true, fromOtherHome: true });
+  assert.deepEqual({ ...summary, createdAt: 0 }, { createdAt: 0, appVersion: '0.4.3', businesses: ['Harbor Bakery'], hasSecrets: true, missing: [] });
 
   // The new computer: another username, and a document of the owner's already there.
   const newHome = path.join(c.d, 'Users', 'alex');
@@ -304,9 +304,9 @@ test('a backup never carries a Claude sign in file or another backup', async (t)
   put(path.join(userData, 'offices', 'abc', 'claude', 'settings.json'), '{}');
   const shop = path.join(home, 'Documents', 'Shop');
   put(path.join(shop, 'menu.txt'), 'menu');
-  put(path.join(shop, 'Dont_Be_Michael_backup_2026_11_01.dbmbackup'), 'an older backup');
+  put(path.join(shop, 'Virtual_Office_backup_2026_11_01.dbmbackup'), 'an older backup');
   const config = { harnessHome: path.join(home, 'NoOffice'), businessFolder: shop };
-  const file = path.join(shop, 'Dont_Be_Michael_backup_2026_11_20.dbmbackup');
+  const file = path.join(shop, 'Virtual_Office_backup_2026_11_20.dbmbackup');
   await backup.writeBackup(file, 'correct horse', { userData, home, appVersion: '0.4.3', platform: 'win32', config, claudeDirFor: () => null, dbSnapshot: async () => false, secrets: () => ({}) });
   const names = await entriesOf(file);
   assert.ok(names.some((n) => n.endsWith('offices/abc/claude/settings.json')), names.join(','));
@@ -413,4 +413,65 @@ test('reading a backup lets go of the file before it returns', { skip: !fs.exist
   fs.writeFileSync(cut, zlib.gzipSync(Buffer.from([archive.BACKUP_MAGIC, '{"v":1}\n', '{"r":"r","p":"a","s":100,"m":420,"t":0}\n', 'short'].join(''))));
   await assert.rejects(archive.readEntries(cut, () => path.join(d, 'out', 'a')), /cut short/);
   assert.equal(open(), before, 'a cut backup lets go of it too');
+});
+
+const plain = (d, biz) => ({ userData: path.join(d, 'ud'), home: d, appVersion: '1', platform: process.platform, config: { businessFolder: biz }, claudeDirFor: () => null, dbSnapshot: async () => false, secrets: () => ({}) });
+
+test('a file that cannot be read is named and left out; the backup goes on', async (t) => {
+  // Value: protects=a backup while a document is open elsewhere; fails_when=one unreadable file ends it, or is left out unsaid
+  const d = tmp(t, 'bk-locked');
+  const biz = path.join(d, 'biz');
+  put(path.join(biz, 'a.txt'), 'a'); put(path.join(biz, 'open.docx'), 'b'); put(path.join(biz, 'z.txt'), 'z');
+  const file = path.join(d, 'out', 'b.dbmbackup');
+  const fsp = require('node:fs/promises');
+  const real = fsp.readFile;
+  fsp.readFile = async (p, ...a) => { if (String(p).endsWith('open.docx')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return real(p, ...a); };
+  let done;
+  try { done = await loadTs('src/main/backup.ts').writeBackup(file, '12345678', plain(d, biz)); } finally { fsp.readFile = real; }
+  assert.deepEqual(done.missed, [path.join(biz, 'open.docx')]);
+  assert.equal(done.files, 2);
+  assert.equal(fs.existsSync(`${file}.part`), false);
+});
+
+test('a backup that cannot be written ends with its error and leaves the older one whole', { timeout: 20_000 }, async (t) => {
+  // Value: protects=the last good backup, and an end to the wait; fails_when=the old file is opened for writing first, or a write error is not passed on
+  const d = tmp(t, 'bk-full');
+  const biz = path.join(d, 'biz');
+  for (let i = 0; i < 6; i++) put(path.join(biz, `${i}.bin`), require('node:crypto').randomBytes(1 << 20));
+  const file = path.join(d, 'out', 'b.dbmbackup');
+  put(file, 'the older backup');
+  fs.mkdirSync(`${file}.part`); // nothing can be written there
+  await assert.rejects(backup.writeBackup(file, '12345678', plain(d, biz)), /EISDIR|EPERM|EACCES/);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'the older backup');
+});
+
+test('the restore screen names a folder this computer has no place for', { skip: process.platform !== 'win32' }, async (t) => {
+  // Value: protects=an owner whose business was on another drive; fails_when=it is skipped and the restore says all is well
+  const d = tmp(t, 'bk-drive');
+  const file = path.join(d, 'b.dbmbackup');
+  const gone = 'QWERTZUIOPASDFGHJKLYXVBNM'.split('').map((l) => `${l}:\\`).find((p) => !fs.existsSync(p));
+  const w = new archive.BackupWriter(file, { v: 1, createdAt: 1, appVersion: '1', platform: 'win32', home: d, businesses: [], roots: { u: { kind: 'userData', path: d }, o0: { kind: 'office', path: `${gone}Biz` }, f0: { kind: 'folder', path: path.join(d, 'biz') } } });
+  await w.finish();
+  assert.deepEqual((await backup.inspectBackup(file, d)).missing, [`${gone}Biz`]);
+});
+
+test('an older backup\'s window storage is left alone, and nothing else is written beside the app\'s own files', async (t) => {
+  // Value: protects=a restore on Windows, where those files are locked; fails_when=the app data part takes any name
+  const d = tmp(t, 'bk-old');
+  const file = path.join(d, 'b.dbmbackup');
+  const w = new archive.BackupWriter(file, { v: 1, createdAt: 1, appVersion: '1', platform: 'darwin', home: d, businesses: [], roots: { u: { kind: 'userData', path: d } } });
+  for (const p of ['Local Storage/leveldb/LOCK', 'Preferences', 'config.json', 'harness.db', 'offices/a/x.json']) await w.addBuffer('u', p, Buffer.from('{}'));
+  await w.finish();
+  const res = await backup.restoreBackup(file, '', { userData: path.join(d, 'new'), home: d, claudeDirFor: () => d, importSecrets: () => true, moveDbPaths: () => {} });
+  assert.deepEqual(res, { written: 3, skipped: 2 });
+  assert.deepEqual(fs.readdirSync(path.join(d, 'new')).sort(), ['config.json', 'harness.db', 'offices']);
+});
+
+test('during a restore neither the window nor the phone writes into what came back', () => {
+  // Value: protects=the restored team list; fails_when=the old office is still the one saves go to
+  const main = read('src/main/index.ts').replace(/\r\n/g, '\n');
+  const h = main.slice(main.indexOf("ipcMain.handle('backup:restore'"), main.indexOf("ipcMain.handle('backup:reopen'"));
+  assert.ok(h.indexOf('switchingHome = true') > 0 && h.indexOf('switchingHome = true') < h.indexOf('await restoreBackup('));
+  assert.match(main, /new RosterStore\(currentHome\)|new RosterStore\(\(\) => currentHome\(\)\)/);
+  assert.match(main, /step\('phoneView\.stop', \(\) => phoneView\.stop\(\)\);/);
 });

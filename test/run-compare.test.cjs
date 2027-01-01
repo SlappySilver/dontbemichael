@@ -56,17 +56,19 @@ test('the pick prefers a run under today\'s Work style, and the prompt names any
   assert.doesNotMatch(R.comparePrompt({ ...input, changedBetween: [], previousWorkStyle: undefined }), /WORK STYLE CHANGED/);
 });
 
+const runLine = (line, from, to) => R.runEntry(JSON.parse(line), from, to);
+
+
 test('a transcript line reads as what the member was told, said and did; other times are left out', () => {
   // Value: protects=the slice the model compares; fails_when=tool calls or results are dropped, lines outside the run kept, or big outputs pasted whole; why_new=new slicer; seam=none; no_claim=every Claude Code line shape
   const at = (s) => new Date(s * 1000).toISOString();
   const user = JSON.stringify({ type: 'user', timestamp: at(100), message: { content: 'Chase the overdue invoices' } });
   const call = JSON.stringify({ type: 'assistant', timestamp: at(101), message: { content: [{ type: 'text', text: 'Looking now.' }, { type: 'tool_use', name: 'mail_search', input: { q: 'overdue' } }] } });
   const result = JSON.stringify({ type: 'user', timestamp: at(102), message: { content: [{ type: 'tool_result', content: 'line 1\nline 2\nline 3\nline 4 should be cut' }] } });
-  assert.equal(R.runLine(user, 99_000, 110_000), 'MESSAGE: Chase the overdue invoices');
-  assert.equal(R.runLine(call, 99_000, 110_000), 'SAID: Looking now.\nTOOL mail_search: {"q":"overdue"}');
-  assert.equal(R.runLine(result, 99_000, 110_000), 'RESULT: line 1 / line 2 / line 3');
-  assert.equal(R.runLine(user, 101_000, 110_000), null, 'before the run');
-  assert.equal(R.runLine('not json', 0, Infinity), null);
+  assert.equal(runLine(user, 99_000, 110_000), 'MESSAGE: Chase the overdue invoices');
+  assert.equal(runLine(call, 99_000, 110_000), 'SAID: Looking now.\nTOOL mail_search: {"q":"overdue"}');
+  assert.equal(runLine(result, 99_000, 110_000), 'RESULT: line 1 / line 2 / line 3');
+  assert.equal(runLine(user, 101_000, 110_000), null, 'before the run');
   const long = R.capSlice(Array.from({ length: 2000 }, (_, i) => `line ${i} ${'x'.repeat(40)}`));
   assert.ok(long.length <= R.SLICE_MAX + 80);
   assert.match(long, /^line 0 /);

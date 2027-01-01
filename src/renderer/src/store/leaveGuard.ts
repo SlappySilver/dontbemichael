@@ -63,11 +63,6 @@ export function answerLeave(discard: boolean): void {
   flush();
 }
 
-/** True while a change waits on the question. */
-export function leaveWaiting(): boolean {
-  return waiting.length > 0;
-}
-
 function flush(): void {
   const run = waiting;
   waiting = [];

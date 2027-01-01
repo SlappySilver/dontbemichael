@@ -67,26 +67,6 @@ export function mergeTaskLedger(existing: unknown, incoming: unknown): unknown[]
 }
 
 /**
- * Apply `patch` to one card in a RAW ledger array, leaving every other card —
- * and every other field of the patched card — byte-identical.
- *
- * This is what a UI edit should write. Re-serializing the display model instead
- * feeds the ledger a normalized card: `parseTasks` coerces a hand-written
- * `priority: "high"` to the number `3` and re-emits `dependsOn: []` for a card
- * that spells the key `deps`, and those coercions are real values, so they beat
- * `mergeTaskLedger` and land on disk. Patching the raw entry never produces
- * them in the first place.
- */
-export function patchTaskInLedger(
-  rawTasks: unknown,
-  id: string,
-  patch: Record<string, unknown>
-): unknown[] {
-  const list = Array.isArray(rawTasks) ? rawTasks : [];
-  return list.map((entry) => (idOf(entry) === id ? { ...(entry as RawTask), ...patch } : entry));
-}
-
-/**
  * The ledger as the owner sees it: without the cards still in triage. A team
  * member files a card as "triage" and Michael checks it before it reaches the
  * owner's board, Ask me or the floor (card-lifecycle.md section 10).

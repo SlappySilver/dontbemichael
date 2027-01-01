@@ -59,10 +59,9 @@ const AGENT_TOOLS = new Set(['Agent', 'Task']);
 const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 const DELIVERY_TOOLS = new Set([
-  'mcp__md-mail__draft', 'mcp__md-mail__propose', 'mcp__md-mail__send', 'mcp__md-whatsapp__suggest_reply',
   'mcp__md-git__git_push', 'mcp__md-google__calendar_create_event', 'mcp__md-google__calendar_update_event',
   'mcp__md-google__gmail_save_draft', 'mcp__md-google__drive_create_file', 'mcp__md-google__drive_update_file',
-  'mcp__md-google__sheets_write', 'mcp__md-google__sheets_append', 'mcp__md-integrations__call_integration'
+  'mcp__md-google__sheets_write', 'mcp__md-google__sheets_append'
 ]);
 const HELPER_ACTION = /^(send|pay|delete|trash|forward|push|reply|upload|remove|git_push|call_integration|suggest_reply|draft|propose)/;
 const SHELL_PUSH = /\bgit\s+(?:-\S+\s+)*push\b/i;

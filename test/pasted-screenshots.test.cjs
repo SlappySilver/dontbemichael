@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
-const { pastesDir, savePaste, sweepOldPastes, PASTE_KEEP_MS } = loadTs('src/main/pastes.ts');
+const { savePaste, sweepOldPastes, PASTE_KEEP_MS } = loadTs('src/main/pastes.ts');
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -29,7 +29,7 @@ function scratch(t) {
 test('a pasted screenshot is saved in the app folder, not the OS temp folder', (t) => {
   // Value: protects=a queued message's attachment path still exists after a restart; fails_when=the paste goes back to the temp folder; why_new=TODOS "Keep pasted screenshots somewhere durable"; seam=userData argument
   const userData = scratch(t);
-  const file = savePaste(pastesDir(userData), Buffer.from('png bytes'), 1234);
+  const file = savePaste(path.join(userData, 'pastes'), Buffer.from('png bytes'), 1234);
   assert.equal(file.name, 'paste-1234.png');
   assert.equal(file.path, path.join(userData, 'pastes', 'paste-1234.png'));
   assert.equal(fs.readFileSync(file.path, 'utf8'), 'png bytes');
@@ -42,7 +42,7 @@ test('a pasted screenshot is saved in the app folder, not the OS temp folder', (
 
 test('startup removes only old pasted screenshots', (t) => {
   // Value: protects=a screenshot a waiting message points at survives, and pastes don't pile up forever; fails_when=the age or name check is dropped; why_new=TODOS "Keep pasted screenshots somewhere durable"; seam=now
-  const dir = pastesDir(scratch(t));
+  const dir = path.join(scratch(t), 'pastes');
   const now = Date.now();
   const make = (name, ageMs) => {
     fs.mkdirSync(dir, { recursive: true });
@@ -64,7 +64,7 @@ test('startup removes only old pasted screenshots', (t) => {
 });
 
 test('an old screenshot a queued message still names is kept', (t) => {
-  const dir = pastesDir(scratch(t));
+  const dir = path.join(scratch(t), 'pastes');
   fs.mkdirSync(dir, { recursive: true });
   const now = Date.now();
   const old = new Date(now - PASTE_KEEP_MS - DAY);

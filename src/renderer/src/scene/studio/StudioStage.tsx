@@ -3,10 +3,10 @@ import { RESEARCH_ID } from '@shared/research';
 /**
  * The Office view: the studio (branding/DESIGN.md 8), the v2 replacement for the
  * pixel floor. The SVG art is drawn on a fixed 1060 x 816 stage and scaled to
- * fit; the label cards, Michael's hub card and the mailbox tags sit over it as
+ * fit; the label cards, Michael's hub card sit over it as
  * HTML at their scaled positions but real size, so text never shrinks below the
  * type floor. Everything shown comes from real state: agent status and action,
- * the task ledger, the mailboxes in config, live hive messages.
+ * the task ledger, live hive messages.
  */
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,22 +32,16 @@ import { chatCandidates, stillIn } from '@/shell/closingFloor';
 
 /** Nobody has gone home (not closing time). */
 const NOBODY: ReadonlySet<string> = new Set();
-import { G, P, STAGE_H, STAGE_W, type Pt } from './iso';
-import { AUTHOR_MARK, AUTHOR_TITLE, AUTHOR_URL, PROGRAM_MARK, PROGRAM_TITLE, PROGRAM_URL } from '@shared/appName';
+import { P, STAGE_H, STAGE_W, type Pt } from './iso';
 
 import { family, sceneTokens, type Family } from './theme';
-import { FIT_K, FLOOR_A, HUB, HUB_CARD, POST_GY, cardRect, channelSpots, cubicles, departmentOf, planStudio, roleOf, withSpots, type FloorSpots, type PodPlan } from './layout';
+import { FIT_K, HUB, HUB_CARD, cardRect, cubicles, departmentOf, planStudio, roleOf, withSpots, type FloorSpots, type PodPlan } from './layout';
 import { chipLook, clampView, dragTo, dropResult, hitCubicle, HOLD_MS, homeView, isTap, panBy, pinchTo, toGrid, toStage, zoomAt, type View } from './floorView';
 import { HelperDesk, HelperLabel } from './HelperDesks';
 import { useHelpers } from '@/store/helpers';
 import { FLIGHT_MS, bendFor, useStudioLife } from './life';
-import { SHOW_MAILBOXES, SHOW_WHATSAPP } from '@shared/buildFeatures';
-import { whatsappHolder } from '@shared/whatsapp';
-import { ChannelBase, DECOR, Decor, Flow, Hub, MailPost, PhoneStand, Platform, Pod, PodGlow, StudioDefs, plateAt, plateWidth, type DeskState } from './StudioArt';
+import { DECOR, Decor, Flow, Hub, Platform, Pod, PodGlow, StudioDefs, plateAt, plateWidth, type DeskState } from './StudioArt';
 
-/** The program mark's letter size on the stage: small enough to sit inside the
- *  platform's side band, between its top edge and the light line. */
-const MARK_SIZE = 7;
 
 
 /** The agent fields the office draws. Changes to anything else (the terminal
@@ -285,34 +279,6 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
     return m;
   }, [plan, cubs]);
 
-  // Channels at the front edge (docs/designs/floor-channel-posts.md): every
-  // connected mailbox, and WhatsApp when it is connected, each with who watches
-  // it, one spot per holder. A mailbox is gone while SHOW_MAILBOXES is off,
-  // WhatsApp while SHOW_WHATSAPP is, tags and wires too.
-  const mailOwnerOf = (mailboxId: string): Agent | undefined => {
-    const entry = Object.entries(config.agentCapabilities ?? {})
-      .find(([, c]) => c.email?.enabled && c.email.mailboxes?.[0] === mailboxId);
-    return entry ? agents.find((a) => a.id === entry[0]) : undefined;
-  };
-  const wa = SHOW_WHATSAPP ? config.whatsapp : undefined;
-  const waHolder = wa ? whatsappHolder(config.agentCapabilities) : undefined;
-  const channels: ChannelPost[] = [
-    ...(SHOW_MAILBOXES ? config.mailboxes ?? [] : []).map((m): ChannelPost => {
-      const owner = mailOwnerOf(m.id);
-      return {
-        id: m.id, kind: 'mail', label: `${m.address.split('@')[0]}@`, title: m.address, owner, ownerId: owner?.id,
-        broken: m.status === 'needs-attention', reason: m.statusReason
-      };
-    }),
-    ...(wa ? [{
-      id: WHATSAPP_POST, kind: 'chat' as const, label: t('whatsapp.title'), title: wa.businessNumber ? `${t('whatsapp.title')} ${wa.businessNumber}` : t('whatsapp.title'),
-      owner: waHolder ? agents.find((a) => a.id === waHolder) : undefined, ownerId: waHolder,
-      broken: wa.status === 'needs-attention', reason: wa.statusReason
-    }] : [])
-  ];
-  const spots = channelSpots(channels);
-  const placed = spots.flatMap((s) => s.items);
-
   const accentOf = (id: string): string => {
     const a = agents.find((x) => x.id === id);
     return a ? families[departmentOf(a)].acc : T.req;
@@ -321,7 +287,6 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
   const life = useStudioLife({
     seatOf, godId, paused, T, done: snap.done, toYou,
     team: agents.filter((a) => !a.isGod).map((a) => ({ id: a.id, name: a.name })),
-    posts: placed.map(({ channel: c, gx }) => ({ id: c.id, kind: c.kind, ownerId: c.owner?.id, gx })),
     accentOf
   });
   // Closing time first: banter never flies to or from someone gone home.
@@ -568,7 +533,7 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); } }}
       // After a hold the browser starts its own drag of the floor drawing and cancels the pointer; the cubicle drag is ours.
       onDragStart={(e) => e.preventDefault()}
-      style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: -bleed, overflow: 'hidden', background: 'var(--cth-bg)', touchAction: 'none', cursor: drag ? 'grabbing' : undefined }}>
+      style={{ position: 'absolute', top: 0, left: 0, bottom: 0, right: -bleed, overflow: 'clip', background: 'var(--cth-bg)', touchAction: 'none', cursor: drag ? 'grabbing' : undefined }}>
       {/* Eased to its new size when the right column opens or closes (FLIP,
           eng R3): laid out once at the new size, then the transform runs. */}
       <div ref={flipRef} data-floor="" style={{ position: 'absolute', inset: 0, transformOrigin: '0 0' }}>
@@ -595,37 +560,13 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
           ))}
           {/* No standing wires (owner, 2026-09-30: lines everywhere looked busy).
               A wire shows only while something moves along it: Michael's wire to a
-              pod when someone there starts working, a mailbox's wire while mail
-              moves. Messages draw their own path as they fly (life.tsx). */}
+              pod when someone there starts working only. Messages draw their own path as they fly (life.tsx). */}
           {plan.pods.map((pod) => kickoff[pod.members[0].id] ? (
             <Flow key={`f-${pod.members[0].id}-${kickoff[pod.members[0].id]}`} a={HUB} b={pod.grid} bend={bendFor(pod.grid)} color={T.req} width={2.4} opacity={0.45} T={T} flowing fade />
           ) : null)}
-          {placed.map(({ channel: m, gx }) => {
-            const seat = m.owner ? seatOf.get(m.owner.id) : undefined;
-            if (!seat || !life.postActive[m.id]) return null;
-            const from: Pt = [gx, POST_GY - 0.3];
-            return <Flow key={`m-${m.id}`} a={from} b={seat.pod.grid} bend={0.3} color={T.req} width={2.2} opacity={0.5} T={T} flowing fade />;
-          })}
           {/* Objects, back to front. */}
           {[
             ...DECOR.filter((d) => !cubs.some(({ box: b }) => d.at[0] > b.x && d.at[0] < b.x + b.w && d.at[1] > b.y && d.at[1] < b.y + b.d)).map((d) => ({ depth: d.at[0] + d.at[1], node: <Decor key={`decor-${d.at[0]}-${d.at[1]}`} kind={d.kind} at={d.at} T={T} /> })),
-            ...spots.map(({ items }) => {
-              const gx0 = items[0].gx;
-              const owner = items[0].channel.owner;
-              const c = owner ? families[departmentOf(owner)] : null;
-              return {
-                depth: gx0 + POST_GY,
-                // A spot stays bright when its watcher is the one selected.
-                node: (
-                  <g key={`p-${items[0].channel.id}`} style={dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id)))}>
-                    {items.length > 1 && <ChannelBase gx0={gx0} gx1={items[items.length - 1].gx} gy={POST_GY} T={T} />}
-                    {items.map(({ channel: m, gx }) => m.kind === 'chat'
-                      ? <PhoneStand key={m.id} gx={gx} gy={POST_GY} broken={m.broken} c={c} T={T} active={life.postActive[m.id]} />
-                      : <MailPost key={m.id} gx={gx} gy={POST_GY} broken={m.broken} c={c} T={T} active={life.postActive[m.id]} />)}
-                  </g>
-                )
-              };
-            }),
             ...plan.pods.map((pod) => ({
               depth: pod.grid[0] + pod.grid[1],
               node: (
@@ -657,46 +598,6 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
               stats={{ delegated, toYou, kept: snap.kept }} /></g> }
           ].sort((a, b) => a.depth - b.depth).map((o) => o.node)}
           {life.svg}
-        </svg>
-
-        {/* The program the app is part of (owner, 2026-10-22,
-            docs/designs/floor-business-name.md): a link lettered small on the
-            platform's right side from near its front corner, along the side's
-            2:1 slope, set on its baseline in SVG so no letter crosses the
-            side's top edge. It sits over the scene, so a pod hanging across the
-            side never cuts it, and under the day's light. target _blank goes
-            through the window open handler, so the site opens in the browser. */}
-        <svg viewBox={`0 0 ${STAGE_W} ${STAGE_H}`} width={STAGE_W * k} height={STAGE_H * k}
-          style={{ position: 'absolute', left: ox, top: oy, overflow: 'visible', pointerEvents: 'none' }}>
-          {(() => {
-            const [x, y] = P(FLOOR_A, FLOOR_A - 0.4, -13);
-            return (
-              <a href={PROGRAM_URL} target="_blank" rel="noreferrer" className="cth-st-mark"
-                style={{ pointerEvents: 'auto', ['--mark-op' as string]: T.markOp }}>
-                <title>{PROGRAM_TITLE}</title>
-                <g transform={`matrix(1 -0.5 0 1 ${x} ${y})`}>
-                  <text direction="ltr" fontFamily="Sora, sans-serif" fontWeight={600} fontSize={MARK_SIZE} letterSpacing={1}
-                    fill={T.markFill}>{PROGRAM_MARK}</text>
-                </g>
-              </a>
-            );
-          })()}
-          {/* Who made it (owner, 2026-12-06): the same small link on the
-              platform's left side, ending near the front corner so the two
-              marks mirror each other across it, along the left side's slope. */}
-          {(() => {
-            const [x, y] = P(FLOOR_A - 0.4, FLOOR_A, -13);
-            return (
-              <a href={AUTHOR_URL} target="_blank" rel="noreferrer" className="cth-st-mark"
-                style={{ pointerEvents: 'auto', ['--mark-op' as string]: T.markOp }}>
-                <title>{AUTHOR_TITLE}</title>
-                <g transform={`matrix(1 0.5 0 1 ${x} ${y})`}>
-                  <text direction="ltr" textAnchor="end" fontFamily="Sora, sans-serif" fontWeight={600} fontSize={MARK_SIZE} letterSpacing={1}
-                    fill={T.markFill}>{AUTHOR_MARK}</text>
-                </g>
-              </a>
-            );
-          })()}
         </svg>
 
         {/* The light of the day (DESIGN.md 8.12): morning sun from the left, a
@@ -799,23 +700,6 @@ export const StudioStage = memo(function StudioStage({ config: initialConfig, bl
             </>
           );
         })()}
-
-        {/* Channel tags, one per spot. A tag with a broken channel draws last,
-            on top, so its Fix is never covered by a neighbour's tag. */}
-        {[...spots].sort((a, b) => Number(a.items.some((i) => i.channel.broken)) - Number(b.items.some((i) => i.channel.broken))).map(({ gx, items }) => {
-          const [x, y] = P(gx, POST_GY, 0);
-          const posts = items.map((i) => i.channel);
-          const owner = posts[0].owner;
-          const broken = posts.some((p) => p.broken);
-          // Zoomed out, the posts stand closer than a tag is wide: only a tag that needs a Fix stays; the rest show as their mailboxes.
-          if (k < 0.55 && !broken) return null;
-          // Each tag is as wide as its words (owner, 2026-12-06), centered on its
-          // spot; a coral one sits 16 px right, toward the open floor.
-          return (
-            <ChannelTag key={posts[0].id} style={{ position: 'absolute', left: ox + x * k, top: oy + (y + 20) * k, transform: `translateX(${broken ? 'calc(-50% + 16px)' : '-50%'})${cs < 1 ? ` scale(${cs})` : ''}`, transformOrigin: '50% 0', width: 'max-content', maxWidth: 230, ...dimStyle(dimmed(owner ? [owner.id] : []) || (!!owner && !!closing?.out.has(owner.id))) }}
-              posts={posts} acc={owner ? families[departmentOf(owner)].acc : T.req} />
-          );
-        })}
 
         {/* A scheduled job's name, as it starts. */}
         {life.bubbles.map((b) => (
@@ -1089,7 +973,7 @@ function HubCard({ style, god, selected, onSelect, delegated, toYou, kept, board
         {stat(kept, t('studio.kept'))}
       </div>
       <button onClick={() => useStore.getState().setFloorView('tasks')} aria-label={t('floorView.tasks')} style={{
-        display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', width: '100%', padding: '6px 4px 7px', border: 'none', borderTop: '1px solid var(--cth-line)',
+        display: 'grid', gridTemplateColumns: 'repeat(5, auto)', justifyContent: 'space-between', width: '100%', padding: '6px 11px 7px', border: 'none', borderTop: '1px solid var(--cth-line)',
         background: 'transparent', cursor: 'pointer', fontFamily: 'var(--cth-font-ui)'
       }}>
         {col(board.todo, t('studio.todo'), 'var(--cth-ink-4)')}
@@ -1105,79 +989,6 @@ function HubCard({ style, god, selected, onSelect, delegated, toYou, kept, board
         position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none',
         boxShadow: `inset 0 0 0 1px ${selected ? 'var(--cth-ink)' : 'var(--cth-line)'}`
       }} />
-    </div>
-  );
-}
-
-/* ── Channel spots and their tags (DESIGN.md 7.18, 8.7) ──────────────────── */
-
-/** The one WhatsApp channel's id; no mailbox id can be it (mailboxes.ts ids are
- *  made from an address and never hold a colon). */
-const WHATSAPP_POST = 'channel:whatsapp';
-
-/** A channel at the front edge: a mailbox, or WhatsApp. */
-interface ChannelPost {
-  id: string;
-  kind: 'mail' | 'chat';
-  /** What the tag shows: the mailbox's local part, or "WhatsApp". */
-  label: string;
-  /** The hover title: the whole address, or WhatsApp and its number. */
-  title: string;
-  owner?: Agent;
-  ownerId?: string;
-  broken: boolean;
-  reason?: string;
-}
-
-const iconStyle: CSSProperties = { flex: 'none', display: 'block' };
-/** Each line's kind, in an icon as well as the shape and the words (2.3). */
-function ChannelIcon({ kind }: { kind: 'mail' | 'chat' }) {
-  return kind === 'chat'
-    ? <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinejoin="round" aria-hidden="true" style={iconStyle}><path d="M4 5h16v11H9l-4 3v-3H4z" /></svg>
-    : <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinejoin="round" aria-hidden="true" style={iconStyle}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></svg>;
-}
-
-/** One tag per spot: a line per channel with its icon, then who watches them.
- *  A channel that stopped working turns the tag coral and says which, with Fix
- *  at that channel's place in Settings (Connections when both stopped). */
-function ChannelTag({ style, posts, acc }: {
-  style: CSSProperties; posts: ChannelPost[]; acc: string;
-}) {
-  const { t, i18n } = useTranslation();
-  const owner = posts[0].owner?.name ?? t('studio.noOwner');
-  const down = posts.filter((p) => p.broken);
-  const broken = down.length > 0;
-  const words = down.length > 1 ? t('studio.channelsBroken') : down[0]?.kind === 'chat' ? t('studio.whatsappBroken') : t('studio.mailboxBroken');
-  const group = down.length === 1 ? (down[0].kind === 'chat' ? 'whatsapp' : 'mailboxes') : undefined;
-  const openFix = () => window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: 'Connections', group } }));
-  const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(posts.map((p) => p.title));
-  const one = posts.length === 1;
-  const name = <span style={{ fontSize: 11, lineHeight: '12px', color: 'var(--cth-ink-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{owner}</span>;
-  return (
-    <div role="group" aria-label={t('studio.channelTag', { channels: list, name: owner })} title={posts.map((p) => p.title).join(', ')} style={{
-      ...style, padding: broken ? '5px 9px 6px' : '4px 8px', borderRadius: 10,
-      background: broken ? 'var(--cth-coral-soft)' : 'var(--cth-card)',
-      boxShadow: `inset 0 0 0 1px ${broken ? 'color-mix(in srgb, var(--cth-coral-base) 35%, transparent)' : 'var(--cth-line)'}, var(--cth-shadow-md)`,
-      borderTop: `2.5px solid ${broken ? 'var(--cth-coral-base)' : acc}`,
-      display: 'flex', flexDirection: 'column', gap: 1
-    }}>
-      {posts.map((p) => (
-        <div key={p.id} aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 4, color: p.broken ? 'var(--cth-coral-text)' : 'var(--cth-ink-2)' }}>
-          <ChannelIcon kind={p.kind} />
-          <b style={{ fontFamily: p.kind === 'chat' ? 'var(--cth-font-ui)' : 'var(--cth-font-mono)', fontSize: 12, fontWeight: 600, lineHeight: '13px', color: 'var(--cth-ink)', whiteSpace: 'nowrap' }}>{p.label}</b>
-          {one && <span style={{ marginInlineStart: 2, minWidth: 0, display: 'flex' }}>{name}</span>}
-        </div>
-      ))}
-      {!one && <div aria-hidden="true" style={{ display: 'flex' }}>{name}</div>}
-      {broken && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <em title={down.map((p) => p.reason).filter(Boolean).join(' ')} style={{ fontStyle: 'normal', fontSize: 11, fontWeight: 600, color: 'var(--cth-coral-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{words}</em>
-          <button onClick={openFix} style={{
-            marginInlineStart: 'auto', height: 18, padding: '0 8px', border: 'none', borderRadius: 999, cursor: 'pointer',
-            background: 'var(--cth-coral-strong)', color: 'var(--cth-on-coral)', fontFamily: 'var(--cth-font-ui)', fontSize: 11, fontWeight: 600
-          }}>{t('studio.fix')}</button>
-        </div>
-      )}
     </div>
   );
 }

@@ -27,7 +27,6 @@ test('per-agent reads with no home return empty instead of throwing', () => {
   assert.equal(hive.inboxBacklog('jim-1'), 0);
   assert.equal(hive.clearedState('jim-1'), null);
   assert.deepEqual(hive.memoryDetail('jim-1'), { index: '', waiting: 0 });
-  assert.deepEqual(hive.drainForStop('jim-1'), { block: false });
 });
 
 test('the home going away mid-session (reset) does not crash the inbox poll', () => {

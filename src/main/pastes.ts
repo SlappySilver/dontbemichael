@@ -21,10 +21,6 @@ export const PASTE_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
 
 const PASTE_NAME = /^paste-\d+\.png$/;
 
-export function pastesDir(userData: string): string {
-  return join(userData, 'pastes');
-}
-
 /** Write one pasted screenshot and say where it is. */
 export function savePaste(dir: string, png: Buffer, now = Date.now()): { path: string; name: string } {
   mkdirSync(dir, { recursive: true });

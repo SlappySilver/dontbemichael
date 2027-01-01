@@ -41,13 +41,11 @@ test('the rules cover sources, not knowing, estimates, honest reports and real p
 
 // 2026-10-02: Pam's work style said delete handled mail; her mail tools cannot,
 // so she read a cold pitch, left it unread and said nothing about it.
-test('every agent reports what its tools cannot do instead of skipping it, and the mail tools say their limits', () => {
-  // Value: protects=an instruction the tools cannot carry out reaches Michael or the owner instead of vanishing; fails_when=rule 6 is dropped or the mail tools stop naming what they cannot do; why_new=no rule covered a missing tool; seam=none
+test('every agent reports what its tools cannot do instead of skipping it', () => {
+  // Value: protects=an instruction the tools cannot carry out reaches Michael or the owner instead of vanishing; fails_when=rule 6 is dropped; why_new=no rule covered a missing tool; seam=none
   assert.match(HOUSE_RULES, /6\. When your instructions or a request ask for something your tools cannot do/);
   assert.match(HOUSE_RULES, /A team member tells Michael; Michael tells the owner on Needs you\./);
   assert.match(HOUSE_RULES, /Do not work around a missing or refused tool\./);
-  const mail = fs.readFileSync(path.resolve(__dirname, '..', 'resources/md-mail-mcp.cjs'), 'utf8');
-  assert.match(mail, /They never delete mail: if you are asked to delete, report it \(house rule 6\)\./);
 });
 
 // 2026-10-11: an IT report for the owner opened with a Sources list of tool
@@ -190,7 +188,7 @@ test('a change the owner asks for comes back before it goes, for Michael and eve
   for (const [who, p] of [['Michael', god], ['a team member', dwight]]) assert.ok(p.includes(CHANGES_COME_BACK_HOUSE_RULE), who);
   assert.match(CHANGES_COME_BACK_HOUSE_RULE, /^10\. /);
   assert.match(CHANGES_COME_BACK_HOUSE_RULE, /the owner sees the changed version before it goes/);
-  assert.match(CHANGES_COME_BACK_HOUSE_RULE, /on Send on approval, your new proposal is that look/, 'the app email card is the look, not a second card (D2 A)');
+  assert.match(CHANGES_COME_BACK_HOUSE_RULE, /it goes on Needs you again as a new approval/);
   assert.match(CHANGES_COME_BACK_HOUSE_RULE, /A yes covers only the version the owner saw/);
   assert.match(CHANGES_COME_BACK_HOUSE_RULE, /names a new time/);
   assert.match(CHANGES_COME_BACK_HOUSE_RULE, /only when the owner says so in their own words/);
@@ -237,8 +235,8 @@ test('what agents are told names the owner\'s panel Needs you, as the app labels
   // Value: protects=agents tell the owner where to look by the name on screen; fails_when=an agent facing string goes back to Ask me, the panel's old name; why_new=a business user could not find Ask me (2026-12-01); seam=source text
   const en = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'src', 'i18n', 'locales', 'en.json'), 'utf8'));
   assert.equal(en.shell.needsYou, 'Needs you');
-  const files = ['src/main/hive.ts', 'src/main/hooks.ts', 'src/main/mail.ts', 'src/main/mailApprovals.ts', 'src/main/foundations.ts', 'src/main/engineSetup.ts',
-    'src/shared/mailProposals.ts', 'src/shared/mailboxes.ts', 'src/shared/noticeCards.ts', 'src/shared/ownerRequests.ts', 'resources/md-mail-mcp.cjs'];
+  const files = ['src/main/hive.ts', 'src/main/hooks.ts', 'src/main/foundations.ts', 'src/main/engineSetup.ts',
+    'src/shared/noticeCards.ts', 'src/shared/ownerRequests.ts'];
   for (const f of files) {
     const lines = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\n')
       .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && /Ask me/.test(l))

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The secret store (src/main/integrations.ts) and its atomic write
+ * The secret store (src/main/secrets.ts) and its atomic write
  * (src/main/atomicFile.ts).
  *
  * One file holds every saved secret: mailbox passwords (`mail:<id>`), engine
@@ -37,7 +37,7 @@ require.cache[electron] = {
     }
   }
 };
-const { setSecret, getSecret, hasSecret, deleteSecret, canStoreSecrets, secretStoreUnavailableReason } = loadTs('src/main/integrations.ts');
+const { setSecret, getSecret, hasSecret, deleteSecret, canStoreSecrets, secretStoreUnavailableReason } = loadTs('src/main/secrets.ts');
 const { writeFileAtomic, sweepStaleTemps } = loadTs('src/main/atomicFile.ts');
 const scratch = [userData];
 test.after(() => { for (const d of scratch) fs.rmSync(d, { recursive: true, force: true }); });
@@ -256,7 +256,7 @@ function t_cleanup(dir) {
 }
 
 // ── deleteSecret says whether the secret is gone (issue 133) ─────────────────
-const { removeRecord } = loadTs('src/main/integrations.ts');
+const { removeRecord } = loadTs('src/main/secrets.ts');
 
 /** Runs `fn` with console.error captured; returns what was logged. */
 function captureErrors(fn) {
@@ -306,26 +306,5 @@ test('when the secrets file cannot be written, deleteSecret says so and the secr
   assert.equal(getSecret('mail:billing'), 'app-password-7', 'still stored, as reported');
   assert.equal(deleteSecret('mail:billing'), true, 'removed once the folder is writable again');
   deleteSecret('apikey:openai');
-});
-
-test('removing a connected app logs when its secret could not be removed, and stays quiet when it could (issue 133)', () => {
-  // Value: protects=a connected app's leftover secret is never silently kept; fails_when=removeRecord ignores deleteSecret's answer; why_new=the removal path reported nothing; seam=console.error captured
-  setSecret('int:crm', 'client-secret');
-  let quiet;
-  const ok = captureErrors(() => { quiet = removeRecord('crm'); });
-  assert.deepEqual(quiet, { ok: true });
-  assert.deepEqual(ok, [], 'removed: nothing logged');
-  assert.equal(hasSecret('int:crm'), false);
-  const before = fs.existsSync(secretsFile) ? fs.readFileSync(secretsFile) : null;
-  try {
-    fs.writeFileSync(secretsFile, '{"int:crm":"enc');
-    let res;
-    const logged = captureErrors(() => { res = removeRecord('crm'); });
-    assert.deepEqual(res, { ok: true }, 'the record is still removed, and nothing throws');
-    assert.equal(logged.length, 1);
-    assert.match(logged[0], /^\[integrations\] .*could not be: crm$/);
-  } finally {
-    if (before) fs.writeFileSync(secretsFile, before); else fs.rmSync(secretsFile, { force: true });
-  }
 });
 

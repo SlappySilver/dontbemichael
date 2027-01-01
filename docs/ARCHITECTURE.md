@@ -45,7 +45,7 @@ src/
   main/                      Electron main process (Node)
     index.ts                 window, IPC handlers, quit guard
     pty.ts                   node-pty manager (spawn/write/resize/kill/stream)
-    hive.ts                  on-disk multi-agent layer (memory, mailboxes, router)
+    hive.ts                  on-disk multi-agent layer (memory, messages, router)
     hooks.ts                 hook server + provider hook shims (`cth-hook`, `gemini-hook`); takes each frame's sender from its per start secret (HIVE_HOOK_SEAL, #61) and refuses frames without a valid one
     hookShell.ts             the shell Claude Code runs hooks and the status line in (bash, or PowerShell on Windows
                              without Git Bash), and each hook command written for it
@@ -91,11 +91,6 @@ src/
                              save, only from the owner's click; pulseBackfill.ts fills the weeks before Pulse began
                              from the office log, members' sessions and the cost ledger; checkedBackfill.ts puts
                              together, once, the privacy check lists for checks made before the lists kept words
-    caseStudy.ts             Pulse's Get featured (docs/designs/case-study.md): gathers the office's facts, drafts the
-                             words in a hidden call, prepares it in the background, makes the web page and its PDF copy
-                             and sends both from the owner's mailbox to a fixed address; siteLogo.ts reads the logo from
-                             the business's own website (https and public addresses only), caseLogoImage.ts keeps it
-                             as PNG with its main colour and draws an SVG logo to PNG
     runCompare.ts            the owner's "Went wrong" on a scheduled job's last run: picks an earlier run that went well,
                              compares both conversations in one hidden call and keeps the suggestion for Pulse in
                              harness.db (the pure parts are in shared/runCompare.ts)
@@ -106,10 +101,6 @@ src/
                              (`userData/offices/<office id>/claude`); every Claude file the app reads or writes goes through it
     github.ts                GitHub issue + CI run ingestion via the gh CLI
     shellEnv.ts              resolve PATH and shell env for child processes
-    mail.ts                  IMAP/SMTP client for connected mailboxes; the broker calls it for md-mail tool calls, and
-                             fetches an attachment the owner opens from an email tab (originalAttachment); index.ts
-                             writes it read only to the app's private folder, cleared at quit, and opens it in its
-                             own app (docs/designs/source-attachments.md)
     attachmentSave.ts        writes an email attachment into a member's Email attachments folder (never replaces, never
                              executable, marked as a download) and knows which files the app saved, so only those go on
                              to a teammate (docs/designs/agent-save-attachment.md); it also writes the files a teammate
@@ -121,9 +112,6 @@ src/
                              email sends, freed when it leaves waiting or approved
     fileReader.ts / fileReaderCli.ts   reads one such file in a short lived process of its own, started inside the
                              member's own folder walls, with a time limit
-    integrationBroker.ts     loopback secret broker; answers md-mail calls (md-git, md-whatsapp and md-google on their own
-                             routes, `POST /google/<tool>` for Google), holds mailbox passwords, enforces Capabilities,
-                             and checks a member's integration grant and level live on every call
     googleAuth.ts / google.ts   Google Calendar and Drive through the app's own Google sign in
                              (docs/designs/google-workspace.md): googleAuth.ts signs an account in through the owner's
                              browser (PKCE, a one use listener on 127.0.0.1 that closes after five minutes), keeps the
@@ -131,24 +119,9 @@ src/
                              md-google calls the broker passes on, checking googleAccess on each and screening text
                              from outside the business. The build's Google key comes from release CI or a developer's
                              git ignored .env (electron.vite.config.ts); without one Google shows as not in this build
-    brokerThrottle.ts        rate limits from connected apps: when one answers 429, or 503 with Retry-After, the broker stops
-                             calling it until the app's time is up; a short wait is held in the broker, a long one answered at
-                             once with when to try again (TODOS: third-party rate-limit backoff)
-    brokerWriteOnce.ts       send once for a connected app (issue #54, the rule mail already has): a write the broker
-                             forwards is recorded before it goes upstream, a repeat gets the first answer back, and one
-                             cut off by a stop is refused and the agent told to tell Michael
-    mailApprovals.ts         Send on approval's store (mail-proposals.json in the app's data folder): emails waiting on
-                             Ask me, the owner's decisions, standing approvals, Send only send records and pauses,
-                             and the Sending changed notice that hands waiting emails back on Can send
-                             (docs/designs/send-on-approval.md, shared-mailboxes.md; the rules are in shared/mailProposals.ts)
     scheduleRequests.ts      team members' schedule requests: they go to Michael to approve or decline, and he passes one to
                              the owner on Ask me only when the facts can't settle it; his own changes apply at once. Moved out
                              of index.ts with everything it touches passed in, so tests run it with a fake config and hive
-    standingCheck.ts         the separate quick check (hidden Claude, no tools) that an email fits a standing approval;
-                             anything it can't read counts as no, so the email goes to the owner
-    integrations.ts          the secret store: every saved password and key in one safeStorage-encrypted file
-                             (integration-secrets.json in userData, 0600); refuses to save over a file it can't read;
-                             each business's entries are keyed by its office id (`@<office id>/<ref>`)
     atomicFile.ts            crash-safe file write (temp file, fsync, rename); the secret store's writer
     officeBreak.ts           the office break when Claude can't work: the plan's usage limit (hooks.ts reports the
                              StopFailure `rate_limit` and the status line's reset time), no credit left, or a sign in or
@@ -211,8 +184,6 @@ src/
     workerWake.ts            wake watchdog in the main process: a worker idle at its prompt with unread inbox mail is nudged
                              even when the window is throttled (#151); for 15 minutes after launch it leaves a worker
                              that has not started a turn to the window's office open start wave (docs/message-queue.md)
-    workerLaunch.ts          a hired worker's spawn request as executable and argv, with the provider's own auto mode flag
-                             (a pure function, unit tested)
     ptyEnv.ts                the environment an agent PTY starts with, layered as a pure function: the parent Claude session's
                              identity stripped, then the app's defaults, then the agent's own
     procKill.ts              ends a process tree, not only the direct child, so MCP servers and helpers an agent started are
@@ -223,15 +194,8 @@ src/
                              (the telemetry fallback for Codex; transcript.ts knows only Claude's layout)
     costLifetime.ts          lifetime cost recovered from cost-ledger.jsonl, since telemetry's counters start empty after
                              a restart
-    modelCatalog.ts / hero.ts / fetchText.ts   the remote model catalog and the Settings hero card, fetched over https and
+    modelCatalog.ts / fetchText.ts   the remote model catalog, fetched over https and
                              cached, never fatal; fetchText.ts is the one https fetcher they share
-    doNotTrack.ts            the DO_NOT_TRACK check that stops failure reports from sending
-    failureReport.ts / failureSender.ts   automatic failure reports (docs/designs/auto-report-failures.md, TELEMETRY.md):
-                             failures the developers can fix in code, folded by fingerprint into failures.jsonl in the
-                             app's data folder, then filed as fixed fields to the private reports repo; on in this build
-                             (AUTO_FAILURE_REPORTS), and DO_NOT_TRACK stops sending
-    updater.ts               auto update from GitHub releases through electron-updater: downloads in the background, installs
-                             only when the owner asks
     restart.ts               restarts the app after a reset or a home change, and knows when a dev build cannot relaunch
     roster.ts                the roster on disk: agents, notes, worktree paths, archived entries and parked message queues, one
                              JSON file beside the hive (hive identity stays in registry.json)
@@ -240,15 +204,6 @@ src/
                              are not yet per business
     inheritedEnv.ts          drops the settings a Claude Code session hands down when the app was started inside one
                              (a dev run), so the team and the checks never run on the host session's own
-    skills.ts                skills: the ones installed for each CLI on this machine, and a catalog of what could be;
-                             Settings, Skills is hidden in this build (SHOW_SKILLS), and skills keep working
-    slack.ts / slack-trigger.cjs   Slack messages into Michael's queue over a bare http server that verifies every request
-                             with Slack's signing secret; the mention filter is plain CommonJS so tests require it
-                             directly. Off in this build (SHOW_SLACK)
-    webhook.ts / triggerHistory.ts   the secret gated inbound webhook API (many endpoints, one server, one tunnel) and
-                             the ledger of what came in and what was replied
-    hire.ts                  hire manifests from a dontbemichael:// link or a file, fetched behind an SSRF guard and validated
-                             (the spec is in shared/hire.ts)
     pastes.ts                screenshots pasted into a composer, kept in the app's own folder so a queued message survives
                              a restart
     pathInside.ts            whether a path is a folder or sits below it, with the platform's own separators
@@ -257,27 +212,15 @@ src/
     palaceReap.ts            deletes the MemPalace segments its own recovery renamed aside and never removes
     safeClearer.ts           clears a team member's conversation only when idle, safe and after a handoff, and so it can be
                              undone (rules in shared/safeClear.ts)
-    terminalAtFolder.ts      opens a terminal window at a folder, per platform; off in this build (SHOW_OPEN_TERMINAL)
-    worktreeDeps.ts          links the base checkout's dependencies into an isolated worktree
   shared/                    code both processes use
-    buildFeatures.ts         switches for surfaces hidden in this build (git, IDE, temp workers, org trigger, Skills)
     agentProvider.ts         engine presets; BUILD_ENGINES is what setup offers (Claude Code today)
     officePack.ts / officeRoles.ts / businessProfile.ts / teamPlan.ts   Office Pack schema, show roles and the department each member sits in (departmentOf), business profile, team plan
     agentDefinition.ts       each agent's levels and outward capabilities
-    mailboxes.ts             mailbox and Capabilities types, providers, and mailAccess (the one mail rule,
-                             Send only grants from another member's mailbox included: shared-mailboxes.md)
     google.ts                Google accounts, the scope each service needs, each member's level per account and service,
                              googleAccess (the one Google rule, checked in Claude's PreToolUse hook and again in the
                              broker) and the rule for calendar guests outside the business (outsideGuests,
                              guestSending: they follow the member's email Sending choice)
     attachmentKind.ts        what an attachment really is, from its bytes; only the kinds a member needs to read pass
-    integrations.ts          integration records and templates, each member's grants (Read only or Can change), and a
-                             custom REST connection's one saved call, where the member's message fills {{message}}
-                             (docs/designs/custom-rest-saved-call.md)
-    quickbooks.ts            QuickBooks through the owner's Claude account: which connector tools count, read vs change,
-                             and quickbooksAccess (the hook's rule: the QuickBooks row's switch in Claude connectors,
-                             off by default, then per agent;
-                             books roles like Oscar default to Read only)
     officeOpen.ts            the Office open message each agent gets after closing time
     officeHome.ts            where an added business's office folder goes (~/HarnessAgents_<business name>)
     businessHours.ts / currencies.ts / languages.ts / socialSite.ts / photon.ts   the company profile's pickers:
@@ -317,17 +260,11 @@ src/
                              asks he is told to tidy (asksToTidy: open off Blocked, several open, written as a list,
                              about an email with no email: link, a change option that sends without coming back), and
                              the owner's questions in Michael's conversation dock (docs/designs/michael-replies.md)
-    mailProposals.ts         Send on approval's rules: proposals and their states, what an approved send may carry,
-                             standing approvals and the fit check's prompt, threading from a Send only member's own sends
-    standingFacts.ts         the fit check's countable half (#490): under a kind not about money, money a standing send
-                             names that the approval and the message it answers don't goes to the owner unasked; such dates
-                             and times go to the model as a list
     starterJobs.ts           the schedules a pack gives a hire, timed to the pack's office hours (docs/designs/inbox-zero.md)
     firstTask.ts             a hire's first task card and Michael's request to hand it out (docs/designs/first-task-card.md);
                              legacyFirstTasks.ts holds the old First task texts the one-time cleanup matches
     workStyleUpdates.ts      a newer default job description offered on Ask me to someone already hired
     michaelWorkStyle.ts      Michael's default Work style
-    agentAccess.ts           what an agent can really reach, for its profile's Uses row
     submitConfirm.ts         confirms a line typed into an agent's terminal was submitted, pressing Enter again if not
     terminalOverflow.ts      the office log line for a terminal still drawn past its box after a fit (sizes only)
     askFiles.ts              which text names a file (a code span or a full path with a known ending), and which
@@ -354,8 +291,6 @@ src/
                              business dictionary term (FOUNDATION_TERMS)
     ontology.ts              the business dictionary's record shape, the copy agents read, what each agent carries
                              beside its foundations, and the ontology card's ask (docs/designs/office-ontology.md)
-    caseStudy.ts             the case study page (docs/designs/case-study.md): its facts, the draft prompt and its
-                             reading, and the one page renderer the preview and the PDF share; every number is a Pulse figure
     jsonReply.ts             reads a hidden model call's JSON answer the forgiving way (issues 676, 677): the hire check
                              and the Work style helpers use it
     silentEngine.ts          the rules for a team member whose engine stops reporting to the app, and the card's
@@ -364,27 +299,19 @@ src/
     costFold.ts              the cost running total rule the lifetime ledger and Pulse share
     runCompare.ts            comparing a run that went wrong with one that went well: the pick, the transcript slices,
                              the prompt and the suggestion's states (main/runCompare.ts runs it)
-    failureReport.ts         the failure report's schema: the kinds, the closed fields, frame scrubbing, and the issue's
-                             title and body; it imports nothing, so the reports repo's Action runs it on its own
   preload/                   contextBridge → typed window.cth API
   renderer/src/
     App.tsx                  top-level layout + wiring
     design/                  tokens.css / tokens.ts / global.css (design source of truth)
     components/              AgentDetailPanel, OnboardingWizard, SettingsModal, TaskDetailOverlay, …
-    CommandCenterPanel,      Michael's control surface (Profile/Access/Work/Office schedule/Memory/Advanced tabs, plus
-                             History once a webhook exists; Advanced holds Monitor and Activity). Office schedule is a
+    CommandCenterPanel,      Michael's control surface (Profile/Access/Work/Office schedule/Memory/Advanced tabs;
+                             Advanced holds Monitor and Activity). Office schedule is a
                              read-only list of every enabled job
     AskMeTab,                the Ask me cards on the Needs you board, agents' schedule requests included, Report
                              cards (cleared with Got it), notice cards (Got it or Don't show me these) and action
                              cards (Done); AskAnswerFields draws an ask's options and several questions
-    UpdateCard,              a new version of the app as Michael's card on Ask me (Later, Restart to update or
-                             Download); the app makes it, nothing goes in tasks.json
     pulse/PulseView,         Pulse, the office's performance and cost view (branding/DESIGN.md 7.27); pulse/RunSuggestions
-                             draws the run suggestion cards at the top of its Recommendations; pulse/CaseStudyScreen
-                             is Get featured's tab (the page read only, with the mailbox, the permission tick, Send and
-                             Save beside it; docs/designs/case-study-tab.md), pulse/CaseStudyCard is Michael's Ask me
-                             card when a case study prepared in the background is ready, and pulse/CaseStudyEvents
-                             takes main's case study events on any view
+                             draws the run suggestion cards at the top of its Recommendations
     FoundationCard,          a Company foundations question on Needs you (branding/DESIGN.md 7.27a), and a list
                              question's card with its seen items (7.27b); shell/foundationSave.ts runs its Save
     OntologyCard,            a business dictionary card on Needs you: each candidate with who said it, when and their
@@ -394,27 +321,10 @@ src/
                              rules, with the owner's add, edit or rename, merge and retire, and each item's past versions
     GetMichaelReady,         setup's Ready step: the Claude Code and Claude account rows, and Use an API key;
                              EngineSetupCard puts the same rows on Ask me while Michael can't start
-    MailProposalCards,       Ask me cards for emails waiting on approval (edit, Approve, Ask for changes, Don't send,
-                             and the agent's offer to send that kind without asking); sendingLabels.ts names each
-                             Sending choice
-    CapabilitiesTab,         every agent's Access tab (Michael included): the Email section (the addresses
-                             it uses: the one inbox it watches and the one it sends only from, each with
-                             Can send / Send on approval / Draft only, and Add a mailbox), the Claude connectors card (a switch per
-                             connector the owner turned on; QuickBooks keeps Read only / Can make changes),
-                             Integrations (Off / Read only / Can change per integration), Google (GoogleAccessCard:
-                             Off / Read only / Can change per account for Calendar and Drive) and the On a schedule section
-    AppConnections,          Settings > Connections > Don't Be Michael connections, first on the page: Mailboxes, Google,
-                             GitHub, WhatsApp and Other services, one line each (ConnectionLine) with its screen folded
-                             in place; IntegrationsRegistry draws the GitHub and Other services lines
-                             (docs/designs/connections-grouped-mockup.html)
-    GoogleSettings,          Settings > Connections > Google: Sign in with Google, Reopen, one row per account with the
-                             services it allowed, Allow for one it did not, Sign in again and Remove
-    MailboxesSettings,       Settings > Connections > Mailboxes and AddMailboxDialog
-    ClaudeConnectorsSettings, Settings > Connections > Claude connectors: every connector on the owner's Claude
-                             account (main/claudeMcpList.ts runs `claude mcp list`), the owner's switch for each;
-                             the rules (shared/claudeConnectors.ts: connectorAccess for the PreToolUse hook,
-                             spawnConnectorPlan for start-up) are in docs/designs/claude-connectors.md
-    SettingsHeroCard,        Settings > General's one About and Updates card; its What's new link opens
+    CapabilitiesTab,         every agent's Access tab (Michael included), with the On a schedule section
+    Connections,             Settings > Connections: Google (several accounts) and GitHub, one button each
+                             (the rules are in shared/teamConnectors.ts)
+    SettingsHeroCard,        Settings > General's one About card; its What's new link opens
                              WhatsNewPopover (docs/designs/about-updates-card.md)
     triggers/ScheduleList,   per-agent schedules: the On a schedule section of Access (agent mode) and
                              Michael's Office schedule tab (office mode); rules live in shared/missions.ts
@@ -423,9 +333,6 @@ src/
     WorkStyleUpdateCards,    Ask me cards offering a newer default job description (Use the new one / Keep mine)
     ScheduledJobs,           an agent's scheduled jobs and their focus areas, shown with its Work style, each with its
                              last run and Went wrong (branding/DESIGN.md 7.26)
-    AddAgentModal,           the hire wizard (Who, Job, Role, Finalize); EditAgentModal edits the plain work style
-                             and holds the Danger zone's Delete (shell/deleteTeamMember.ts); store/leaveGuard.ts
-                             asks before any way out of Edit loses unsaved changes
     ResearchPrivacySettings, Settings > Research & privacy: Pete's on and off row and what the team may send him;
                              shell/research.ts starts and stops it, in every office, and gives its current name
     ErrorBoundary,           a crash in the window shows a recovery screen with Reload, not a blank window
@@ -454,8 +361,7 @@ src/
     scene/studio/            the office studio: isometric SVG stage, pods, Michael's office, life layer (branding/DESIGN.md 8)
     scene/office/            the cast, the idle lines, and each character's prop and department icon (props.tsx,
                              PersonAvatar)
-    shell/                   top bar (view tabs: Office, Tasks, Pulse, Boards, then the case study and file
-                             tabs), bottom bar, Needs you board and NeedsYouRail, its minimized strip with the count,
+    shell/                   top bar (view tabs: Office, Tasks, Pulse, Boards, then file tabs), bottom bar, Needs you board and NeedsYouRail, its minimized strip with the count,
                              panel chrome, dialogs; releaseBindings.ts gives a leaving hire's work back to teammates,
                              deleteTeamMember.ts deletes a team member for good (pauses their schedules, gives
                              their work back, stops them),
@@ -467,18 +373,13 @@ src/
     store/ · hooks/          zustand store, event loop, PTY parser, typewriter
     assets/                  fonts (see ATTRIBUTION.md)
 resources/packs/             bundled Office Packs (core + one per business type)
-resources/md-mail-mcp.cjs    md-mail MCP server: an agent's mail tools, forwarded to the broker
-resources/md-integrations-mcp.cjs   md-integrations MCP server: the integrations the owner gave a member, through the broker
 resources/md-google-mcp.cjs  md-google MCP server: a member's Calendar and Drive tools, forwarded to the broker; Claude
                              members only for now
-docs/                        `model-catalog.json` and `hero.json` (fetched by the app at runtime)
+docs/                        `model-catalog.json` (fetched by the app at runtime)
 docs/demo/studio-lab.html    the studio lab, built by `npm run lab`
 tools/studio-lab/            the studio lab and the reference screens (`npm run lab`, `npm run shoot`)
-tools/failure-reports/       the reports repo's promotion Action and the release canary; its README.md is the owner runbook
 docs/designs/                design docs, including business-mode-office-packs.md (the business mode design and its decisions)
-                             (the old project's website files still here are tracked for removal in TODOS.md)
 branding/reference/studio/   the app's reference screens, also the README's images (npm run shoot)
-landing-remotion/            Remotion project that renders the landing page's "how it works" clips
 HIVE.md · SPEC.md · DESIGN.md   multi-agent · terminal/event · visual design
 docs/message-queue.md        who may type into an agent's terminal, and when
 ```

@@ -94,8 +94,7 @@ test('nobody else writes into or reads Research\'s folders', () => {
 test('Research can hold no mailbox, connector or schedule', () => {
   // Value: protects=Research never gets office data through a grant; fails_when=a grant handler accepts its id; why_new=new feature (design review D19); seam=source
   const main = read('src/main/index.ts');
-  assert.match(main, /\/\/ Research holds no office data \(issue #230\): no mailbox, ever\.\n  if \(agentId === RESEARCH_ID\) return \{ ok: false, restartNeeded: false \};/);
-  assert.match(main, /opts\.hive && claudeProvider && !isResearch \? connectorStart/, 'connectors');
+  assert.match(main, /claudeProvider && opts\.hive\?\.id && opts\.hive\.role !== 'worker' && integrationBroker\.running\(\)/, 'connectors: teamConnectors.ts says no for Research');
   assert.match(main, /if \(mission\.to === RESEARCH_ID\) return \{ ok: false, error: `\$\{hive\.researchName\(\)\} has no schedules` \};/);
   assert.match(read('src/main/scheduleRequests.ts'), /if \(actor === RESEARCH_ID\) return 'You have no schedules/);
 });

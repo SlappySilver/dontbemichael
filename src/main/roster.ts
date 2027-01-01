@@ -28,7 +28,8 @@
  *      into place, so a crash mid-write leaves the previous file untouched.
  *   3. Never let an empty renderer erase a full roster. See `write`.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { writeFileAtomic } from './atomicFile';
 import { join } from 'node:path';
 
 /** What the renderer mirrors to disk. The inner agent shape is deliberately
@@ -155,15 +156,10 @@ export class RosterStore {
         queues: snap.queues && typeof snap.queues === 'object' ? snap.queues : {},
         selectedId: typeof snap.selectedId === 'string' ? snap.selectedId : null
       };
-      // Temp + rename: `rename` is atomic within a filesystem, so a crash leaves
-      // either the old file or the new one, never half of either.
-      const tmp = `${p}.tmp`;
-      writeFileSync(tmp, JSON.stringify(body, null, 2), 'utf8');
-      renameSync(tmp, p);
+      writeFileAtomic(p, JSON.stringify(body, null, 2), 0o644);
       this.wrote = true;
       return { ok: true };
     } catch (e) {
-      try { rmSync(`${p}.tmp`, { force: true }); } catch { /* noop */ }
       return { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
   }

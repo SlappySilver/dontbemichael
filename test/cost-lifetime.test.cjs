@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
-const { CostLedgerTotals, lifetimeUsdFromLedger } = loadTs('src/main/costLifetime.ts');
+const { CostLedgerTotals } = loadTs('src/main/costLifetime.ts');
 
 /** One ledger row in the exact shape appendCostLedger writes. */
 function row(agent, session, usd) {
@@ -24,9 +24,14 @@ function ledgerWith(lines) {
   return p;
 }
 
+/** Read a ledger to its end, as the app's timer does over several ticks. */
+async function readAll(t, p) {
+  do await t.refresh(p); while (!t.ready);
+}
+
 async function totalsFor(lines) {
   const t = new CostLedgerTotals();
-  await t.refreshFully(ledgerWith(lines));
+  await readAll(t, ledgerWith(lines));
   return t;
 }
 
@@ -71,14 +76,13 @@ test('separate sessions for one agent sum together', async () => {
   assert.equal(t.usdFor('a'), 10);
 });
 
-test('agents are kept apart, and floorTotal sums the floor', async () => {
+test('agents are kept apart', async () => {
   const t = await totalsFor([
     row('a', 's1', 10), row('a', 's1', 0), row('a', 's1', 1),
     row('b', 's2', 5)
   ]);
   assert.equal(t.usdFor('a'), 11);
   assert.equal(t.usdFor('b'), 5);
-  assert.equal(t.floorTotal(), 16);
 });
 
 test('an unknown agent is 0 once warm, and null before any fold', async () => {
@@ -96,11 +100,11 @@ test('INCREMENTAL: folding in two passes equals folding in one', async () => {
 
   const p = ledgerWith(first);
   const t = new CostLedgerTotals();
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 20);
 
   fs.appendFileSync(p, `${rest.join('\n')}\n`);
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 23, 'appended lines must fold onto existing state');
 
   const oneShot = await totalsFor([...first, ...rest]);
@@ -113,31 +117,31 @@ test('INCREMENTAL: a half-written trailing line is not lost or double counted', 
   fs.appendFileSync(p, partial.slice(0, 20)); // torn mid-write, no newline
 
   const t = new CostLedgerTotals();
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 5, 'the torn line must not be parsed');
 
   fs.appendFileSync(p, `${partial.slice(20)}\n`); // writer finishes the line
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 11, 'the completed line must be folded exactly once');
 });
 
 test('re-reading an unchanged ledger does not double count', async () => {
   const p = ledgerWith([row('a', 's1', 10), row('a', 's1', 0), row('a', 's1', 4)]);
   const t = new CostLedgerTotals();
-  await t.refreshFully(p);
-  await t.refreshFully(p);
-  await t.refreshFully(p);
+  await readAll(t, p);
+  await readAll(t, p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 14);
 });
 
 test('truncation or rotation rebuilds from scratch instead of going negative', async () => {
   const p = ledgerWith([row('a', 's1', 10), row('a', 's1', 25)]);
   const t = new CostLedgerTotals();
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 25);
 
   fs.writeFileSync(p, `${row('a', 's1', 2)}\n`); // rotated: smaller than the offset
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 2, 'stale offset must not survive a truncation');
 });
 
@@ -146,14 +150,14 @@ test('malformed and empty lines are skipped, not fatal', async () => {
   fs.appendFileSync(p, '\nnot json at all\n{"agent_id":null}\n');
   fs.appendFileSync(p, `${row('a', 's1', 7)}\n`);
   const t = new CostLedgerTotals();
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(t.usdFor('a'), 7);
 });
 
 test('a missing ledger leaves the last good totals in place', async () => {
   const p = ledgerWith([row('a', 's1', 9)]);
   const t = new CostLedgerTotals();
-  await t.refreshFully(p);
+  await readAll(t, p);
   await t.refresh(path.join(path.dirname(p), 'does-not-exist.jsonl'));
   assert.equal(t.usdFor('a'), 9);
 });
@@ -162,16 +166,8 @@ test('a non-numeric usd is treated as 0 rather than NaN-poisoning the total', as
   const p = ledgerWith([row('a', 's1', 5)]);
   fs.appendFileSync(p, `${JSON.stringify({ agent_id: 'a', session_id: 's1', usd: 'lots' })}\n`);
   const t = new CostLedgerTotals();
-  await t.refreshFully(p);
+  await readAll(t, p);
   assert.equal(Number.isFinite(t.usdFor('a')), true);
   assert.equal(t.usdFor('a'), 5);
-});
-
-test('lifetimeUsdFromLedger gives the same totals with or without a trailing newline', () => {
-  const lines = [row('a', 's1', 10), row('a', 's1', 0), row('a', 's1', 4)];
-  const withNewline = lifetimeUsdFromLedger(`${lines.join('\n')}\n`);
-  const withoutNewline = lifetimeUsdFromLedger(lines.join('\n'));
-  assert.equal(withNewline.get('a'), 14);
-  assert.equal(withoutNewline.get('a'), 14);
 });
 

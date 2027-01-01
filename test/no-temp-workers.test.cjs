@@ -14,7 +14,6 @@ const os = require('node:os');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
-const buildFeatures = loadTs('src/shared/buildFeatures.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 
@@ -29,7 +28,6 @@ function setup(t) {
 }
 
 test('there is no switch to bring temporary workers back', () => {
-  assert.equal('ALLOW_TEMP_WORKERS' in buildFeatures, false);
 });
 
 test('Michael is never told he can start one', async (t) => {

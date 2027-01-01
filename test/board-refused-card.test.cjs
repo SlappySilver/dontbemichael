@@ -22,12 +22,3 @@ test('a First task that cannot go on the board is reported as not done, and the 
   assert.match(retry, /return \{ ok: false, error: 'the board cannot be read' \};/);
   assert.doesNotMatch(retry.slice(0, retry.indexOf('hive.send(')), /sent: false/, 'not the answer for nothing to send');
 });
-
-test('a mailbox card that cannot go on the board is tried again until it does', () => {
-  // Value: protects=the owner hears a mailbox stopped working; fails_when=the card is made only on the status change, so a bad moment hides it until the status changes again; why_new=review of a strict board read; seam=source pin for markMailboxStatus
-  assert.match(main, /if \(!raiseMailboxCard\(id, rec\.address, reason\)\) owedMailboxCards\.add\(id\);/);
-  assert.match(main, /return hive\.addTask\(card\) \|\| hive\.patchTask\(cardId, \{ status: 'blocked', humanQA: card\.humanQA \}\);/);
-  assert.match(main, /if \(rec\?\.status !== 'needs-attention' \|\| raiseMailboxCard\(id, rec\.address, rec\.statusReason\)\) owedMailboxCards\.delete\(id\);/, 'a fixed or removed mailbox is dropped, a raised card is done');
-  assert.match(main, /owedMailboxCards\.delete\(id\);\n\s+if \(rec\.status === 'needs-attention'\) closeMailboxCard/, 'connected again owes nothing');
-  assert.match(main, /setInterval\(retryMailboxCards, 60_000\)\.unref\(\);/);
-});

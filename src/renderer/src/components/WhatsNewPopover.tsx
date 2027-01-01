@@ -4,53 +4,27 @@
  * the bottom right corner, which on a mostly white app was easy to miss; the
  * answer to a click belongs where you are looking.
  *
- * It shows the notes of the version you are on: the ones the updater already
- * holds after an update, else the GitHub release for this version, fetched once
- * (`update:releaseNotes`). Loading, notes, or a plain line saying they could not
- * be read, never nothing. Esc, a click outside, or Close shut it, and focus
+ * It shows this version's own part of CHANGELOG.md, put in at build time, so it
+ * also works offline. Esc, a click outside, or Close shut it, and focus
  * returns to the link. Esc is claimed here so Settings stays open.
  *
  * Ink fill with light text, like the info tooltips (DESIGN.md 7.23): white on
  * a white card had no edge and was hard to read (owner, 2026-10-02). The
  * tokens flip in dark mode, so it stays the opposite of the page there too.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { summarizeReleaseNotes } from '@shared/releaseNotes';
-import { REPO_URL } from '@shared/updateState';
+import { REPO_BRANCH, REPO_URL } from '@shared/version';
 
-interface Notes { version?: string; notes?: string; url?: string }
+declare const __APP_VERSION__: string;
+declare const __RELEASE_NOTES__: string;
 
-/** The notes of the running version, loaded on first open and kept. */
-export function useWhatsNew(): { notes: Notes | null; loading: boolean; load: () => void } {
-  const [notes, setNotes] = useState<Notes | null>(null);
-  const [loading, setLoading] = useState(false);
-  const load = () => {
-    if (notes || loading) return;
-    setLoading(true);
-    void (async () => {
-      try {
-        const cur = await window.cth.updateCurrent();
-        if (cur.state === 'just-updated' && cur.notes) { setNotes({ version: cur.version, notes: cur.notes }); return; }
-      } catch { /* fetch below */ }
-      try {
-        const r = await window.cth.updateReleaseNotes();
-        setNotes(r);
-      } catch {
-        setNotes({});
-      }
-    })().finally(() => setLoading(false));
-  };
-  return { notes, loading, load };
-}
-
-export function WhatsNewPopover({ notes, loading, onClose, anchor }: {
-  notes: Notes | null; loading: boolean; onClose: () => void; anchor: RefObject<HTMLElement | null>;
-}) {
+export function WhatsNewPopover({ onClose, anchor }: { onClose: () => void; anchor: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement | null>(null);
-  const title = notes?.version ? t('whatsNewPopover.titleVersion', { version: notes.version }) : t('whatsNewPopover.title');
-  const lines = useMemo(() => summarizeReleaseNotes(notes?.notes), [notes?.notes]);
+  const title = t('whatsNewPopover.titleVersion', { version: __APP_VERSION__ });
+  const lines = useMemo(() => summarizeReleaseNotes(__RELEASE_NOTES__), []);
 
   // A click anywhere outside the popover and its link closes it.
   useEffect(() => {
@@ -64,7 +38,7 @@ export function WhatsNewPopover({ notes, loading, onClose, anchor }: {
   }, [onClose, anchor]);
 
   const close = () => { onClose(); anchor.current?.focus({ preventScroll: true }); };
-  const changelog = `${REPO_URL}/blob/main/CHANGELOG.md`;
+  const changelog = `${REPO_URL}/blob/${REPO_BRANCH}/CHANGELOG.md`;
 
   return (
     <div
@@ -83,9 +57,7 @@ export function WhatsNewPopover({ notes, loading, onClose, anchor }: {
         </svg>
         <span style={{ fontSize: 13, fontWeight: 600, color: ON }}>{title}</span>
       </div>
-      {loading || !notes ? (
-        <span style={body}>{t('whatsNewPopover.loading')}</span>
-      ) : lines.length > 0 ? (
+      {lines.length > 0 ? (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5 }}>
           {lines.map((line, i) => (
             <li key={i} style={{ display: 'flex', gap: 6, ...body }}>
@@ -99,7 +71,6 @@ export function WhatsNewPopover({ notes, loading, onClose, anchor }: {
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', paddingTop: 10, borderTop: `1px solid ${RULE}` }}>
         <button type="button" style={link} onClick={() => void window.cth.openExternal(changelog)}>{t('whatsNewPopover.fullChangelog')}</button>
-        {notes?.url && <button type="button" style={link} onClick={() => void window.cth.updateOpenRelease(notes.url)}>{t('whatsNewPopover.releasePage')}</button>}
         <span style={{ flex: 1 }} />
         <button type="button" onClick={close} autoFocus style={closeBtn}>{t('whatsNewPopover.close')}</button>
       </div>

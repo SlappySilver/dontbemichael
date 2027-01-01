@@ -29,7 +29,7 @@ test('the office shows by default, and the choice is remembered', () => {
 test('the view tabs sit in the top bar, and the board covers the office above the bottom bar', () => {
   const app = read('src/renderer/src/App.tsx');
   const office = app.indexOf('<StudioStage config={config} bleed={columnShown ? columnW + 10 : 0} />');
-  const board = app.indexOf("{floorView !== 'office' && floorView !== 'case-study' && (");
+  const board = app.indexOf("{floorView !== 'office' && (");
   const bottom = app.indexOf('<BottomBar />');
   assert.ok(office > 0 && board > office && bottom > board, 'office, then the board over it, then the bottom bar over both');
   assert.match(app.slice(board, board + 700), /position: 'absolute', inset: 0, zIndex: 50,[\s\S]*paddingBottom: barHidden \? 0 : 96,[\s\S]*\{floorView === 'tasks' && <TasksKanban \/>\}/);
@@ -119,86 +119,13 @@ test('Tasks and Boards take the whole window: the right column hides there and o
   assert.match(store, /rightColumn: 'board',\n\s+centerClaim: 'column', columnMinimized: false,\n\s+\.\.\.officeView\(s\.floorView\),/);
 });
 
-test('the program mark is a link on the platform\'s right side, over the pods, opening the chamber\'s site in the browser', () => {
-  // Value: protects=GAACC AI Labs shows small on the platform's right side in every install, never cut by a pod, and opens austinasianchamber.org outside the app; fails_when=it goes under the pods, leaves the side, flips in Arabic, or navigates the app window; why_new=owner 2026-10-22, docs/designs/floor-business-name.md; seam=source pins (the scene needs React); no_claim=its look and the click on a real window (dev app)
-  const loadTs = require('./load-ts.cjs');
-  const app = loadTs('src/shared/appName.ts');
-  assert.equal(app.PROGRAM_MARK, 'GAACC AI Labs');
-  assert.equal(app.PROGRAM_URL, 'https://austinasianchamber.org/');
+test('the floor carries no links, and focus can never scroll it away', () => {
+  // Value: protects=the office staying in view when Tab reaches something at its edge; fails_when=the stage can scroll again (overflow hidden does, clip does not), or an advert link comes back on it
   const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
-  const at = stage.indexOf('className="cth-st-mark"');
-  assert.ok(at > 0);
-  assert.ok(at > stage.indexOf('<Platform T={T} />') && at < stage.indexOf('<DayLight hour={hour} dark={dark} />'), 'over the scene SVG, under the day\'s light');
-  assert.ok(at > stage.indexOf('if (plan.compact) {'), 'not in the compact grid');
-  const link = stage.slice(stage.lastIndexOf('{(() => {', at), at + 700);
-  assert.match(link, /const \[x, y\] = P\(FLOOR_A, FLOOR_A - 0\.4, -13\);/, 'from near the front corner of the right side, low in its band');
-  assert.match(link, /<a href=\{PROGRAM_URL\} target="_blank" rel="noreferrer" className="cth-st-mark"[\s\S]{0,120}<title>\{PROGRAM_TITLE\}<\/title>/, 'opens in the browser through the window open handler');
-  assert.match(link, /<text direction="ltr"/, 'set on its baseline in SVG, never reversed in Arabic');
-  assert.match(link, /matrix\(1 -0\.5 0 1 \$\{x\} \$\{y\}\)/, 'along the side\'s 2:1 slope');
-  assert.match(link, /pointerEvents: 'auto', \['--mark-op' as string\]: T\.markOp/);
-  assert.match(link, /fill=\{T\.markFill\}/);
-  assert.match(stage, /const MARK_SIZE = 7;/, 'small enough for the side band, its tops 8 px below the edge');
-  assert.match(read('src/main/index.ts'), /setWindowOpenHandler\(\(\{ url \}\) => \{\s*if \(\/\^https\?:\\\/\\\/\/i\.test\(url\)\) shell\.openExternal\(url\);/, 'a new window link opens in the browser');
-  assert.match(read('src/renderer/src/design/global.css'), /\.cth-st-mark:hover, \.cth-st-mark:focus-visible \{ opacity: 1; text-decoration: underline; \}/);
-  assert.doesNotMatch(read('src/renderer/src/scene/studio/StudioArt.tsx'), /FloorMark/, 'no second copy in the SVG');
-});
-
-test('the author mark mirrors the program mark on the platform\'s left side, opening vivekkumar.ai in the browser', () => {
-  // Value: protects=By Vivek shows small on the platform's left side, mirroring GAACC AI Labs across the front corner, and opens vivekkumar.ai outside the app; fails_when=it leaves the left side, runs off the slope, flips in Arabic, or navigates the app window; why_new=owner 2026-12-06; seam=source pins (the scene needs React); no_claim=its look and the click on a real window (dev app)
-  const loadTs = require('./load-ts.cjs');
-  const app = loadTs('src/shared/appName.ts');
-  assert.equal(app.AUTHOR_MARK, 'By Vivek');
-  assert.equal(app.AUTHOR_URL, 'https://vivekkumar.ai');
-  const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
-  const at = stage.indexOf('<a href={AUTHOR_URL}');
-  assert.ok(at > stage.indexOf('<a href={PROGRAM_URL}') && at < stage.indexOf('<DayLight hour={hour} dark={dark} />'), 'in the mark SVG, under the day\'s light');
-  const link = stage.slice(stage.lastIndexOf('{(() => {', at), at + 700);
-  assert.match(link, /const \[x, y\] = P\(FLOOR_A - 0\.4, FLOOR_A, -13\);/, 'ends near the front corner of the left side, at the program mark\'s height');
-  assert.match(link, /<a href=\{AUTHOR_URL\} target="_blank" rel="noreferrer" className="cth-st-mark"[\s\S]{0,120}<title>\{AUTHOR_TITLE\}<\/title>/);
-  assert.match(link, /matrix\(1 0\.5 0 1 \$\{x\} \$\{y\}\)/, 'along the left side\'s 2:1 slope');
-  assert.match(link, /<text direction="ltr" textAnchor="end"/, 'set on its baseline, ending at the corner, never reversed in Arabic');
-  assert.match(link, /fill=\{T\.markFill\}>\{AUTHOR_MARK\}/);
-  // Value: protects=the author mark can be hovered and clicked, names Vivek Kumar on hover, and reads on the left side's own colour in light and dark; fails_when=its link loses pointerEvents auto under the marks' pointer-less SVG (no hover, no click), its hover title names someone else, or platL drifts until the mark falls under 4.5:1 (the program mark's contrast check only reads platR); why_new=the lines above pin neither the link's style nor its title text, and ship-review-2026-10-23 checks markFill on the right side only; seam=none; no_claim=the rendered pixels, the band line and real browser opening (dev app)
-  assert.equal(app.AUTHOR_TITLE, 'Vivek Kumar');
-  assert.match(link, /className="cth-st-mark"\s+style=\{\{ pointerEvents: 'auto', \['--mark-op' as string\]: T\.markOp \}\}>\s*<title>\{AUTHOR_TITLE\}/, 'hoverable and clickable over the pointer-less SVG');
-  assert.match(read('src/renderer/src/scene/studio/StudioArt.tsx'), /<Poly ps=\{\[P\(-A, A, 0\), P\(A, A, 0\), P\(A, A, -TH\), P\(-A, A, -TH\)\]\} fill=\{T\.platL\} \/>/, 'the side at y = A, where P(4.6, 5, -13) sits, is platL');
-  const lum = (h) => {
-    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  };
-  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-  const fills = [...read('src/renderer/src/scene/studio/theme.ts').matchAll(/platL: '(#[0-9A-Fa-f]{6})'[\s\S]*?markFill: '(#[0-9A-Fa-f]{6})', markOp: 1,/g)];
-  assert.equal(fills.length, 2, 'light and dark, at full opacity');
-  for (const [, plat, mark] of fills) assert.ok(ratio(plat, mark) >= 4.5, `${mark} on ${plat}: ${ratio(plat, mark).toFixed(2)}`);
-});
-
-test('the case study opens as one tab, is never saved, waits while sending, and closes back to the last view', () => {
-  // Value: protects=the case study is a tab, not an overlay (case-study-tab.md, D1); fails_when=a second open makes another tab, the tab is saved as the start view, the X closes mid send, or closing leaves the owner on an empty view; why_new=owner 2026-11-04; seam=the real store in its own process
-  const r = freshRun({ 'cth.floorView': 'pulse' }, `
-    const s = () => store.getState();
-    s().setCaseStudyOpen(true);
-    const opened = [s().floorView, s().caseStudyOpen, mem['cth.floorView']];
-    s().setFloorView('tasks');
-    s().setCaseStudyOpen(true);
-    const again = s().floorView;
-    s().setCaseStudyBusy(true);
-    s().setCaseStudyOpen(false);
-    const busy = s().caseStudyOpen;
-    s().setCaseStudyBusy(false);
-    s().setCaseStudyOpen(false);
-    return { opened, again, busy, closed: [s().floorView, s().caseStudyOpen] };`);
-  assert.deepEqual(r.opened, ['case-study', true, 'pulse'], 'shown, and the saved start view is still Pulse');
-  assert.equal(r.again, 'case-study', 'a second open selects the same tab');
-  assert.equal(r.busy, true, 'the X waits while a send or save runs');
-  assert.deepEqual(r.closed, ['tasks', false], 'closing goes back to the last view');
-  const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /\{caseStudyOpen && \([\s\S]{0,300}display: floorView === 'case-study' \? 'flex' : 'none'[\s\S]{0,120}<CaseStudyScreen \/>/, 'mounted while open, shown on its tab');
-  assert.match(app, /const barHidden = floorView === 'pulse' \|\| floorView === 'changes' \|\| floorView === 'file' \|\| floorView === 'case-study';/);
-  const bar = read('src/renderer/src/shell/TopBar.tsx');
-  assert.match(bar, /\{caseStudyOpen && \(\(\) => \{[\s\S]{0,200}const on = view === 'case-study';/);
-  assert.match(bar, /onClick=\{closeCaseStudy\}\s*disabled=\{caseStudyBusy\}/);
-  assert.doesNotMatch(read('src/renderer/src/components/pulse/CaseStudyScreen.tsx'), /<Dialog|from '@\/shell\/Dialog'/, 'no overlay');
-  assert.doesNotMatch(read('src/renderer/src/components/pulse/PulseView.tsx'), /<CaseStudyScreen/);
+  assert.match(stage, /right: -bleed, overflow: 'clip'/);
+  assert.match(read('src/renderer/src/scene/studio/OnboardingStudio.tsx'), /height: '100%', overflow: 'clip'/);
+  assert.doesNotMatch(stage, /<a /);
+  assert.match(read('src/renderer/src/scene/studio/StudioArt.tsx'), /n > 99 \? '99\+' : n/, 'the wall counts never run into each other');
 });
 
 test('a member card never says Nothing right now under a busy chip (owner 2026-12-07)', () => {

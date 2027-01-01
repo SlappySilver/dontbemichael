@@ -7,36 +7,9 @@ copyright: Copyright © 2026 Vivek Kumar
 # original project's releases can never replace it.
 publish: null
 
-# Bake the update toast's "What's new" list straight into latest*.yml.
-#
-# Without this, electron-updater has nothing to read: parseUpdateInfo yaml-loads
-# the channel file, finds releaseNotes null, and falls back to computeReleaseNotes
-# over GitHub's releases.atom feed. That feed carries GitHub's RENDERED HTML of
-# RELEASE.md, not its markdown, so the digest sees no `##` headings at all and
-# scans for bullets instead. The only line in 53KB that looks like a bullet is
-# `* { box-sizing: border-box; }` inside RELEASE.md's <style> block, so the
-# toast's entire what's-new list was one CSS rule.
-#
-# A present releaseNotes means the feed is never consulted. That is the whole
-# point: the toast is drawn by the ALREADY RUNNING app, so a parser fix reaches
-# only people who have already upgraded, while this is a field every existing
-# client on every old version already reads.
-#
-# Keep this file short and free of HTML. It is sized for a 340px toast (5
-# bullets, 280 chars total), NOT for the release page, which stays RELEASE.md.
-releaseInfo:
-  releaseNotesFile: build/release-notes.md
-
 # Notarize + staple after signing, but only when APPLE_* creds are in the env
 # (the hook no-ops otherwise, so contributor builds still work). Root-level hook.
 afterSign: build/notarize.cjs
-
-# Register the dontbemichael:// URL scheme (shareable-hires deep link) in the
-# packaged app: CFBundleURLTypes on macOS, registry entries via NSIS on Windows.
-protocols:
-  - name: "Virtual Office"
-    schemes:
-      - dontbemichael
 
 # electron-vite emits the app into out/; package exactly that plus what the
 # runtime needs. node-pty is native, so keep it out of the asar.
@@ -57,21 +30,12 @@ extraResources:
   # the packaged app, so LICENSE ships in Contents/Resources.
   - from: LICENSE
     to: LICENSE
-  # md-mail: the MCP server team members use for mail (docs/designs/multi-mailbox.md).
-  # Claude Code starts it with the bundled node, outside the asar.
-  - from: resources/md-mail-mcp.cjs
-    to: md-mail-mcp.cjs
+  # md-git, md-google: the MCP servers team members use. Claude Code starts
+  # them with the bundled node, outside the asar.
   - from: resources/md-git-mcp.cjs
     to: md-git-mcp.cjs
-  # md-whatsapp: the WhatsApp tools for the member who holds WhatsApp.
-  - from: resources/md-whatsapp-mcp.cjs
-    to: md-whatsapp-mcp.cjs
-  # md-google: Google Calendar and Drive (docs/designs/google-workspace.md).
   - from: resources/md-google-mcp.cjs
     to: md-google-mcp.cjs
-  # md-integrations: the same for the integrations the owner gives a member.
-  - from: resources/md-integrations-mcp.cjs
-    to: md-integrations-mcp.cjs
   # Knowledge Graph agent CLI + its pure-JS core. Agents invoke `node
   # <resources>/kg.cjs` out-of-process; kg-core.cjs ships beside it so the CLI's
   # `require('./kg-core.cjs')` resolves outside the asar.
@@ -131,9 +95,8 @@ mac:
   # cert is found, electron-builder warns and produces an unsigned build, so
   # contributors without an Apple account can still build.
   #   To sign: install your "Developer ID Application" cert into the keychain.
-  #   CI imports it into its own keychain and sets CSC_KEYCHAIN (release.yml).
   # Notarization happens in the root-level `afterSign` hook (top of this file).
-  # dmg is what humans download; zip is what Squirrel.Mac (electron-updater)
+  # dmg is what humans download; zip is a plain copy; Squirrel.Mac (the old updater)
   # actually updates from — latest-mac.yml points at it. Both universal.
   target:
     - target: dmg

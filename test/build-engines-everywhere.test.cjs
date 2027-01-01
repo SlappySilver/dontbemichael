@@ -21,11 +21,6 @@ test('this build offers Claude Code only', () => {
   assert.deepEqual([...loadTs('src/shared/agentProvider.ts').BUILD_ENGINES], ['claude']);
 });
 
-test('the hire dialog lists this build\'s engines, plus an imported hire\'s', () => {
-  assert.match(read('src/renderer/src/components/AddAgentModal.tsx'),
-    /AGENT_PROVIDER_PRESETS\s*\.filter\(\(p\) => BUILD_ENGINES\.includes\(p\.id\) \|\| p\.id === provider\)/);
-});
-
 test("Michael's engine picker and the model picker list this build's engines, plus the current one", () => {
   const cc = read('src/renderer/src/components/CommandCenterPanel.tsx');
   assert.match(cc, /modelProvidersForAgent\(a\.isGod\)\s*\.filter\(\(preset\) => BUILD_ENGINES\.includes\(preset\.id\) \|\| preset\.id === agentProvider\)/);

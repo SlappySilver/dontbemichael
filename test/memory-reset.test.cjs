@@ -559,7 +559,6 @@ test('every reader of handled messages has its after reset behavior stated here'
     'src/main/hive.ts': {
       ensureAgent: 'makes the folders again, empty, when a member starts',
       addStopped: 'makes the folders, empty, for a member hired but not started',
-      drainForStop: 'prompt text naming the folder; unchanged',
       injectedPrompt: 'prompt text naming the folders; unchanged',
       makeResearchFolderSafe: 'makes Research\'s inbox/.done again, empty',
       archiveResearchAnswered: 'moves an answered question into a fresh inbox/.done',

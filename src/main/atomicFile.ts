@@ -6,8 +6,7 @@
  * A reader sees the old file or the new one, never a torn mix. If anything
  * fails, the temporary file is removed and the old file is left untouched.
  *
- * First user: the secret store (integrations.ts), which holds every saved
- * password and key (mailboxes, engines, integrations) in one file, so a torn
+ * The secret store (secrets.ts) holds every saved key in one file, so a torn
  * write would lose all of them at once.
  *
  * Electron-free, and `ops` is injectable, so tests can fail any step.

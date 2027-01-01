@@ -59,49 +59,5 @@ test('Undo keeps today\'s binding lines even when there was no routing line befo
   assert.equal(J.undoJob(job).description, 'Only the support inbox.');
   assert.equal(J.undoJob({ ...job, jobPrevious: { goal: 'old' } }).description, undefined);
 });
-
-function mailSetup(t, configure) {
-  const { MailService } = loadTs('src/main/mail.ts');
-  const clients = [];
-  const server = { host: 'mail.example.test', port: 993, secure: true };
-  const svc = new MailService({
-    getConfig: () => ({ mailboxes: [{ id: 'sales', address: 'sales@example.test', provider: 'other', imap: server, smtp: server, status: 'connected', createdAt: 1, updatedAt: 1 }] }),
-    getPassword: () => 'test-password',
-    markStatus: () => {},
-    createImap: () => {
-      const client = Object.assign(new EventEmitter(), {
-        usable: true, appends: 0,
-        async connect() {}, close() { this.usable = false; }, async logout() { this.usable = false; },
-        async getMailboxLock() { return { release() {} }; },
-        async list() { return [{ path: 'Drafts', specialUse: '\\Drafts' }]; },
-        async append() { this.appends++; }
-      });
-      configure(client, clients.length);
-      clients.push(client);
-      return client;
-    }
-  });
-  t.after(() => svc.closeAll());
-  return { svc, clients };
-}
 const DRAFT = { to: 'customer@example.test', subject: 'Your order', body: 'It is ready.' };
 const appended = (clients) => clients.reduce((n, c) => n + c.appends, 0);
-
-test('a draft save dropped mid append is not sent again', async (t) => {
-  // Value: protects=one draft per save; fails_when=a connection reset after APPEND reconnects and appends a second copy; why_new=cycle 2 reviews (append flag only changed the note); seam=fake IMAP client; no_claim=what a real server kept
-  const { svc, clients } = mailSetup(t, (c, i) => {
-    if (i === 0) c.append = async function () { this.appends++; throw Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' }); };
-  });
-  await assert.rejects(svc.draft('sales', DRAFT), (e) => e.kind === 'network');
-  assert.equal(appended(clients), 1, 'tried once');
-});
-
-test('a draft save that failed before its append still reconnects once and saves', async (t) => {
-  // Value: protects=sleep and wake recovery for saves; fails_when=the no resend rule also stops a retry that never reached the append; why_new=cycle 2 fix boundary; seam=fake IMAP client; no_claim=real sockets
-  const { svc, clients } = mailSetup(t, (c, i) => {
-    if (i === 0) c.getMailboxLock = async () => { throw Object.assign(new Error('Connection reset'), { code: 'ECONNRESET' }); };
-  });
-  await svc.draft('sales', DRAFT);
-  assert.equal(clients.length, 2, 'one reconnect');
-  assert.equal(appended(clients), 1, 'saved once');
-});

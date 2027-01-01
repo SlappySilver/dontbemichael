@@ -17,7 +17,7 @@
  *   ?clean           hide the controls (press H to toggle them any time)
  *   ?spots=<json>    saved cubicle spots, e.g. {"sales":{"x":-10,"y":4}}
  */
-import { agent, officeConfig, roster, WA_PROPOSAL } from './mock';
+import { agent, officeConfig, roster } from './mock';
 import '@/design/global.css';
 import '@/i18n';
 import { Component, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
@@ -142,24 +142,7 @@ const PLAYS: Play[] = [
     spot('oscar', 3500);
   } },
   { group: 'Everyday work', label: 'Tool use', loop: true, run: () => { spot('nick'); tool('nick', 'WebFetch'); tool('oscar', 'Bash'); tool('pam', 'Read'); tool('dwight', 'Grep'); } },
-  { group: 'Everyday work', label: 'Mail read (in)', loop: true, run: () => { spot('kelly'); tool('kelly', 'mcp__md-mail__search'); } },
-  { group: 'Everyday work', label: 'Mail sent (out)', loop: true, run: () => { spot('dwight'); tool('dwight', 'mcp__md-mail__send'); } },
-  // A customer writes on WhatsApp (docs/designs/whatsapp-channel.md): Kelly's
-  // card reads Checking WhatsApp, then Suggesting a WhatsApp reply (the action
-  // the app's hook handler, useHive, sets as "using <tool>"), and Needs you
-  // counts the card until the reply is seen and it closes. Assigned, never
-  // added, and skipped while one shows, so autoplay never makes the count climb.
-  { group: 'Everyday work', label: 'WhatsApp: a customer writes', loop: true, run: () => {
-    if (w.__proposals?.length) return;
-    const using = (t: string) => { tool('kelly', t); useStore.getState().updateAgent('kelly', { status: 'working', action: `using ${t}` } as never); spot('kelly'); };
-    using('mcp__md-whatsapp__read_chat');
-    at(1600, () => using('mcp__md-whatsapp__suggest_reply'));
-    at(2800, () => { w.__proposals = [{ ...WA_PROPOSAL, createdAt: Date.now() }]; fire('onMailProposalsUpdated', null); });
-    at(6800, () => {
-      w.__proposals = []; fire('onMailProposalsUpdated', null);
-      useStore.getState().updateAgent('kelly', (normal.get('kelly') ?? { status: 'idle', action: '' }) as never);
-    });
-  } },
+  { group: 'Everyday work', label: 'Mail read (in)', loop: true, run: () => { spot('kelly'); tool('kelly', 'mcp__md-google__gmail_search'); } },
   { group: 'Everyday work', label: 'A task reaches Done', loop: true, run: () => { spot('dwight'); w.__extraDone = [...(w.__extraDone ?? []), { id: `D${n++}`, title: 'Done', status: 'done', assignee: 'dwight' }]; } },
   { group: 'Everyday work', label: 'Someone idle says something', loop: true, run: () => window.dispatchEvent(new Event('cth:demo-quote')) },
   { group: 'Everyday work', label: 'Two idle people chat (planes, mail)', loop: true, run: () => window.dispatchEvent(new Event('cth:demo-banter')) },

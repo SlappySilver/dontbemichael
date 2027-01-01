@@ -3,7 +3,6 @@
 /**
  * Settings → Prerequisites shows only what this build uses (owner, 2026-09-25):
  * the engines it offers (BUILD_ENGINES), uv and MemPalace. The developer rows
- * (git, Node.js, every other engine) hide behind SHOW_DEV_TOOLS. The full
  * catalog still feeds tools:status, because onboarding checks every engine.
  */
 const test = require('node:test');
@@ -13,18 +12,10 @@ const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
 const { toolCatalog, prerequisiteRows } = loadTs('src/shared/toolCatalog.ts');
-const { SHOW_DEV_TOOLS } = loadTs('src/shared/buildFeatures.ts');
 
 test('the page shows Claude Code, uv and MemPalace, nothing else', () => {
-  assert.equal(SHOW_DEV_TOOLS, false);
   const ids = prerequisiteRows(toolCatalog()).map((t) => t.id).sort();
   assert.deepEqual(ids, ['engine:claude', 'mempalace', 'uv']);
-});
-
-test('the switch brings every row back, and the catalog itself is untouched', () => {
-  const all = toolCatalog();
-  assert.equal(prerequisiteRows(all, true).length, all.length);
-  assert.ok(all.some((t) => t.id === 'git') && all.some((t) => t.id === 'engine:codex'), 'onboarding still sees every engine');
 });
 
 test('the panel filters what it shows, not what main reports', () => {

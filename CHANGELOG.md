@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format is based on
 
 Virtual Office (called Don't Be Michael until 0.10.0) keeps its own version line, starting at 0.0.1.
 
+## [0.15.0] (2027-01-01)
+
+### Fixed
+- **Messages between your team are never lost**, not even when the disk is busy. Whoever sent one always hears when it can't be delivered.
+- **Backup and restore work on Windows.** A locked file or a full disk no longer stops or hangs them, and your older backup survives a failed one.
+- Scheduled jobs run once, never twice. A phone you removed stays removed.
+- Stopping a team member also stops what they started, such as a small web server left running.
+- **Your team works faster on Windows**: every step they take waits about half as long for the app's answer.
+- The floor can't slide out of view when you use the Tab key, the window fits a small laptop, and dark mode is easier to read.
+- The phone app asks for Virtual Office by its own name.
+
+### Changed
+- **Every change on GitHub waits for your yes.** There is no setting to skip it.
+- The privacy page says plainly what leaves your computer, and that the phone is not encrypted on your home Wi-Fi.
+
+### Removed
+- Report a problem, which opened a page that does not exist, and the links to the original makers on the floor.
+- Keys saved for services the app no longer uses are erased when it starts.
+
 ## [0.14.0] (2027-01-01)
 
 ### Changed

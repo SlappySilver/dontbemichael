@@ -240,6 +240,5 @@ test('Research wears Pete, its own face, also in an office that saved it in Ryan
   assert.match(src('src/main/index.ts'), /\.\.\.\(isResearch \? \{ name: hive\.researchName\(\) \} : \{\}\) \};/, 'the start reports the name from the app\'s settings');
   assert.match(src('src/renderer/src/shell/research.ts'), /name: res\.name \|\| name,/, 'turning it on uses that name too');
   assert.match(src('src/renderer/src/scene/office/cast.ts'), /export const HIREABLE_CAST: CastMember\[\] = OFFICE_CAST\.filter\(\(c\) => c\.name !== RESEARCH_CHARACTER\);/);
-  assert.match(src('src/renderer/src/components/AddAgentModal.tsx'), /const hit = HIREABLE_CAST\.find/);
   assert.match(src('src/renderer/src/scene/office/props.tsx'), /\n  pete: <>/);
 });

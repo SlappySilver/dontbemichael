@@ -18,7 +18,6 @@ import { HireRequestCards } from './HireRequestCards';
 import { ScheduleRequestCards } from './ScheduleRequestCards';
 import { ResearchKeptCards } from './ResearchKeptCards';
 import { WorkStyleUpdateCards } from './WorkStyleUpdateCards';
-import { MailProposalCards } from './MailProposalCards';
 import { GitHubHeldCards } from './GitHubHeldCards';
 import { EngineSetupCard } from './EngineSetupCard';
 import { OfficeBreakCard, useOfficeBreak } from './OfficeBreakNotice';
@@ -33,11 +32,8 @@ import { FoundationCard } from './FoundationCard';
 import { OntologyCard } from './OntologyCard';
 import { ontologyAsk } from '@shared/ontology';
 import { foundationAsk, isSettled, isSnoozed } from '@shared/foundations';
-import { updateCardShown } from '@shared/updateState';
-import { UpdateCard } from './UpdateCard';
 import { CliUpdateCard } from './CliUpdateNotice';
 import { cliUpdateToastVisible } from '@shared/cliUpdate';
-import { CaseStudyCard } from './pulse/CaseStudyCard';
 import { decisionId } from '@shared/workStyleUpdates';
 import type { OfficeDepartment } from '@shared/officeRoles';
 import { foundationDepartment, hiddenKeys, departmentsOnBoard, memberDepartment, noteArrivals, pickDepartment, pickRunsDry, showDepartmentRow, type BoardCard, type FilterState } from './askMeFilter';
@@ -95,16 +91,9 @@ export function AskMeTab() {
   const agents = useStore((s) => s.agents);
   const restorable = useStore((s) => s.restorableAgents);
   // One shared read with the pill, the strip and the chips (D3, eng R4).
-  const { tasks, hires, requests: scheduleRequests, researchKept, offers, proposals, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, update, updateLater, cliUpdate, cliUpdateLater, caseStudyWaiting, count: needsCount, reports: noticeCount } = useNeedsYou();
+  const { tasks, hires, requests: scheduleRequests, researchKept, offers, githubHeld, engineSetup, stop, researchNotice, knowledgeNotice, setupNotice, degraded, silent, foundations, ontology, cliUpdate, cliUpdateLater, count: needsCount, reports: noticeCount } = useNeedsYou();
   // Michael's team upgrade card (docs/designs/team-upgrade-card.md) keeps All clear away too.
   const cliShown = cliUpdateToastVisible(cliUpdate, cliUpdateLater);
-  // Michael's card for a new version (UpdateCard) keeps All clear away too.
-  // An update still waits while its restart is pending, so the board is not
-  // all clear (the card itself steps aside for the quit warning).
-  const updateWaiting = updateCardShown(update, updateLater);
-  // And a case study ready to view (CaseStudyCard).
-  const caseScreenOpen = useStore((s) => s.caseStudyOpen);
-  const caseShown = caseStudyWaiting && !caseScreenOpen;
   // Members whose engine isn't reporting (issue #326): their cards keep All clear away.
   const silentShown = silentCards(silent).length > 0;
   // A sign in stop already asks the owner to sign in: one card (eng R3).
@@ -251,7 +240,6 @@ export function AskMeTab() {
     ...scheduleRequests.map((r) => ({ key: `schedule:${r.id}`, dept: deptOf(r.agentId) })),
     ...researchKept.map((k) => ({ key: `kept:${k.id}`, dept: deptOf(k.from) })),
     ...offers.map((o) => ({ key: `offer:${decisionId(o.key, o.agentId)}`, dept: deptOf(o.agentId) })),
-    ...proposals.map((p) => ({ key: `mail:${p.id}`, dept: deptOf(p.agentId) })),
     ...githubHeld.map((h) => ({ key: `github:${h.id}`, dept: deptOf(h.agentId) })),
     ...waiting.map((r) => ({ key: r.key, dept: rowDept(r), keep: isReport(r.ask) }))
   ];
@@ -297,7 +285,7 @@ export function AskMeTab() {
     return d ? { dept: deptName(d) } : undefined;
   };
   // The person chip in its department colors, as it always was (DESIGN.md 7.8).
-  const chipLook = (f: ReturnType<typeof famOf>): CSSProperties => ({ ...personChip, ...(f ? { background: f.l, boxShadow: `inset 0 0 0 1px ${f.m}` } : {}) });
+  const chipLook = (f: ReturnType<typeof famOf>): CSSProperties => ({ ...personChip, ...(f ? { background: `color-mix(in srgb, ${f.l} 60%, var(--cth-card))`, boxShadow: `inset 0 0 0 1px ${f.m}` } : {}) });
   // One card open at a time across the whole board: questions, mail approvals,
   // schedule changes and Work style updates (owner, 2026-11-05). The first card
   // the filter leaves visible is open until the owner picks another; a card
@@ -309,7 +297,7 @@ export function AskMeTab() {
     return { open: openKey === key, toggle: () => setOpenId(openKey === key ? null : key), pin: () => setOpenId(key) };
   };
   // The whole board, whatever is picked: All clear and the answered list read it.
-  const boardEmpty = !engineCard && !updateWaiting && !caseShown && !silentShown && !cliShown && waiting.length === 0 && hires.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && proposals.length === 0 && githubHeld.length === 0;
+  const boardEmpty = !engineCard && !silentShown && !cliShown && waiting.length === 0 && hires.length === 0 && scheduleRequests.length === 0 && researchKept.length === 0 && offers.length === 0 && githubHeld.length === 0;
   // All clear shows, and with it Michael's one tip (owner, 2026-11-10).
   const showAllClear = boardEmpty && !onBreak && !researchNotice && !knowledgeNotice && !setupNotice && degraded.length === 0;
 
@@ -454,8 +442,6 @@ export function AskMeTab() {
         )
       ) : (<>
       <SilentEngineCards />
-      <UpdateCard update={update} later={updateLater} />
-      <CaseStudyCard waiting={caseStudyWaiting} />
       <CliUpdateCard status={cliUpdate} later={cliUpdateLater} />
       {/* While the office opens or closes, the asks below can be read but not
           answered (owner, 2026-11-19): a reply then reaches a team that is not
@@ -478,7 +464,6 @@ export function AskMeTab() {
       {/* What the privacy check kept back from a question to Research (owner, 2026-11-20). */}
       <ResearchKeptCards kept={researchKept} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('kept:')} fold={foldFor('kept:')} />
       <WorkStyleUpdateCards offers={offers} look={memberLook} hiddenIds={hiddenOf('offer:')} fold={foldFor('offer:')} />
-      <MailProposalCards proposals={proposals} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('mail:')} fold={foldFor('mail:')} />
       <GitHubHeldCards held={githubHeld} refresh={refreshNeedsYou} look={memberLook} hiddenIds={hiddenOf('github:')} fold={foldFor('github:')} />
       {/* Always mounted, so screen readers announce the line when it fills. */}
       <div key={foundationSaved?.at} role={foundationSaved?.how === 'failed' ? 'alert' : 'status'} className={foundationSaved ? undefined : 'cth-sr-only'}

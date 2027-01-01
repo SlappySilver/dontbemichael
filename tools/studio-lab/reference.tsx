@@ -18,13 +18,11 @@
  *   ?shot=boards                  Boards, a job with its plan, scouts and report (boards-empty: none yet)
  *   &helpers=pam:1,kelly:4        that many running helpers beside each named manager (any shot)
  *   &pods=1 | &pods=9             the office cut down to Kelly alone, or filled to the ring's nine pods (any shot)
- *   ?shot=whatsapp                The Office view with Kelly's WhatsApp suggestion
- *                                 open on Needs you (the /whatsapp social card)
  *   #dark                         dark theme
  *   ?at=10:42                     the time of day the clock shows
  */
 import './clock';
-import { agent, officeConfig, roster, WA_PROPOSAL } from './mock';
+import { agent, officeConfig, roster } from './mock';
 import '@/design/global.css';
 import '@/i18n';
 import { Component, type ReactNode } from 'react';
@@ -174,13 +172,9 @@ const SHOTS: Record<string, Record<string, unknown>> = {
   hire: {},
   'settings-autonomy': {},
   boards: { floorView: 'boards' },
-  'boards-empty': { floorView: 'boards' },
-  whatsapp: {}
+  'boards-empty': { floorView: 'boards' }
 };
 const ONBOARDING: Record<string, 'business' | 'team' | 'ready'> = { 'onboarding-team': 'team', 'onboarding-business': 'business', 'onboarding-ready': 'ready' };
-// Kelly's WhatsApp suggestion on Needs you (branding/DESIGN.md 9.7, 9.24).
-// It comes first, so it is the card that shows open.
-if (shot === 'whatsapp') Object.assign(w.cth, { listScheduleRequests: async () => [] }), w.__proposals = [WA_PROPOSAL];
 // The Ready step on a computer where Claude is installed but not signed in yet.
 if (shot === 'onboarding-ready') (window as unknown as Record<string, unknown>).__engine = { applies: true, installed: true, signedIn: false, needed: true };
 

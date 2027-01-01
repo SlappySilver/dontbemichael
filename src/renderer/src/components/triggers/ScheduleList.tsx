@@ -16,7 +16,7 @@ import { cannotCheckEmail, cleanFocus, FOCUS_MAX, GOD_ALIAS, missionsFor, nextRu
 import { effectiveWorkStyle } from '@shared/michaelWorkStyle';
 import { remainingStarterMissions, starterSuggestionsFor, type StarterSuggestion } from '@shared/starterJobs';
 import type { OfficePack } from '@shared/officePack';
-import { agentMailboxes } from '@shared/mailboxes';
+import { canReadMail } from '@shared/google';
 import i18n from '@/i18n';
 import { groupName, panelStyle } from '../fieldText';
 
@@ -691,7 +691,7 @@ export function AgentSchedules({ agentId, agentName, businessType, sourceCard }:
             mission={m}
             nameOf={nameOf}
             ownerName={agentName}
-            noEmail={!!config && cannotCheckEmail(m, { enabled: agentMailboxes(config, agentId).length > 0 })}
+            noEmail={!!config && cannotCheckEmail(m, { enabled: canReadMail(config, agentId) })}
             focusOwner={focusOwner}
           />
         ))}
@@ -773,7 +773,7 @@ export function OfficeSchedules() {
                   last={i === rows.length - 1}
                   nameOf={nameOf}
                   ownerName={name}
-                  noEmail={!!config && cannotCheckEmail(m, { enabled: agentMailboxes(config, owner).length > 0 })}
+                  noEmail={!!config && cannotCheckEmail(m, { enabled: canReadMail(config, owner) })}
                   readOnly
                 />
               ))}
@@ -783,15 +783,6 @@ export function OfficeSchedules() {
       })}
     </div>
   );
-}
-
-/** The close confirmation. When the agent has schedules running, it says they
- *  will pause (design 6A); otherwise it is the plain close question. */
-export function closeConfirmText(agentId: string, name: string, t: TFunction): string {
-  const count = schedulesOn(agentId);
-  return count > 0
-    ? t(count === 1 ? 'agentDetail.killConfirmSchedules' : 'agentDetail.killConfirmSchedulesPlural', { name, count })
-    : t('agentDetail.killConfirm', { name });
 }
 
 /** The Danger zone's delete confirmation in Edit agent: final, and it names

@@ -4,10 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-// The hive commits in the background, so a test's clean-up can meet a git that still has a file
-// open; Windows then refuses the delete. Wait for it instead of failing a test that passed.
-const rmSync = fs.rmSync;
-fs.rmSync = (p, o) => rmSync(p, o?.recursive ? { maxRetries: 10, retryDelay: 50, ...o } : o);
+require('./scratch.cjs');
 
 const cache = new Map();
 

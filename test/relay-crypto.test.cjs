@@ -56,5 +56,4 @@ test('repeat, gap, reorder, flipped bit, wrong direction, too big: all fail and 
 test('new hellos give new keys', () => {
   const k = h(v.k_hex);
   assert.notEqual(c.deriveKeys(k, c.newHello(), c.newHello()).p2c.toString('hex'), v.key_p2c);
-  assert.ok(c.sameTicket('abc', 'abc') && !c.sameTicket('abc', 'abd') && !c.sameTicket('abc', 'ab'));
 });

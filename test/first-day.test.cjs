@@ -271,7 +271,7 @@ test('the tour: three steps in order, paused off the office, never takes a field
   assert.ok(edge.left + size.width <= view.width - 8, 'kept inside the window');
 
   const app = read('src/renderer/src/App.tsx');
-  assert.match(app, /paused=\{floorView !== 'office' \|\| wide \|\| dockWide \|\| settingsOpen \|\| findOpen \|\| addAgentOpen \|\| !!addBusiness \|\| closingOpen \|\| launchLock\}/);
+  assert.match(app, /paused=\{floorView !== 'office' \|\| wide \|\| dockWide \|\| settingsOpen \|\| findOpen \|\| !!addBusiness \|\| closingOpen \|\| launchLock\}/);
   const tour = read('src/renderer/src/components/FirstDayTour.tsx');
   assert.match(tour, /if \(!isEditable\(document\.activeElement\)\) nextRef\.current\?\.focus\(\{ preventScroll: true \}\);/);
   assert.match(tour, /if \(e\.key !== 'Escape' \|\| isComposingKey\(e\) \|\| e\.defaultPrevented\) return;/);

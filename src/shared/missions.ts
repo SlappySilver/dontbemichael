@@ -111,11 +111,9 @@ export function orderedJobs(missions: ScheduledMission[], now: number): Schedule
 const MAIL_CHECK = /\b(?:inbox|mailbox(?:es)?)\b|\b(?:check|read|triage|sort|clear)(?:\s+(?!and\b|then\b|to\b)\w+){0,2}\s+e-?mails?\b/i;
 
 /** True when `m` is a running job that looks in the mailbox and its agent has
- *  no way to: no mailbox it can use (`email`: email off, or its mailbox removed
- *  in Settings). A Claude account mailbox never counts: mail goes only through
- *  the app's mailboxes (owner, 2026-10-30). The hook refuses the mail call, so
- *  each run is a wasted turn (docs/designs/multi-mailbox.md); the schedules say
- *  so beside the job. */
+ *  no way to: no Google account with Gmail is connected
+ *  (canReadMail, shared/google.ts), so each run is a wasted turn; the schedules
+ *  say so beside the job. */
 export function cannotCheckEmail(m: ScheduledMission, email: { enabled: boolean } | undefined): boolean {
   if (!m.enabled || (m.kind ?? 'dispatch') !== 'dispatch' || email?.enabled) return false;
   return MAIL_CHECK.test(`${m.label} ${m.focus ?? ''} ${m.body}`);
@@ -135,7 +133,7 @@ export function nextRunAt(m: ScheduledMission, now: number): number | null {
   const weekly = m.kind === 'heartbeat' ? null : normalizeWeekly(m.weekly);
   if (weekly) return nextWeeklyFireMs(weekly, now);
   if (!(m.intervalMs > 0)) return null;
-  return m.lastFiredAt ? m.lastFiredAt + m.intervalMs : null;
+  return m.lastFiredAt ? now + intervalWaitMs(m.intervalMs, intervalFloor(m), now) : null;
 }
 
 /**
@@ -199,13 +197,6 @@ export type ArmPlan =
   /** Wait `firstDelayMs`, fire, then fire every `everyMs`. */
   | { type: 'interval'; firstDelayMs: number; everyMs: number };
 
-export interface ArmContext {
-  /** Id of the built-in standup, which waits for the office to open. */
-  standupId: string;
-  /** Has the standup already been sent on this launch (standupOnOfficeOpen)? */
-  standupFiredThisLaunch: boolean;
-}
-
 /** The time before which a passed slot is not a missed run: the later of the
  *  last run and when the current times took effect. Without the second, a job
  *  added at 14:00 for "weekdays at 09:00" ran at once, as if 09:00 was missed. */
@@ -213,9 +204,21 @@ export function catchUpFloor(m: ScheduledMission): number {
   return Math.max(m.lastFiredAt ?? 0, m.scheduledSince ?? 0);
 }
 
+/** What an interval counts from: its last run, or when it was switched on or got
+ *  new times after that. One that never ran has nothing to count from, and runs now. */
+function intervalFloor(m: ScheduledMission): number {
+  return m.lastFiredAt ? catchUpFloor(m) : 0;
+}
+
+/** What is left of an interval. Never more than the whole of it: a last run in
+ *  the future means the computer's clock was set back since. */
+function intervalWaitMs(everyMs: number, since: number, now: number): number {
+  return Math.min(everyMs, Math.max(0, everyMs - (now - since)));
+}
+
 /** How the scheduler should arm `m` at `now`. The same decisions syncMissions
  *  made inline before this module existed; see test/missions.test.cjs. */
-export function armPlan(m: ScheduledMission, now: number, ctx: ArmContext): ArmPlan {
+export function armPlan(m: ScheduledMission, now: number): ArmPlan {
   if (!m.enabled) return { type: 'skip' };
   const times = m.kind === 'heartbeat' ? null : normalizeTimes(m.times);
   if (times) {
@@ -230,12 +233,9 @@ export function armPlan(m: ScheduledMission, now: number, ctx: ArmContext): ArmP
     const firstDelayMs = weeklyDelayMs(weekly, now, catchUpFloor(m));
     return firstDelayMs === null ? { type: 'skip' } : { type: 'weekly', weekly, firstDelayMs };
   }
-  // Honor lastFiredAt so an edit elsewhere doesn't restart this interval from
-  // zero. The standup waits a full interval until the office opens, because its
-  // launch fire is sent by standupOnOfficeOpen.
-  const waitForOpen = m.id === ctx.standupId && !ctx.standupFiredThisLaunch;
+  // Honor the last run so an edit elsewhere doesn't restart this interval from zero.
   const everyMs = Math.min(m.intervalMs, MAX_TIMER_MS);
-  const firstDelayMs = waitForOpen ? everyMs : Math.min(MAX_TIMER_MS, Math.max(0, m.intervalMs - (now - (m.lastFiredAt ?? 0))));
+  const firstDelayMs = Math.min(MAX_TIMER_MS, intervalWaitMs(m.intervalMs, intervalFloor(m), now));
   return { type: 'interval', firstDelayMs, everyMs };
 }
 
@@ -737,5 +737,5 @@ export function heartbeatDelayMs(baseMs: number, beat: HeartbeatBeat): number {
  *  since the last beat (0 when overdue), never longer than a timer can wait.
  *  clampIntervals keeps a loaded base under the limit; this holds regardless. */
 export function heartbeatFirstDelayMs(baseMs: number, lastFiredAt: number | undefined, now: number): number {
-  return Math.min(MAX_TIMER_MS, Math.max(0, baseMs - (now - (lastFiredAt ?? 0))));
+  return Math.min(MAX_TIMER_MS, intervalWaitMs(baseMs, lastFiredAt ?? 0, now));
 }

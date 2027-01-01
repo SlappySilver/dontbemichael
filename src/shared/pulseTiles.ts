@@ -25,7 +25,7 @@ import type { LearningSpan } from './teamLearning';
 
 /** Every top tile, in the order the grid and the chip row use (design 1E). */
 // Questions to you joined Your time (owner, 2026-10-20): both counted the same asks.
-export const PULSE_TILES = ['email', 'sent', 'task', 'check', 'toInternet', 'webAnswers', 'held', 'rules', 'learned', 'spent', 'yourTime'] as const;
+export const PULSE_TILES = ['task', 'check', 'toInternet', 'webAnswers', 'held', 'rules', 'learned', 'spent', 'yourTime'] as const;
 export type PulseTile = (typeof PULSE_TILES)[number];
 
 /** One span's figures: the period, or the span before with Compare. */
@@ -41,8 +41,6 @@ export function tileActivity(id: PulseTile, span: TileSpan): number {
   const k = span.keptSafe;
   const l = span.learning;
   switch (id) {
-    case 'email':
-    case 'sent':
     case 'task':
     case 'check':
       return s.outcomes.find((o) => o.kind === id)?.total ?? 0;

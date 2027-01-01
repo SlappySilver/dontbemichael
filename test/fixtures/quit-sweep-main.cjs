@@ -9,7 +9,7 @@
  *
  * 1. The tree leak: spawn a real PTY whose child has a child of its own,
  *    record the live tree's PIDs to --pid-file, then run PtyManager.killAll()
- *    on the quit path. Pre-fix, ensureKilled's 4s unref'd taskkill timer could
+ *    on the quit path. Pre-fix, the old 4s unref'd taskkill timer could
  *    never fire before the process exited, so the tree survived the app; the
  *    synchronous win32 sweep must kill it here.
  *

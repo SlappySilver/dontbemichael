@@ -67,10 +67,9 @@ test('placeCubicle refuses (null) a drop on another cubicle, and accepts it when
   assert.ok(L.placeCubicle([a], a.spot, b.box.x, b.box.y));
 });
 
-test("placeCubicle refuses a drop on Michael's office and on the channel row", () => {
+test("placeCubicle refuses a drop on Michael's office", () => {
   const cubs = L.cubicles(office([1]));
   assert.equal(L.placeCubicle(cubs, cubs[0].spot, -3, -2), null, "Michael's office");
-  assert.equal(L.placeCubicle(cubs, cubs[0].spot, -10, 9), null, 'the channel row');
 });
 
 test('placeCubicle keeps the box on the floor plate (clamped)', () => {

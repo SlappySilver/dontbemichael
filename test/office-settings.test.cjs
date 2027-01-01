@@ -46,14 +46,14 @@ const mailbox = (id, address) => ({ id, address, label: address });
 test('every config field has one home: the business or the install', () => {
   const business = new Set(settings.BUSINESS_KEYS);
   const install = new Set(settings.INSTALL_KEYS);
-  assert.equal(settings.BUSINESS_KEYS.length, 57, 'teamGithub (two connectors, 2027-01-01), hireRequests (Michael asks before he hires, 2026-12-31), tools (simple first, 2026-12-31), owner (setup answers, 2026-12-21), the 44 business fields of the plan (T3), plus setupNoticePending (E2), claudeLogin (E6), researchPublic (always allowed, 2026-11-20), whatsapp (whatsapp-channel.md), firstDay (first-launch-setup.md, E1) google (google-workspace.md), and officePurpose and projects (makers, 2026-12), floorSpots (dragged cubicles, dbm6)');
+  assert.equal(settings.BUSINESS_KEYS.length, 46, '8 went with the other connectors and services (2027-01-01), teamGithub (two connectors, 2027-01-01), hireRequests (Michael asks before he hires, 2026-12-31), tools (simple first, 2026-12-31), owner (setup answers, 2026-12-21), the 44 business fields of the plan (T3), plus setupNoticePending (E2), claudeLogin (E6), researchPublic (always allowed, 2026-11-20), whatsapp (whatsapp-channel.md), firstDay (first-launch-setup.md, E1) google (google-workspace.md), and officePurpose and projects (makers, 2026-12), floorSpots (dragged cubicles, dbm6)');
   for (const k of business) assert.ok(!install.has(k), `${k} has two homes`);
   for (const k of Object.keys(config.configDefaults())) {
     assert.ok(business.has(k) || install.has(k), `${k} has no home`);
   }
   // The build itself refuses an unplaced field (everyFieldPlacedOnce); this
   // checks the lists the runtime uses are the ones the type was built from.
-  for (const k of ['businessName', 'mailboxes', 'missions', 'agentCapabilities', 'connectorsOn', 'integrations']) assert.ok(business.has(k), k);
+  for (const k of ['businessName', 'google', 'missions', 'teamGithub']) assert.ok(business.has(k), k);
   for (const k of ['harnessHome', 'recentHives', 'offices', 'notifications', 'autoMode']) assert.ok(install.has(k), k);
 });
 
@@ -119,7 +119,7 @@ test('two offices never see each other\'s business settings', () => {
   assert.equal(settings.currentOfficeId(), bakeryId);
   assert.equal(settings.updateOfficeSettings({
     businessName: 'Harbor Bakery',
-    mailboxes: [mailbox('mb1', 'orders@bakery.example')],
+    google: [mailbox('mb1', 'orders@bakery.example')],
     notifications: true // an install key: not a business setting, left out
   }), true);
   assert.equal(settings.officeSettings().businessName, 'Harbor Bakery');
@@ -131,15 +131,15 @@ test('two offices never see each other\'s business settings', () => {
   assert.equal(settings.currentOfficeId(), realtyId);
   const fresh = settings.officeSettings();
   assert.equal(fresh.businessName, undefined);
-  assert.equal(fresh.mailboxes, undefined);
+  assert.equal(fresh.google, undefined);
   assert.equal(fresh.onboardingComplete, false, 'a business with nothing saved runs setup');
   assert.ok(fresh.missions.length > 0, 'and gets the built in schedules');
 
-  settings.updateOfficeSettings({ businessName: 'Northgate Realty', mailboxes: [mailbox('mb1', 'hello@realty.example')] });
+  settings.updateOfficeSettings({ businessName: 'Northgate Realty', google: [mailbox('mb1', 'hello@realty.example')] });
   config.writeConfig({ harnessHome: bakery });
   const back = settings.officeSettings();
   assert.equal(back.businessName, 'Harbor Bakery');
-  assert.deepEqual(back.mailboxes.map((m) => m.address), ['orders@bakery.example'], 'same mailbox id, each office its own');
+  assert.deepEqual(back.google.map((m) => m.address), ['orders@bakery.example'], 'same mailbox id, each office its own');
 });
 
 test('a lost office.json still finds the office\'s settings by its folder', () => {
@@ -178,8 +178,8 @@ test('the pure helpers: an id from the record wins, a folder match is the fallba
   assert.equal('notifications' in s, false, 'an install key stored by mistake is never read as a business setting');
   assert.equal(keys.settingsIn({ offices }, '../x', settings.businessDefaults()).businessName, undefined);
 
-  const split = settings.splitPatch({ businessName: 'B', mailboxes: [], notifications: true, harnessHome: '/x', nonsense: 1 });
-  assert.deepEqual(Object.keys(split.business).sort(), ['businessName', 'mailboxes']);
+  const split = settings.splitPatch({ businessName: 'B', google: [], notifications: true, harnessHome: '/x', nonsense: 1 });
+  assert.deepEqual(Object.keys(split.business).sort(), ['businessName', 'google']);
   assert.deepEqual(Object.keys(split.install).sort(), ['harnessHome', 'notifications']);
 
   const next = settings.officesWith({ offices }, 'office-aaaa1111', '/Users/o/Moved/Bakery', { businessCity: 'Austin', notifications: false });
@@ -187,7 +187,4 @@ test('the pure helpers: an id from the record wins, a folder match is the fallba
   assert.equal(next['office-aaaa1111'].settings.businessCity, 'Austin');
   assert.equal(next['office-aaaa1111'].settings.businessName, 'Bakery');
   assert.equal(offices['office-aaaa1111'].settings.businessCity, undefined, 'the input is not changed');
-
-  const inst = settings.installConfig();
-  for (const k of Object.keys(inst)) assert.ok(settings.INSTALL_KEYS.includes(k), k);
 });

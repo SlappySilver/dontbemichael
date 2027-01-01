@@ -34,8 +34,6 @@ import { PlaceChip } from './PlaceChip';
 import { FolderChip } from './FolderChip';
 import { remarkFolderChips, type FolderMember } from './remarkFolderChips';
 import { PLACE_SCHEME, parsePlace } from '@shared/settingsPlaces';
-import { EMAIL_SCHEME, parseEmailHref } from '@shared/emailLink';
-import { EmailChip } from './EmailChip';
 import { placeUrlTransform } from './placeUrl';
 import { PostBox } from './PostBox';
 import { isPostLang } from '@/components/fileTabCopy';
@@ -122,12 +120,6 @@ export const MarkdownPreview = memo(function MarkdownPreview({
             if (h.slice(0, PLACE_SCHEME.length).toLowerCase() === PLACE_SCHEME) {
               const place = parsePlace(h);
               return place ? <PlaceChip place={place} words={hastText(node)}>{children}</PlaceChip> : <>{children}</>;
-            }
-            // One email (original-email-view.md): a chip in a card, the words
-            // elsewhere. A link that names no email is just its words.
-            if (h.slice(0, EMAIL_SCHEME.length).toLowerCase() === EMAIL_SCHEME) {
-              const email = card ? parseEmailHref(h) : null;
-              return email ? <EmailChip email={email} words={hastText(node)}>{children}</EmailChip> : <>{children}</>;
             }
             const onClick = (e: React.MouseEvent) => {
               e.preventDefault();

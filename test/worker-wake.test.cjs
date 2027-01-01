@@ -27,7 +27,6 @@ function fact(overrides = {}) {
     ptyId: 'pty-alice',
     lastOutputAt: 100_000,
     inboxIds: ['mail-1'],
-    autoDeliveryPaused: false,
     paused: false,
     halted: false,
     ...overrides
@@ -88,12 +87,11 @@ test('respects the boot grace window', () => {
   assert.deepEqual(w.decide([fact({ lastOutputAt: late - WORKER_WAKE_IDLE_MS - 1 })], late), ['alice']);
 });
 
-test('never nudges while delivery is paused, agent paused, or halted', () => {
+test('never nudges a paused or halted agent', () => {
   const w = new WorkerWakeWatchdog(-Infinity);
   w.noteSpawn('p1', 0);
   const now = 200_000;
   const out = w.decide([
-    fact({ agentId: 'a1', ptyId: 'p1', autoDeliveryPaused: true }),
     fact({ agentId: 'a2', ptyId: 'p1', paused: true }),
     fact({ agentId: 'a3', ptyId: 'p1', halted: true })
   ], now);
@@ -263,7 +261,6 @@ test('the wait report names each guard', () => {
   const cases = [
     [fact({ paused: true }), 'paused'],
     [fact({ halted: true }), 'halted'],
-    [fact({ autoDeliveryPaused: true }), 'delivery paused'],
     [fact({ lastOutputAt: 0 }), 'no output yet']
   ];
   for (const [f, reason] of cases) {

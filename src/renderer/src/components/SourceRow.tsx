@@ -5,18 +5,15 @@
  *
  * One row per entry, read through the shared `sourcesOf`, so it shows exactly
  * what Michael's checks count. Each kind opens the way the app already opens
- * it: a web page through main's guarded openExternal, an email in its office
- * tab (EmailChip), a file through main's folder check (FileChip). A web chip
+ * it: a web page through main's guarded openExternal, a file through main's folder check (FileChip). A web chip
  * shows the site beside its words, so a label can't hide where it goes.
  * Labels are plain text, never markdown. No sources, no row.
  */
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { parseEmailHref } from '@shared/emailLink';
 import { entryText, sourcesBesideText, sourcesOf, type Source } from '@shared/askSources';
 import { chipPaths } from '@/markdown/chipPaths';
 import { isExternal, labelMismatch, linkName } from '@/markdown/mdLinks';
-import { EmailChip } from '@/markdown/EmailChip';
 import { FileChip, useAskFileChecks } from './FileChip';
 import { Icon } from './Icon';
 
@@ -88,10 +85,6 @@ export function SourceRow({ entry, who, margin = '-4px 0 12px' }: { entry: unkno
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {items.map((s, i) => {
             if (s.kind === 'web') return <WebChip key={i} label={s.label} url={s.url} />;
-            if (s.kind === 'email') {
-              const ref = parseEmailHref(s.url);
-              return ref ? <EmailChip key={i} email={ref} words={s.label}>{s.label}</EmailChip> : <PlainSource key={i} s={{ kind: 'rejected', label: s.label }} />;
-            }
             if (s.kind === 'file') {
               // A click that finds the file gone marks it Not found, as question chips do.
               const check = gone[s.url] ? { verdict: 'missing' as const, tab: false, path: s.url } : checks[s.url];

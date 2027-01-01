@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { writeFileAtomic } from '../atomicFile';
 import type { PhoneAlert } from '../../shared/phoneApi';
 import { buildSnapshot, type PhoneAsk } from './phoneSnapshot';
 
@@ -104,8 +105,7 @@ export class PhoneAlerts {
     this.saved = body;
     try {
       if (!existsSync(dirname(this.d.path))) mkdirSync(dirname(this.d.path), { recursive: true });
-      writeFileSync(`${this.d.path}.tmp`, JSON.stringify(this.st));
-      renameSync(`${this.d.path}.tmp`, this.d.path);
+      writeFileAtomic(this.d.path, JSON.stringify(this.st));
     } catch (e) { console.error('[phone] alerts file:', e); }
   }
 }

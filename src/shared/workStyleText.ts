@@ -292,8 +292,8 @@ export interface ReviseParseOpts {
   handoffList?: Array<{ toId: string; scope: string }>;
 }
 
-/** Why an answer did not read (issue 676): a fixed code the failure report
- *  carries, so the next report says which check failed, never the text. */
+/** Why an answer did not read (issue 676): a fixed code for the
+ *  log, so it says which check failed, never the text. */
 export type ReviseParseFail = 'json' | 'shape' | 'opening' | 'missing-instructions' | 'missing-plain' | 'missing-summary' | 'question' | 'home';
 
 /** Typographic quotes and spacing as plain ones, for finding the house line. */
@@ -375,12 +375,6 @@ export function readRevise(answer: string, ctx: WorkStyleContext, lead = false, 
       ...(handoffs.length ? { handoffs } : {}), ...(drops.length ? { drops } : {})
     }
   };
-}
-
-/** The call's answer, checked, or null when it does not read (readRevise). */
-export function parseRevise(answer: string, ctx: WorkStyleContext, lead = false, opts: ReviseParseOpts = {}): ReviseAnswer | null {
-  const r = readRevise(answer, ctx, lead, opts);
-  return 'answer' in r ? r.answer : null;
 }
 
 /** The handoffs a run returned, kept only for a teammate the overlap check

@@ -5,7 +5,7 @@
 //   - cipher AES-256-GCM, no additional data;
 //   - nonce (12 bytes, NOT sent) = 4 zero bytes || the message counter as 8 bytes big-endian, counter from 0;
 //   - the receiver counts too, so a repeat, a gap or a reorder fails the check.
-import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 export const HELLO_BYTES = 16;
 export const TAG_BYTES = 16;
@@ -95,10 +95,4 @@ export class RelayChannel {
 /** The PC's channel sends c2p and reads p2c; the phone's is the mirror. */
 export function channelFor(role: 'pc' | 'phone', keys: RelayKeys): RelayChannel {
   return role === 'pc' ? new RelayChannel(keys.c2p, keys.p2c) : new RelayChannel(keys.p2c, keys.c2p);
-}
-
-/** Constant-time string compare (the relay uses its own copy of this idea). */
-export function sameTicket(a: string, b: string): boolean {
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
 }

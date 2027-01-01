@@ -34,7 +34,6 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
   const queue = useStore((s) => s.messageQueues[agent.id]) ?? EMPTY_QUEUE;
   const enqueueMessage = useStore((s) => s.enqueueMessage);
   const removeQueuedMessage = useStore((s) => s.removeQueuedMessage);
-  const releaseQueuedMessage = useStore((s) => s.releaseQueuedMessage);
   const clearQueue = useStore((s) => s.clearQueue);
 
   // Draft lives in the store, keyed by agent — switching agents remounts this
@@ -147,7 +146,6 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
   // Floor-wide auto-delivery pause (Command Center switch) also holds the queue.
   // Without saying so — and without the per-row "send now" override — messages
   // look permanently stuck with no explanation and no escape hatch.
-  const deliveryPaused = useDeliveryPaused(agent.id, queue.length > 0);
 
   const statusHint = queue.length === 0
     ? null
@@ -159,8 +157,6 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
     ? t('queueComposer.heldExited', { name: agent.name })
     : !idle
     ? t('queueComposer.busyQueued', { name: agent.name, count: queue.length })
-    : deliveryPaused && !queue[0]?.manual
-    ? t('queueComposer.heldFloor')
     : t('queueComposer.sendingOneByOne', { name: agent.name });
 
   return (
@@ -207,9 +203,7 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
         )}
         {statusHint && (
           <span
-            title={deliveryPaused && !queue[0]?.manual
-              ? t('queueComposer.pausedTitle')
-              : statusHint}
+            title={statusHint}
             style={{
               fontSize: 12,
               color: idle ? 'var(--cth-ink-700)' : 'var(--cth-ink-500)',
@@ -270,8 +264,6 @@ export function MessageQueueComposer({ agent }: MessageQueueComposerProps) {
               key={m.id}
               index={i}
               message={m}
-              paused={deliveryPaused}
-              onSendNow={() => releaseQueuedMessage(agent.id, m.id)}
               onRemove={() => {
                 if (m.ownerRequestId) void window.cth.ownerNotSent(m.ownerRequestId).catch(() => {});
                 removeQueuedMessage(agent.id, m.id);
@@ -390,38 +382,15 @@ function useTerminalBlock(ptyId: string | undefined, active: boolean): TerminalA
   return block === 'settling' ? null : block;
 }
 
-/** Poll the floor-wide auto-delivery pause (main-process control state) while
- * this agent has messages waiting. 2s is plenty — the pause flips on human
- * timescales, and the drain re-reads the live snapshot before every send. */
-function useDeliveryPaused(agentId: string, active: boolean): boolean {
-  const [paused, setPaused] = useState(false);
-  useEffect(() => {
-    if (!active) { setPaused(false); return; }
-    let alive = true;
-    const read = () => {
-      window.cth.controlSnapshot(agentId)
-        .then((s) => { if (alive) setPaused(!!s?.autoDeliveryPaused); })
-        .catch(() => { /* main not ready — assume not paused */ });
-    };
-    read();
-    const iv = setInterval(read, 2000);
-    return () => { alive = false; clearInterval(iv); };
-  }, [agentId, active]);
-  return paused;
-}
-
 /**
  * One pending queue row. Collapsed it clamps to 2 lines; "see more" expands it
  * in place so a long message can be read without hovering for the tooltip. The
  * toggle only renders when the text actually clips, so short messages stay tidy.
  */
 function QueuedMessageRow(
-  { index, message, paused, onSendNow, onRemove }: {
+  { index, message, onRemove }: {
     index: number;
     message: QueuedMessage;
-    /** Floor-wide auto-delivery is paused — offer the per-message override. */
-    paused: boolean;
-    onSendNow: () => void;
     onRemove: () => void;
   }
 ) {
@@ -476,36 +445,16 @@ function QueuedMessageRow(
                 })
           }}
         >{message.text}</div>
-        {(clipped || expanded || paused) && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {(clipped || expanded) && (
-              <button
-                onClick={() => setExpanded((e) => !e)}
-                title={expanded ? t('queueComposer.collapse') : t('queueComposer.showFull')}
-                style={{
-                  border: 'none', background: 'transparent', cursor: 'pointer', padding: 0,
-                  fontFamily: 'var(--cth-font-ui)', fontSize: 12, lineHeight: '16px',
-                  color: 'var(--cth-ink-500)', textDecoration: 'underline'
-                }}
-              >{expanded ? t('queueComposer.seeLess') : t('queueComposer.seeMore')}</button>
-            )}
-            {paused && !message.manual && (
-              <button
-                onClick={onSendNow}
-                title={t('queueComposer.sendNowTitle')}
-                style={{
-                  border: 'none', background: 'transparent', cursor: 'pointer', padding: 0,
-                  fontFamily: 'var(--cth-font-ui)', fontSize: 12, lineHeight: '16px',
-                  color: 'var(--cth-ink-900)', textDecoration: 'underline'
-                }}
-              >{t('queueComposer.sendNow')}</button>
-            )}
-            {paused && message.manual && (
-              <span style={{ fontSize: 12, lineHeight: '16px', color: 'var(--cth-ink-500)' }}>
-                {t('queueComposer.sendingWhenFree')}
-              </span>
-            )}
-          </div>
+        {(clipped || expanded) && (
+          <button
+            onClick={() => setExpanded((e) => !e)}
+            title={expanded ? t('queueComposer.collapse') : t('queueComposer.showFull')}
+            style={{
+              border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, alignSelf: 'flex-start',
+              fontFamily: 'var(--cth-font-ui)', fontSize: 12, lineHeight: '16px',
+              color: 'var(--cth-ink-500)', textDecoration: 'underline'
+            }}
+          >{expanded ? t('queueComposer.seeLess') : t('queueComposer.seeMore')}</button>
         )}
       </div>
       <button

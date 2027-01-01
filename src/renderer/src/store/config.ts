@@ -3,10 +3,6 @@
 import type { ListedRepo } from '@shared/github';
 import type { ResearchConfig } from '@shared/research';
 import type { DataClassId, DataClassSetting } from '@shared/dataClasses';
-import type { ClaudeConnectorsState } from '@shared/claudeConnectors';
-import type { IntegrationRecord } from '@shared/integrations';
-import type { MailboxRecord, AgentCapabilities } from '@shared/mailboxes';
-import type { WhatsAppAccount } from '@shared/whatsapp';
 import type { GoogleAccount } from '@shared/google';
 import type { CompanyProfile } from '@shared/companyProfile';
 import type { FirstDayRecord } from '@shared/firstDay';
@@ -19,7 +15,7 @@ import {
   type AgentProvider,
   type AgentProviderPreset
 } from '@shared/agentProvider';
-import { isNewer } from '@shared/updateState';
+import { isNewer } from '@shared/version';
 import modelCatalog from '@shared/modelCatalog.json';
 import type { CatalogModel, ModelCatalog } from '@shared/modelCatalogPayload';
 
@@ -133,32 +129,10 @@ export interface HarnessConfig {
   /** The owner's monthly Claude plan price in USD; unset uses the detected plan's (mirrors src/main/config.ts). */
   planPriceMonthly?: number;
   godModel?: string;
-  /** Mailboxes connected in Settings (docs/designs/multi-mailbox.md). Metadata
-   *  only; each app password lives in the secret store under `mail:<id>`. */
-  mailboxes?: MailboxRecord[];
-  /** WhatsApp through Bird (docs/designs/whatsapp-channel.md). Metadata only;
-   *  the key lives in the secret store under `whatsapp:<id>`. */
-  whatsapp?: WhatsAppAccount;
   /** Google accounts (shared/google.ts). Metadata only. */
   google?: GoogleAccount[];
-  /** Saved integrations. The Access tab lists them through integrationsClient. */
-  integrations?: IntegrationRecord[];
-  /** Per-agent Capabilities, keyed by agent id (Michael included). Missing means
-   *  no capabilities: every agent starts with email off (MB-6). */
-  agentCapabilities?: { [agentId: string]: AgentCapabilities };
-  /** The QuickBooks row's switch under Settings > Connections > Claude connectors.
-   *  Off or absent refuses everyone. Mirrors src/main/config.ts. */
-  quickbooksClaude?: boolean;
   /** GitHub for the whole team (shared/teamConnectors.ts). */
   teamGithub?: { login: string; repos: ListedRepo[] };
-  /** Connectors on the owner's Claude account, as last read (src/main/config.ts). */
-  claudeConnectors?: ClaudeConnectorsState;
-  /** The connectors the owner turned on, by key (QuickBooks: quickbooksClaude). */
-  connectorsOn?: { [key: string]: boolean };
-  /** Connector keys the owner has seen in Settings. */
-  connectorsSeen?: string[];
-  /** One-time guard for the connector carry-over (main config.ts); a new office sets it at setup. */
-  connectorsMigrated?: boolean;
   embeddingModel: 'minilm' | 'embeddinggemma';
   missions?: ScheduledMission[];
   opsStandupSeeded?: boolean;
@@ -177,7 +151,6 @@ export interface HarnessConfig {
   /** Per-agent total-token ceiling, keyed by agent id. Overrides the floor budget
    *  for that agent's meter and trips the breaker for it alone. */
   agentTokenCaps?: Record<string, number>;
-  autoDeliveryPausedAgents?: string[];
   maxTurns?: number;
   circuitBreaker?: CircuitBreakerConfig;
   /** Company knowledge (the Knowledge Graph store). Default ON. */
@@ -187,11 +160,6 @@ export interface HarnessConfig {
   /** Per-CLI-provider default model slug, used to pre-fill the model picker. */
   providerDefaultModels?: Partial<Record<AgentProvider, string>>;
 }
-
-/** The Sonnet model with the 1M-token context window — used for Michael's prep
- *  assistant (cheap, large-context context gathering). Mirrors ASSISTANT_MODEL
- *  in src/main/assistant.ts; keep the two in sync. */
-export const ASSISTANT_MODEL = 'claude-sonnet-4-6[1m]';
 
 export interface ModelOption {
   /** undefined = use the CLI default (no --model flag) */

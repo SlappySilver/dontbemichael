@@ -16,7 +16,6 @@ import { useStore } from '@/store/store';
 import type { FileTab } from '@/store/fileTabs';
 import { PixelButton } from './PixelButton';
 import { groupName } from './fieldText';
-import { EmailTabView } from './EmailTabView';
 import { CSV_ROW_LIMIT, parseDelimited, parseSheets } from './delimited';
 import { cleanCopy, onePost, copyPicture, encodeShownPicture, escapeHtml, tableCopy, type CopyData, type CopyResult } from './fileTabCopy';
 
@@ -28,8 +27,6 @@ type Read =
 export function FileTabView() {
   const tab = useStore((s) => s.fileTabs.find((f) => f.id === s.activeFileTab));
   if (!tab) return null;
-  // An email opened from a chip (docs/designs/original-email-view.md).
-  if (tab.email) return <EmailTabView key={tab.id} tab={tab} />;
   return <FileTabBody key={tab.id} tab={tab} />;
 }
 

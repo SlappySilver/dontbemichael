@@ -34,10 +34,10 @@ test('every ask is inside the locked part; the cards that unstick an opening are
   const board = ask.slice(ask.indexOf('  return (\n    // Design v2'), ask.indexOf('\nconst card: CSSProperties'));
   const at = (s) => { const i = board.indexOf(s); assert.ok(i > 0, s); return i; };
   const lock = at('data-askme-locked');
-  for (const outside of ['<OfficeBreakCard />', '<SilentEngineCards />', '<EngineSetupCard ', '<UpdateCard ', '<CliUpdateCard ']) {
+  for (const outside of ['<OfficeBreakCard />', '<SilentEngineCards />', '<EngineSetupCard ', '<CliUpdateCard ']) {
     assert.ok(at(outside) < lock, `${outside} stays usable`);
   }
-  for (const inside of ['<ScheduleRequestCards', '<WorkStyleUpdateCards', '<MailProposalCards', '{waiting.map((row) => {', '<SetupNoticeCard />', '<DegradedNoticeCard ']) {
+  for (const inside of ['<ScheduleRequestCards', '<WorkStyleUpdateCards', '{waiting.map((row) => {', '<SetupNoticeCard />', '<DegradedNoticeCard ']) {
     assert.ok(at(inside) > lock, `${inside} is locked`);
   }
 });

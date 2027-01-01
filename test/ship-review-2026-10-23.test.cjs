@@ -24,19 +24,6 @@ test('a hidden session paste keeps no control character but tab, newline and ret
   assert.match(read('src/shared/pasteSafe.ts'), /export function hiddenPromptInput[\s\S]{0,200}const safe = pasteSafe\(prompt\);/);
 });
 
-test('a fitting picture is taken: the file check reads its first line, the mail check stays strict', () => {
-  // Value: protects=a picture the model calls FITS and then describes is added, not refused, while anything vague still refuses; fails_when=the file check goes back to the whole answer rule (every picture refused, seen 3 of 3 live) or the mail standing check is loosened; why_new=live QA defect; seam=none; no_claim=the model's wording (live probe)
-  const { parseFileFit, fileFitPrompt } = loadTs('src/shared/foundations.ts');
-  assert.deepEqual(parseFileFit('FITS\n\nThe file is a brand logo image.'), { fits: true });
-  assert.deepEqual(parseFileFit('**FITS**'), { fits: true });
-  assert.deepEqual(parseFileFit('```\nFITS\n```'), { fits: true });
-  assert.deepEqual(parseFileFit('NO: a financial statement,\nnot the brand voice.'), { fits: false, reason: 'a financial statement, not the brand voice.' });
-  for (const vague of ['It looks right. FITS', 'Probably fits', '', 'NO:', 'Maybe NO: unsure']) assert.equal(parseFileFit(vague), null, JSON.stringify(vague));
-  const { parseStandingFit } = loadTs('src/shared/mailProposals.ts');
-  assert.equal(parseStandingFit('FITS\n\nThe email matches.'), null, 'the mail approval check keeps its exact rule');
-  assert.match(fileFitPrompt({ id: 'brand', name: 'logo.png', picture: true }, 'n'), /Write nothing before or after it\./);
-});
-
 test('a picture on an engine that can\'t see one says so instead of try again', async () => {
   // Value: protects=an owner whose Michael runs on Codex is told pictures need Claude, not asked to retry forever; fails_when=the engine refusal reads as an unchecked file again; why_new=red team finding; seam=stubbed hidden model; no_claim=none beyond protects
   const HM = loadTs('src/main/hiddenModel.ts');
@@ -112,29 +99,11 @@ test('the foundation card holds Not now and the box while a file is checked', ()
   assert.match(card, /minWidth: 24, minHeight: 24/);
 });
 
-test('a draft or Sent copy that timed out is not told to simply try again', () => {
-  // Value: protects=an agent doesn't save a second draft after a timed out append the server may have kept; fails_when=the read-timeout note goes out on appends again; why_new=state machine review; seam=none; no_claim=source pin on the mail service
-  const mail = read('src/main/mail.ts');
-  assert.match(mail, /if \(err\.kind === 'timeout' && !append\) throw new MailError\('timeout', `\$\{err\.message\} \$\{READ_TIMEOUT_NOTE\}`\);/);
-  // Still appends (true); a limit for a large email may follow (agent-attach-files.md).
-  assert.match(mail, /'Saving the draft', true(, sendTimeoutFor\(input\))?\);/);
-  assert.match(mail, /'Saving to Sent', true(, (sendTimeoutFor\(input\)|sentLimit))?\)/);
-});
-
-test('design fixes: sentence case group names, a real Profile heading, reduced motion, a readable floor mark', () => {
+test('design fixes: sentence case group names, a real Profile heading, reduced motion', () => {
   // Value: protects=DESIGN §4.2, §11.3 and §12 on the screens this branch restyled; fails_when=MICHAEL comes back upper case, the smooth scroll ignores reduced motion, or the mark's contrast drops under 4.5 to 1; why_new=design review; seam=none; no_claim=rendered look (checked live)
   assert.doesNotMatch(read('src/renderer/src/components/CommandCenterPanel.tsx'), /godName\.toUpperCase\(\)/);
   const caps = read('src/renderer/src/components/CapabilitiesTab.tsx');
   assert.match(caps, /matchMedia\?\.\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
   assert.match(caps, /behavior: still \? 'auto' : 'smooth'/);
   assert.doesNotMatch(read('src/renderer/src/components/SettingsHeroCard.tsx'), /style-guard: micro/, 'Sponsored by is a hint, not a micro label');
-  const theme = read('src/renderer/src/scene/studio/theme.ts');
-  const lum = (h) => {
-    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  };
-  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-  const fills = [...theme.matchAll(/platR: '(#[0-9A-Fa-f]{6})'[\s\S]*?markFill: '(#[0-9A-Fa-f]{6})', markOp: 1,/g)];
-  assert.equal(fills.length, 2, 'light and dark, at full opacity');
-  for (const [, plat, mark] of fills) assert.ok(ratio(plat, mark) >= 4.5, `${mark} on ${plat}: ${ratio(plat, mark).toFixed(2)}`);
 });

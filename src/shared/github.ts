@@ -1,19 +1,12 @@
 /**
- * GitHub through the owner's Claude connector, with per member modes
- * (docs/designs/github-connector-modes.md, owner D1 and D8, 2026-11-21).
+ * GitHub for the whole team (shared/teamConnectors.ts, after
+ * docs/designs/github-connector-modes.md): what one call may do in the repos
+ * the connected account reaches. Reads go through; every write goes to an
+ * agent/ branch, waits for the owner's card, then runs once.
  *
- * A member holds GitHub through the ordinary connector grant
- * (agentCapabilities[id].connectors) and the Settings switch; its repo rows
- * (agentCapabilities[id].github) narrow it. Each row has a mode:
- *
- *   pull      reads only
- *   push      reads, writes to agent/ branches, opens a pull request
- *   approval  reads; every write waits for the owner's card, then runs once
- *
- * Any write touching .github/ waits for the owner in both write modes (eng D2).
  * Merges, other branches, other repos and every tool not named here are
- * refused in every mode, so a tool GitHub adds later is refused until it is
- * added (the QuickBooks pattern).
+ * refused, so a tool GitHub adds later is refused until it is
+ * added.
  *
  * Pure: no fs, no electron, no node crypto. The hook, the store and the tests
  * share it.
@@ -58,21 +51,6 @@ export function withJobLogTail(body: string): string | null {
   return changed ? JSON.stringify(msg) : null;
 }
 
-/** A connector's address is GitHub's own. */
-export function isGitHubConnectorUrl(url: string | undefined): boolean {
-  if (typeof url !== 'string') return false;
-  const u = url.trim().toLowerCase().replace(/\/+$/, '');
-  return u === GITHUB_CONNECTOR_URL || u.startsWith(`${GITHUB_CONNECTOR_URL}/`);
-}
-
-/** A connector key that reads as GitHub, whatever its address. */
-export function namesGitHub(key: string): boolean {
-  return /github/i.test(key);
-}
-
-export type GitHubMode = 'pull' | 'push' | 'approval';
-export const GITHUB_MODES: readonly GitHubMode[] = ['pull', 'push', 'approval'];
-
 export type RepoVisibility = 'public' | 'private';
 
 /** One repo a member may use. `seen` is the visibility the owner saw when the
@@ -80,7 +58,6 @@ export type RepoVisibility = 'public' | 'private';
  *  writes until the owner confirms the row again. */
 export interface GitHubRepoRow {
   repo: string;
-  mode: GitHubMode;
   seen?: RepoVisibility;
 }
 
@@ -120,38 +97,6 @@ export function reposFromListing(pages: unknown[]): ListedRepo[] {
     }
   }
   return [...out.values()].sort((a, b) => a.repo.localeCompare(b.repo));
-}
-
-/** A saved capability, cleaned: valid rows only, no duplicates, capped. */
-export function cleanGitHubCapability(value: unknown): GitHubCapability {
-  const rows: GitHubRepoRow[] = [];
-  const seen = new Set<string>();
-  const list = value && typeof value === 'object' && Array.isArray((value as { repos?: unknown }).repos) ? (value as { repos: unknown[] }).repos : [];
-  for (const r of list) {
-    if (!r || typeof r !== 'object') continue;
-    const o = r as { repo?: unknown; mode?: unknown; seen?: unknown };
-    const repo = normalizeRepo(o.repo);
-    if (!repo || seen.has(repo)) continue;
-    const mode = GITHUB_MODES.includes(o.mode as GitHubMode) ? (o.mode as GitHubMode) : 'pull';
-    const row: GitHubRepoRow = { repo, mode };
-    if (o.seen === 'public' || o.seen === 'private') row.seen = o.seen;
-    rows.push(row);
-    seen.add(repo);
-    if (rows.length >= MAX_REPOS) break;
-  }
-  return { repos: rows };
-}
-
-/** What adding a typed repo does: its row, or why not. A public repo starts
- *  in Push on approval (CEO D1). */
-export function addRepoRow(cap: GitHubCapability, typed: string, visibility: RepoVisibility | 'unknown'): { ok: true; cap: GitHubCapability } | { ok: false; error: 'invalid' | 'duplicate' | 'full' } {
-  const repo = normalizeRepo(typed);
-  if (!repo) return { ok: false, error: 'invalid' };
-  if (cap.repos.some((r) => r.repo === repo)) return { ok: false, error: 'duplicate' };
-  if (cap.repos.length >= MAX_REPOS) return { ok: false, error: 'full' };
-  const row: GitHubRepoRow = { repo, mode: visibility === 'public' ? 'approval' : 'pull' };
-  if (visibility !== 'unknown') row.seen = visibility;
-  return { ok: true, cap: { repos: [...cap.repos, row] } };
 }
 
 // ---------------------------------------------------------------------------
@@ -309,8 +254,6 @@ export type VisibilityNow = RepoVisibility | 'unknown';
 export interface GitHubCallContext {
   /** The member's rows (already cleaned). */
   cap: GitHubCapability;
-  /** The connector's recorded address. */
-  connectorUrl: string | undefined;
   toolName: string;
   input: unknown;
   /** The hook frame dropped long fields (outside voice O1). */
@@ -328,9 +271,6 @@ const refuse = (reason: string): GitHubDecision => ({ kind: 'refuse', reason });
  * (githubProposals in main).
  */
 export function githubAccess(ctx: GitHubCallContext): GitHubDecision {
-  if (!isGitHubConnectorUrl(ctx.connectorUrl)) {
-    return refuse(`Only GitHub's own connector is allowed for GitHub. ${TELL}`);
-  }
   const tool = githubToolName(ctx.toolName);
   const cls = githubToolClass(tool);
   if (cls === 'other') {
@@ -345,14 +285,11 @@ export function githubAccess(ctx: GitHubCallContext): GitHubDecision {
   }
   const row = ctx.cap.repos.find((r) => r.repo === repo);
   if (!row) {
-    return refuse(`The owner has not given you ${repo} in your GitHub repos. ${TELL}`);
+    return refuse(`${repo} is not one of the repos the owner's GitHub account reaches. ${TELL}`);
   }
   if (cls === 'read' || cls === 'search') return { kind: 'allow' };
 
   // A write from here on.
-  if (row.mode === 'pull') {
-    return refuse(`You are Pull only in ${repo}: do not change anything there. Tell Michael what you would change, and the owner will decide.`);
-  }
   if (ctx.trimmed) {
     return refuse('Too large for one call. Push fewer or smaller files at a time.');
   }
@@ -371,13 +308,9 @@ export function githubAccess(ctx: GitHubCallContext): GitHubDecision {
   if (vis === 'unknown') return refuse('Checking the repo; try again in a minute.');
   const flipped = row.seen === 'private' && vis === 'public';
   if (flipped) {
-    return refuse(`${repo} is now public. The owner must confirm it again in your GitHub repos before you write there. ${TELL}`);
+    return refuse(`${repo} is now public. The owner must connect GitHub again in Settings, Connections before you write there. ${TELL}`);
   }
-  const workflow = files.some(touchesGitHubFolder);
-  if (row.mode === 'approval' || workflow) {
-    return { kind: 'hold', repo, branch, files, flags: callFlags(tool, input, files, vis, false), visibility: vis };
-  }
-  return { kind: 'allow' };
+  return { kind: 'hold', repo, branch, files, flags: callFlags(tool, input, files, vis, false), visibility: vis };
 }
 
 // ---------------------------------------------------------------------------
@@ -497,24 +430,18 @@ export function pruneHeld(list: HeldWrite[], now: number): HeldWrite[] {
 // What a member is told (owner D6, 2026-11-21): delivered at the start of each
 // session and again when the owner changes the rows.
 
-const MODE_WORDS: Record<GitHubMode, string> = {
-  pull: 'Pull only: read it, change nothing',
-  push: 'Pull and push: write to agent/ branches and open a pull request',
-  approval: 'Push on approval: every write waits for the owner, then you run the same call again once'
-};
-
 /** The GitHub rules for a member with repos, or null with none. With
  *  `localGit`, the member also has working copies (localGitContext follows),
  *  so git in the shell is allowed there and only there. */
 export function githubContext(cap: GitHubCapability, localGit = false): string | null {
   if (cap.repos.length === 0) return null;
-  const rows = cap.repos.map((r) => `- ${r.repo}: ${MODE_WORDS[r.mode]}.`).join('\n');
+  const rows = cap.repos.map((r) => `- ${r.repo}`).join('\n');
   return [
     localGit
       ? 'GITHUB. You work on code through the GitHub tools and through your working copies on this computer (LOCAL GIT below). Your shell reaches no website: git in it works only in those copies, and only git_push sends to GitHub. Your repos:'
       : 'GITHUB. You work on code through the GitHub tools, never git or the internet from your shell (your shell reaches no website). Your repos:',
     rows,
     `${localGit ? 'Read and edit files with the GitHub tools or in your working copy' : 'Read and edit files with the GitHub tools'}; build and test what you can in your own folder. To see how a change did in CI, read its Actions runs, jobs and job logs (a job log comes back as its last ${JOB_LOG_TAIL_LINES} lines; if the cause is not there, ask again with a bigger tail_lines, up to ${JOB_LOG_MAX_TAIL_LINES}); starting, rerunning or cancelling a run is the owner's. Write only to a branch that starts with agent/ (for example agent/blog-pricing), never main, and never merge. When the change is ready, open a pull request with a plain summary of what changed and why, and tell Michael its link so the owner can check the preview and merge. Merging is the owner's, and it puts the change live.`,
-    'Any change under .github/ waits for the owner. A write held for approval is refused with a note; when you are told it was approved, run the same call again, exactly as before. If a repo you need is not listed, tell Michael which one and why.'
+    'Every write goes to an agent/ branch and waits for the owner. A write held for approval is refused with a note; when you are told it was approved, run the same call again, exactly as before. If a repo you need is not listed, tell Michael which one and why.'
   ].join('\n');
 }

@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import type { PulseView as PulseData, SavedChange } from '@shared/pulseView';
 import type { Advice, AdviceKind, EarlyWatch } from '@shared/teamAdvice';
 import type { LearnedNote } from '@shared/teamLearning';
-import type { OrganizedList, OrganizedRow } from '@shared/organizedRecord';
 import { dayKey, teamAtWork, PERIODS, type Outcome, type Period, type WorkChip, type WorkKind } from '@shared/teamPerformance';
 import { keptSafe, REFUSAL_GATES, type KeptSafe, type RefusalGate } from '@shared/pulseSafety';
 import { pulseTiles, type PulseTile } from '@shared/pulseTiles';
@@ -47,9 +46,9 @@ const LS_PERIOD = 'cth.pulsePeriod';
 const LS_COMPARE = 'cth.pulseCompare';
 /** Recommendations open: closed until the owner opens them (owner, 2026-10-26). */
 const LS_RECS = 'cth.pulseRecsOpen';
-const KIND_ICON: Record<WorkKind, IconName> = { email: 'mail', sent: 'send', task: 'check', check: 'clock' };
+const KIND_ICON: Record<WorkKind, IconName> = { task: 'check', check: 'clock' };
 /** A quiet tile's chip: its short name and icon (pulse-smart-view.md 5A). Spent never folds. */
-const QUIET_ICON: Record<PulseTile, IconName> = { email: 'mail', sent: 'send', task: 'check', check: 'clock', toInternet: 'shield', webAnswers: 'search', held: 'pause', rules: 'lock', learned: 'book', spent: 'ledger', yourTime: 'bell' };
+const QUIET_ICON: Record<PulseTile, IconName> = { task: 'check', check: 'clock', toInternet: 'shield', webAnswers: 'search', held: 'pause', rules: 'lock', learned: 'book', spent: 'ledger', yourTime: 'bell' };
 
 /** The team average mark: a dashed line drawn as a gradient. */
 const AVG_DASH = 'repeating-linear-gradient(to bottom, var(--cth-ink-3) 0 3px, transparent 3px 6px)';
@@ -246,8 +245,6 @@ export function PulseView() {
   const [heldOpen, setHeldOpen] = useState(false);
   // The new notes behind Learning's number (owner, 2026-10-18).
   const [learnedOpen, setLearnedOpen] = useState(false);
-  // The emails behind the organized count, everyone's or one member's (owner, 2026-10-21).
-  const [organizedOpen, setOrganizedOpen] = useState<{ agentId: string | null } | null>(null);
   // Quiet tiles opened from their chips, and the folded quiet members, until the
   // period changes; leaving Pulse unmounts the view (pulse-smart-view.md 2A, 1C).
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
@@ -267,23 +264,6 @@ export function PulseView() {
   const [applied, setApplied] = useState<Array<{ advice: Advice; appliedId: number; text: string }>>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string>('');
-  // The case study screen and its one time invitation (docs/designs/case-study.md, D7).
-  // It is prepared in main in the background; the screen opens once it is ready.
-  const setCaseOpen = useStore((s) => s.setCaseStudyOpen);
-  const casePrep = useStore((s) => s.caseStudyPrep);
-  const setCasePrep = useStore((s) => s.setCaseStudyPrep);
-  const [inviteGone, setInviteGone] = useState(false);
-  const startCase = async (): Promise<void> => {
-    if (casePrep === 'ready') { setCaseOpen(true); return; }
-    if (casePrep === 'preparing') return;
-    setCasePrep('preparing');
-    const p = await window.cth.caseStudyPrepare({ period: 'last-30', showName: true }).catch(() => null);
-    if (!p) { setCasePrep('idle'); return; }
-    setCasePrep(p.state);
-    if (p.state === 'ready') setCaseOpen(true);
-    else setNotice(t('caseStudy.preparingNotice'));
-  };
-
   const load = useCallback(async () => {
     try { setData(await window.cth.pulseSnapshot(period, compare)); setFailed(false); } catch { setFailed(true); }
   }, [period, compare]);
@@ -436,8 +416,7 @@ export function PulseView() {
     const costWord = view.plan || view.billing === 'apiKey' ? 'pulse.work.cost' : 'pulse.work.value';
     // While the plan's rate is learned, no member dollars either (see the Spent tile).
     const memberMoney = view.planLearning ? (): string => t('pulse.measuring') : money;
-    // Emails sent names how many went out approved without edits, only once any were sent (owner, 2026-10-19).
-    const outcomeLabel = (o: Outcome): string => t(o.kind === 'sent' && o.total === 0 ? 'pulse.outcome.sentNone' : `pulse.outcome.${o.kind}`, { sub: o.sub ?? 0 });
+    const outcomeLabel = (o: Outcome): string => t(`pulse.outcome.${o.kind}`, { sub: o.sub ?? 0 });
     const outcomeAria = (o: Outcome): string => `${outcomeLabel(o)}: ${o.by.map((b) => `${nameOf(b.agentId)} ${b.count}`).join(', ')}`;
     // Your changes shows only once a change was applied (owner, 2026-10-15),
     // one line per change (owner, 2026-11-09). An older main's single total is not shown.
@@ -487,16 +466,12 @@ export function PulseView() {
                 {pv ? pair(pv.outcomes.find((x) => x.kind === o.kind)?.total ?? 0, o.total, outcomeLabel(o))
                   : o.kind === 'check'
                   ? <WhoBar by={[{ agentId: '__work', count: o.sub ?? 0 }, { agentId: '__none', count: o.total - (o.sub ?? 0) }]} colorOf={(id) => (id === '__work' ? 'var(--cth-ink-2)' : 'var(--cth-line-2)')} nameOf={(id) => t(id === '__work' ? 'pulse.foundWork' : 'pulse.nothingToDo')} aria={outcomeLabel(o)} />
-                  : <WhoBar by={o.by} colorOf={colorOf} nameOf={nameOf} aria={outcomeAria(o)}
-                      {...(o.kind === 'email' && o.total > 0 ? { onPick: (id: string) => setOrganizedOpen({ agentId: id }), pickLabel: (name: string) => t('pulse.organized.openOne', { name }) } : {})} />}
-                {o.kind === 'email' && o.total > 0 && <button type="button" onClick={() => setOrganizedOpen({ agentId: null })} style={{ ...linkBtn, color: 'var(--cth-indigo-text)' }}>{t('pulse.organized.open')}</button>}
+                  : <WhoBar by={o.by} colorOf={colorOf} nameOf={nameOf} aria={outcomeAria(o)} />}
               </div>
     );
     const oTile = (k: WorkKind): ReactNode => { const o = s.outcomes.find((x) => x.kind === k); return o ? outcomeTile(o) : null; };
     // Each tile keeps its own build wherever it shows (eng R3).
     const tile: Record<PulseTile, ReactNode> = {
-      email: oTile('email'),
-      sent: oTile('sent'),
       task: oTile('task'),
       check: oTile('check'),
       toInternet: <StatTile icon="shield" value={toNet} trend={pk && pair(toNetOf(pk), toNet, t('pulse.safe.toInternet'))} tip={t('pulse.safe.toInternetTip')} text={t('pulse.safe.toInternet')}
@@ -869,28 +844,7 @@ export function PulseView() {
         </span>
         <span style={{ flex: 1 }} />
         {view?.collectingSince && <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.collectingSince', { day: fmtDay(view.collectingSince) })}</span>}
-        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-          <PixelButton size="md" variant="secondary" disabled={casePrep === 'preparing'} onClick={() => void startCase()}>
-            {casePrep === 'preparing' ? t('caseStudy.preparing') : casePrep === 'ready' ? t('caseStudy.viewReady') : t('caseStudy.getFeatured')}
-          </PixelButton>
-          <InfoTip text={casePrep === 'preparing' ? t('caseStudy.preparingNotice') : t('caseStudy.getFeaturedTip')} align="end" />
-        </span>
       </div>
-      {view?.caseStudyInvite && !inviteGone && (
-        <div role="region" aria-label={t('caseStudy.getFeatured')} style={{ display: 'flex', alignItems: 'center', gap: 14, background: 'var(--cth-card)', border: '1px solid var(--cth-line)', borderRadius: 'var(--cth-r-xl)', boxShadow: 'var(--cth-shadow-md)', padding: '12px 14px' }}>
-          <span aria-hidden style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--cth-indigo-soft)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="file" size={1.125} style={{ color: 'var(--cth-indigo-text)' }} /></span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>{t('caseStudy.inviteTitle')}</div>
-            <div style={{ fontSize: 12, lineHeight: '16.5px', color: 'var(--cth-ink-2)' }}>{t('caseStudy.inviteBody')}</div>
-          </div>
-          {casePrep === 'preparing'
-            ? <span style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('caseStudy.preparingNotice')}</span>
-            : (<>
-              <PixelButton size="md" onClick={() => void startCase()}>{casePrep === 'ready' ? t('caseStudy.viewReady') : t('caseStudy.inviteMake')}</PixelButton>
-              <PixelButton size="md" variant="ghost" onClick={() => { setInviteGone(true); void window.cth.caseStudyDismissInvite().catch(() => undefined); }}>{t('caseStudy.inviteNotNow')}</PixelButton>
-            </>)}
-        </div>
-      )}
       <div aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{notice}</div>
       {body}
       {detail && view && <MemberDetail id={detail} data={view} name={nameOf(detail)} onClose={() => setDetail(null)} money={view.planLearning ? (): string => t('pulse.measuring') : money} />}
@@ -904,11 +858,6 @@ export function PulseView() {
       })()}
       {heldOpen && view && <HeldDetail from={view.snapshot.from} to={view.snapshot.to} count={(view.keptSafe ?? keptSafe([])).held} onClose={() => setHeldOpen(false)} />}
       {learnedOpen && view && <LearnedDetail from={view.snapshot.from} to={view.snapshot.to} nameOf={nameOf} onClose={() => setLearnedOpen(false)} />}
-      {organizedOpen && view && (() => {
-        const o = view.snapshot.outcomes.find((x) => x.kind === 'email');
-        const count = organizedOpen.agentId ? o?.by.find((b) => b.agentId === organizedOpen.agentId)?.count ?? 0 : o?.total ?? 0;
-        return <OrganizedDetail from={view.snapshot.from} to={view.snapshot.to} agentId={organizedOpen.agentId} count={count} nameOf={nameOf} onClose={() => setOrganizedOpen(null)} />;
-      })()}
     </div>
   );
 }
@@ -1188,43 +1137,6 @@ function HeldDetail({ from, to, count, onClose }: { from: string; to: string; co
           );
         })}
         {earlier > 0 && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.held.earlier', { count: earlier })}</div>}
-      </div>
-    </ListFrame>
-  );
-}
-
-/** The emails the organized tile counted (owner, 2026-10-21), newest first:
- *  the subject and sender, where each went, who moved it and when. Read on
- *  open from the owner's private record; moves made before the app kept the
- *  words are counted as having no details. */
-function OrganizedDetail({ from, to, agentId, count, nameOf, onClose }: { from: string; to: string; agentId: string | null; count: number; nameOf: (id: string) => string; onClose: () => void }) {
-  const { t, i18n } = useTranslation();
-  const [fromMs, toMs] = spanMs(from, to);
-  const { data, failed, retry } = useListRows<OrganizedList>(() => window.cth.pulseOrganized(fromMs, toMs, agentId ?? undefined).then((r) => (r && Array.isArray(r.rows) ? r : { rows: [], since: null })), [from, to, agentId]);
-  const when = whenOf(i18n.language);
-  const rows = data?.rows ?? null;
-  const where = (r: OrganizedRow): string => r.action === 'mark_read' ? t('pulse.organized.markedRead')
-    : r.action === 'mark_junk' ? t('pulse.organized.movedToJunk')
-    : r.kept ? (r.folder ? t('pulse.organized.keptLabelled', { folder: r.folder }) : t('pulse.organized.kept'))
-    : r.folder ? t('pulse.organized.archivedTo', { folder: r.folder }) : t('pulse.organized.archived');
-  const earlier = rows ? Math.max(0, count - rows.length) : 0;
-  return (
-    <ListFrame icon="mail" title={agentId ? t('pulse.organized.titleOne', { name: nameOf(agentId) }) : t('pulse.organized.title')} failed={failed} reading={!rows} onRetry={retry} onClose={onClose}>
-      <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {(rows ?? []).map((r, i) => (
-          <div key={`${r.at}-${i}`} role="listitem" style={{ ...rowBox, gap: 4 }}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
-              <span dir="auto" style={{ fontSize: 13, fontWeight: 600, lineHeight: '18px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.subject || t('pulse.organized.noSubject')}</span>
-              <span style={{ fontSize: 12, color: 'var(--cth-ink-3)', marginInlineStart: 'auto', whiteSpace: 'nowrap' }}>{when(r.at)}</span>
-            </div>
-            {r.from && <div dir="auto" style={{ fontSize: 12, color: 'var(--cth-ink-2)', lineHeight: '17px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.from}</div>}
-            <div style={{ fontSize: 12, color: 'var(--cth-ink-3)', lineHeight: '17px' }}>
-              {agentId ? where(r) : t('pulse.organized.byWho', { name: r.agentName ?? nameOf(r.agentId), where: where(r) })}
-            </div>
-          </div>
-        ))}
-        {rows && rows.length === 0 && earlier === 0 && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.organized.none')}</div>}
-        {earlier > 0 && <div style={{ fontSize: 12, color: 'var(--cth-ink-3)' }}>{t('pulse.organized.earlier', { count: earlier })}</div>}
       </div>
     </ListFrame>
   );

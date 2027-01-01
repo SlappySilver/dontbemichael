@@ -121,16 +121,6 @@ function resultText(content: unknown): string {
   return oneLine(lines, RESULT_CHARS);
 }
 
-/**
- * One transcript line as the comparison reads it, or null for lines outside
- * the run or with nothing to say. Time is checked here, so a caller streams
- * every file and keeps only what falls in [from, to].
- */
-export function runLine(line: string, from: number, to: number): string | null {
-  if (!line || line[0] !== '{') return null;
-  try { return runEntry(JSON.parse(line), from, to); } catch { return null; }
-}
-
 /** runLine for a line already parsed (the slicer parses each line once). */
 export function runEntry(entry: unknown, from: number, to: number): string | null {
   if (!entry || typeof entry !== 'object') return null;

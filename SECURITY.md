@@ -2,7 +2,7 @@
 
 ## Scope
 
-Don't Be Michael is a **local-first desktop app**. It spawns local processes in PTYs and
+Virtual Office is a **local-first desktop app**. It spawns local processes in PTYs and
 reads/writes files under directories you register. What it listens on:
 
 - **The hook server**: a Unix domain socket in the hive folder (on Windows, a named
@@ -25,11 +25,11 @@ Nothing else on the local network can reach these listeners.
 
 ## Supported versions
 
-This is an early prototype. Security fixes target the `main` branch only.
+This is an early prototype. Security fixes target the `own-version` branch only.
 
 | Version | Supported |
 |---|---|
-| `main` | ✅ |
+| `own-version` | ✅ |
 | older tags | ❌ |
 
 ## Reporting a vulnerability
@@ -37,11 +37,9 @@ This is an early prototype. Security fixes target the `main` branch only.
 Please **do not** open a public issue for security problems.
 
 - Use GitHub's **private vulnerability reporting**: the *Security → Report a
-  vulnerability* tab on https://github.com/agentvivekkumar/dontbemichael, with a
-  description, reproduction steps, and impact.
-
-You can expect an acknowledgement within a few days. Once a fix is available we'll
-credit you (unless you prefer to stay anonymous).
+  vulnerability* tab on https://github.com/SlappySilver/dontbemichael, with a
+  description, reproduction steps, and impact. If the button isn't there, private reports are
+  not switched on yet.
 
 ## Notes for reviewers
 

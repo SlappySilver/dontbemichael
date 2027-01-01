@@ -175,7 +175,7 @@ const AGENT = 'pam-1';
 function claudeTakingEveryHook() {
   const loadTs = require('./load-ts.cjs');
   const { CLAUDE_HOOK_CLI_FLOOR } = loadTs('src/shared/modelCliFloor.ts');
-  const { isNewer } = loadTs('src/shared/updateState.ts');
+  const { isNewer } = loadTs('src/shared/version.ts');
   return Object.values(CLAUDE_HOOK_CLI_FLOOR).reduce((a, b) => (isNewer(b, a) ? b : a));
 }
 
@@ -225,8 +225,6 @@ async function officeOn(t, engine, { goal = null, onPlan } = {}) {
     /* onEvent */ undefined,
     /* getKnowledge */ undefined,
     /* getCompanyProfile */ undefined,
-    /* roleReadsBooks */ undefined,
-    /* memberPresent */ undefined,
     /* onPlan */ onPlan
   );
   server.start();

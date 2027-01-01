@@ -143,25 +143,3 @@ test('the Windows login entry is removed at boot by its own name, and nothing ca
   for (const f of ['src/preload/index.ts', 'src/renderer/src/components/OnboardingWizard.tsx', 'src/main/index.ts']) assert.doesNotMatch(read(f), /setLoginItem\b/, f);
 });
 
-test('updates are off: every update action refuses and nothing is fetched', async (t) => {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'md-quiet-up-'));
-  t.after(() => fs.rmSync(userData, { recursive: true, force: true }));
-  const handlers = new Map(); const opened = []; let native = 0;
-  const fake = (name, exports) => { const id = require.resolve(name); require.cache[id] = { id, filename: id, loaded: true, exports }; };
-  fake('electron', { app: { isPackaged: true, getVersion: () => '0.5.8', getPath: () => userData }, ipcMain: { handle: (c, f) => handlers.set(c, f) }, shell: { openExternal: (u) => opened.push(u) } });
-  const touch = () => { native++; return Promise.resolve(null); };
-  fake('electron-updater', { autoUpdater: { checkForUpdates: touch, downloadUpdate: touch, quitAndInstall: touch, on: touch } });
-  fs.writeFileSync(path.join(userData, 'last-run-version'), '0.5.8\n');
-  const timers = []; const real = [globalThis.setTimeout, globalThis.setInterval];
-  globalThis.setTimeout = (f, ms, ...a) => { timers.push(ms); return real[0](f, ms, ...a); };
-  globalThis.setInterval = (f, ms, ...a) => { timers.push(ms); return real[1](f, ms, ...a); };
-  try {
-    loadTs('src/main/updater.ts').initAutoUpdater(() => null);
-    await new Promise((r) => setImmediate(r));
-  } finally { [globalThis.setTimeout, globalThis.setInterval] = real; }
-  assert.deepEqual(timers, [], 'no check is scheduled');
-  for (const c of ['update:checkNow', 'update:download', 'update:restartAndInstall']) assert.equal((await handlers.get(c)()).ok, false, c);
-  const { REPO } = loadTs('src/shared/updateState.ts');
-  assert.equal(handlers.get('update:openRelease')(null, `https://github.com/${REPO}/releases/download/v9.9.9/x-setup.exe`).ok, false);
-  assert.deepEqual([native, opened], [0, []]);
-});

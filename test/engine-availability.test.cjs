@@ -6,9 +6,7 @@ const loadTs = require('./load-ts.cjs');
 
 const {
   classifyEngineAvailability,
-  engineBlocksOnboarding,
-  engineAvailabilityBadge,
-  engineAvailabilityMessage
+  engineBlocksOnboarding
 } = loadTs('src/shared/engineAvailability.ts');
 const { toolCatalog } = loadTs('src/shared/toolCatalog.ts');
 const { AGENT_PROVIDER_PRESETS, canReceiveInbox } = loadTs('src/shared/agentProvider.ts');
@@ -50,12 +48,6 @@ test('an engine with no installer blocks the wizard but links to the docs', () =
     assert.equal(a.state, 'not-installable', id);
     assert.equal(engineBlocksOnboarding(a), true, id);
     assert.match(a.docsUrl ?? '', /^https:\/\//, `${id} links to install instructions`);
-    assert.equal(engineAvailabilityBadge(a), 'NOT INSTALLED');
-    const msg = engineAvailabilityMessage(a, 'Gemini CLI');
-    assert.match(msg, /not installed/);
-    assert.match(msg, /check again/);
-    assert.match(msg, /Claude Code/);
-    assert.doesNotMatch(msg, /[–—-]/, 'no dashes in user facing prose');
   }
 });
 
@@ -71,14 +63,6 @@ test('no probe result means unknown, and unknown never blocks', () => {
   const a = classifyEngineAvailability(undefined, 'gemini');
   assert.equal(a.state, 'unknown');
   assert.equal(engineBlocksOnboarding(a), false);
-  assert.equal(engineAvailabilityBadge(a), null);
-  assert.equal(engineAvailabilityMessage(a, 'Gemini CLI'), null);
   // a probe that ran but lacks the row behaves the same
   assert.equal(classifyEngineAvailability([], 'gemini').state, 'unknown');
-});
-
-test('only the dead end has a message', () => {
-  const s = statusesFor(['claude']);
-  assert.equal(engineAvailabilityMessage(classifyEngineAvailability(s, 'claude'), 'Claude Code'), null);
-  assert.equal(engineAvailabilityMessage(classifyEngineAvailability(s, 'codex'), 'Codex'), null);
 });

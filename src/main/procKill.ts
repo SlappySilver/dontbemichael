@@ -98,21 +98,23 @@ export function snapshotRemains(pid: number, before: Map<number, string> | null)
   return false;
 }
 
-/** After a graceful kill (node-pty's SIGHUP), make sure the PIDs actually get
- *  released: wait a short grace, then sweep the process tree. Runs even when
- *  the leader died promptly — the sweep is what reaps grandchildren the polite
- *  signal never reached. Before sweeping, the group membership is re-checked
- *  against a snapshot taken here, so a recycled pgid is never group-killed
- *  (see shouldSweep). The timer is unref'd so it can never keep the app
- *  alive during quit. */
-export function ensureKilled(pid: number | undefined, graceMs = KILL_GRACE_MS): void {
-  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) return;
+/** End a process and everything it started. `close` is the polite way (the
+ *  terminal's own kill). On Windows the whole tree goes first: once the parent
+ *  is gone nothing finds what it started, and a late kill by number could hit a
+ *  stranger that was given the same number. Elsewhere the polite signal gets a
+ *  short grace, then the group is swept, checked against a snapshot so a
+ *  recycled pgid is never killed (see shouldSweep). The timer is unref'd so it
+ *  never keeps the app alive during quit. */
+export function endTree(pid: number | undefined, close: () => void, graceMs = KILL_GRACE_MS): void {
+  const known = typeof pid === 'number' && Number.isInteger(pid) && pid > 0;
   if (process.platform === 'win32') {
-    const t = setTimeout(() => hardKillTree(pid), graceMs);
-    t.unref?.();
+    if (known) hardKillTree(pid);
+    close();
     return;
   }
-  const before = groupMembers(pid);
+  const before = known ? groupMembers(pid) : null;
+  close();
+  if (!known) return;
   const t = setTimeout(() => {
     if (shouldSweep(before, groupMembers(pid))) hardKillTree(pid);
   }, graceMs);

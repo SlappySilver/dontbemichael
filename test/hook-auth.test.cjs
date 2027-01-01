@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const net = require('node:net');
+const { spawn } = require('node:child_process');
 const os = require('node:os');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
@@ -69,7 +70,7 @@ test('every refused frame and every gated step reaches Pulse with its gate; a qu
   // Value: protects=Kept safe's "Your rules held" counts; fails_when=a refusal is not reported, is reported without its gate, or routing to Michael counts as a protection; why_new=owner proposal 3; seam=source pins on hooks.ts gates; no_claim=each gate's own decision (their own tests)
   const fsm = require('node:fs');
   const src = fsm.readFileSync(require('node:path').join(__dirname, '..', 'src/main/hooks.ts'), 'utf8');
-  for (const g of ['paused', 'connector', 'quickbooks', 'mail', 'sandbox', 'internet', 'office-files', 'folder']) assert.match(src, new RegExp(`this\\.emitRefused\\(agentId, event, p, '${g}'\\)`), g);
+  for (const g of ['paused', 'connector', 'github', 'mail', 'sandbox', 'internet', 'office-files', 'folder']) assert.match(src, new RegExp(`this\\.emitRefused\\(agentId, event, p, '${g}'\\)`), g);
   assert.match(src, /permissionDecisionReason: ASK_TOOL_REFUSAL/);
   assert.match(src, /this\.emitRefused\(agentId, event, p\);\n\s+return \{\n\s+hookSpecificOutput: \{\n\s+hookEventName: 'PreToolUse',\n\s+permissionDecision: 'deny',\n\s+permissionDecisionReason: ASK_TOOL_REFUSAL/, 'the question tool passes no gate');
   assert.match(src, /if \(reason !== 'old-secret' && [^\n]*\n[^\n]*\n\s+try \{ this\.onRefused\?\.\(who === 'unknown' \? undefined : who, 'impostor'\)/);
@@ -128,7 +129,7 @@ test('a refused frame naming no member counts as unknown, and the counts stay bo
   assert.equal(server.rejectedFrames().size, 3);
 });
 
-test('over the socket, a tool check without a valid secret is refused and nothing else reaches a consumer', { skip: process.platform === 'win32' ? 'unix socket paths' : false }, async (t) => {
+test('over the socket, a tool check without a valid secret is refused and nothing else reaches a consumer', async (t) => {
   // Value: protects=an unauthenticated tool check fails closed, never allowed; fails_when=a refused frame answers {} to PreToolUse or still calls handle; why_new=#61 strict contract; seam=none; no_claim=named pipes on Windows (POSIX socket here)
   const { home, hive } = office(t);
   await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
@@ -199,4 +200,30 @@ test('the hook secret survives Research\'s subprocess scrub: its name is not one
   assert.equal(isInheritedSecret('HIVE_HOOK_TOKEN', 'a'.repeat(48)), true, 'the old name was stripped');
   assert.match(hiveSrc, /payload\.hook_token = process\.env\.HIVE_HOOK_SEAL \|\| null;/, 'the shim reads the same name');
   assert.doesNotMatch(hiveSrc, /HIVE_HOOK_TOKEN/);
+});
+
+test('a hook program takes the answer at its line break, without waiting for the line to close', async (t) => {
+  // Value: protects=a tool call never waits the 50 ms Windows takes to close a pipe; fails_when=a hook program waits for the close again, or the app's answer loses its line break
+  const { home, hive } = office(t);
+  await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: home });
+  await hive.ensureAgent({ id: 'gem', name: 'Gem', provider: 'gemini', cwd: home });
+  const sock = process.platform === 'win32' ? '\\\\.\\pipe\\md-slow-close-' + process.pid : path.join(home, 's.sock');
+  const no = { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'because' } };
+  const open = new Set();
+  // It answers and then never closes, so only the line break can end the wait.
+  const server = net.createServer((c) => { open.add(c); c.on('error', () => {}); c.on('data', () => c.write(JSON.stringify(no) + '\n')); });
+  await new Promise((r) => server.listen(sock, r));
+  t.after(() => { for (const c of open) c.destroy(); server.close(); });
+  const gemini = path.join(hive.root(), 'agents', 'gem', '.gemini-hive', 'gemini-hook.cjs');
+  for (const [shim, event] of [[hive.shimPath(), 'PreToolUse'], [gemini, 'BeforeTool']]) {
+    const out = await new Promise((resolve) => {
+      const p = spawn(process.execPath, [shim], { env: { ...process.env, AGENT_ID: 'pam', HIVE_SOCK: sock, HIVE_HOOK_SEAL: 'x' } });
+      let s = ''; p.stdout.on('data', (d) => { s += d; }); p.on('close', () => resolve(s));
+      p.stdin.end(JSON.stringify({ hook_event_name: event, tool_name: 'Bash', tool_input: { command: 'ls' } }));
+    });
+    assert.match(out, /because/, `${shim} passed the answer on`);
+  }
+  const ends = read('src/main/hooks.ts').split('\n').filter((l) => /^\s*conn\.end\(/.test(l));
+  assert.equal(ends.length, 2);
+  for (const l of ends) assert.match(l, /\+ '\\n'\);$/, 'every answer ends with a line break');
 });

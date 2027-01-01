@@ -14,33 +14,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
-const modal = read('src/renderer/src/components/AddAgentModal.tsx');
 const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
 const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
 
 test('the hire wizard asks for Role and what they will do, stored as Role: description', () => {
-  for (const key of ['addAgent.role', 'addAgent.roleHelp', 'jobChange.whatWillDo', 'jobChange.handles']) {
-    assert.match(modal, new RegExp(`tr\\('${key.replace('.', '\\.')}'`), key);
-  }
-  assert.match(modal, /const description = hireRole\(title, routing\);/, 'stored as Role: description');
-  assert.match(modal, /const split = splitAgentRole\(m\.description\);/, 'an imported hire fills both fields');
   assert.equal(en.addAgent.description, undefined, 'the old Description field is gone');
-});
-
-test('a new team member gets its own folder inside Michael\'s, suffixed with its name on a clash', () => {
-  assert.match(modal, /const michaelFolder = config\.businessFolder;/);
-  assert.match(modal, /window\.cth\.foldersExist\(michaelFolder, candidates\)/);
-  assert.match(modal, /setFolderName\(hireFolderName\(base, n, \(f\) => !!onDisk\[f\] \|\| used\.has\(f\.toLowerCase\(\)\)\)\)/, 'on disk or used by a teammate');
-  assert.match(modal, /if \(michaelFolder && !customCwd\) \{\s*const \[made\] = await window\.cth\.foldersEnsure\(\[cwd\]\)/, 'made on hire, never overwritten');
-});
-
-test('Michael\'s folder is never a team member\'s own folder', () => {
-  assert.match(modal, /if \(michaelFolder && samePath\(michaelFolder, cwd\)\)/);
-  // Setup sets only the office folder (owner, 2026-11-19); each member's is
-  // the suggestion inside it, so it is never the office folder itself.
-  assert.match(wizard, /setFolderOverrides\(\{ \[OFFICE_KEY\]: res\.path \}\);/);
-  assert.doesNotMatch(wizard, /setFolderOverrides\(\(o\) => \(\{ \.\.\.o, \[key\]/, 'no member folder is set during setup');
-  assert.doesNotMatch(en.addAgent.errFolderShared, /[–—]/);
 });
 
 // ─── A long job folder name (the 60 unit cut) ───────────────────────────────
@@ -87,7 +65,6 @@ test('the wizard checks on disk exactly the folders hireFolderName tries', () =>
   assert.equal(new Set(candidates).size, 10);
   const taken = new Set(candidates.slice(0, 4));
   assert.equal(hireFolderName(base, 'Avery', (f) => taken.has(f)), candidates[4]);
-  assert.match(modal, /const candidates = hireFolderCandidates\(base, n, 10\);/);
 });
 
 test('the wizard and the main process clean a folder name the same way', () => {

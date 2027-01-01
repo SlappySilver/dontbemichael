@@ -2,7 +2,7 @@
 name: capabilities
 description: |
   Your capability catalog — read this at boot. Lists the temporal date-range
-  skills and the external integrations (reached via the loopback broker)
+  skills and Google and GitHub (reached through the app)
   available to you as a spawned worker, and exactly how to call each. Read-only.
   Consult it whenever you're unsure what tools/integrations you have or how to
   invoke them.
@@ -67,27 +67,13 @@ named periods are the **full prior complete period**.
 
 ## 3. Integrations — via the loopback broker
 
-External services are reached through the hive's **loopback broker**: a local,
-authenticated endpoint the harness runs on `127.0.0.1`. You call the broker; it
-holds the credentials and performs the outbound call on your behalf. You never
-see or store a secret, and only loopback callers are accepted — so integration
-access is brokered, auditable, and credential-free from your side.
-
-How integrations are surfaced to you is **environment-dependent** — the exact
-set enabled depends on how you were spawned and the hive's configuration — so
-discover what's live at run time rather than assuming. The broker pattern is
-stable even as specific integrations are added; treat the list below as the
-current surface, not a fixed contract.
+Google and GitHub are the only outside services, and only when the owner has
+connected them. The app holds the sign-in and adds it to your call; you never
+see it. Check which tools you have right now before relying on one.
 
 Concrete capabilities you may have right now (check availability before relying
 on one):
 
-- **Reply to the originating Slack thread.** If your objective arrived from
-  Slack, your dispatch includes the exact loopback reply command —
-  `node "<helper>" --channel <C> --thread <T> --text "<mrkdwn>"`. Use *that*
-  command verbatim to post your result back to the thread. Send a substantive
-  reply (a short `*bold*` headline + the actual outcome/links), never a bare
-  "done".
 - **Hive messaging.** Coordinate or hand off by writing an outbox message JSON
   to god or another agent (`$AGENT_DIR/outbox/`). This is your always-available
   channel.
@@ -96,19 +82,15 @@ on one):
 - **Enterprise Knowledge Graph.** If enabled: `node "$KG_CLI" search "<query>"`
   for ranked passages, `node "$KG_CLI" list`, `node "$KG_CLI" get <id>` — use it
   for company-specific facts instead of guessing.
-- **Integrations the owner gave you.** If you have the `md-integrations` tools:
-  `list_integrations` shows what you may use, `call_integration` calls it. The
-  app adds the key. Read only access refuses a change; if the change is needed,
-  tell Michael rather than trying another way. If one has a `saved_call`, send it
-  only `message`, in plain words; the app builds the request.
-- **MCP integrations** (filesystem, git, and others) come pre-wired into your
-  session settings when enabled; invoke them as normal tools. The set is gated
-  by the hive's consent configuration.
+- **Google.** If you have the `md-google` tools: search and read Gmail, save a
+  draft, read and change the calendar, read and write Drive files. Nothing
+  sends, shares, invites or deletes.
+- **GitHub.** If you have the `md-github` tools: read the repos and propose
+  changes; each change waits for the owner's approval. `md-git` gives you a
+  working copy.
 
-As additional brokered integrations land (calendar, mail, docs, web fetch, …),
-they follow the same shape: a brokered, credential-free call discoverable at run
-time. Pair them with the temporal skills above — resolve the date window first,
-then pass those concrete ISO bounds to the integration query.
+Pair them with the temporal skills above: resolve the date window first, then
+pass those concrete ISO bounds to the query.
 
 ## 4. Boundaries
 

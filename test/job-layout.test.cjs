@@ -35,7 +35,7 @@ test('one ramp for labels and read text, used everywhere a field shows', () => {
   const ramp = read('src/renderer/src/components/fieldText.tsx');
   assert.match(ramp, /export const fieldLabel: CSSProperties = \{ fontSize: 13, lineHeight: '18px', fontWeight: 600, color: 'var\(--cth-ink\)' \};/);
   assert.match(ramp, /\? \{ fontSize: 14, lineHeight: '22px', fontWeight: 400, color: 'var\(--cth-ink-2\)' \}\s*: \{ fontSize: 13, lineHeight: '20px', fontWeight: 400, color: 'var\(--cth-ink-2\)' \};/);
-  for (const f of ['EditAgentModal', 'AddAgentModal', 'JobChangeReview', 'ScheduledJobs']) {
+  for (const f of ['EditAgentModal', 'JobChangeReview', 'ScheduledJobs']) {
     const src = read(`src/renderer/src/components/${f}.tsx`);
     assert.match(src, /from '\.\/fieldText'/, `${f} uses the shared ramp`);
     assert.doesNotMatch(src, /<span style=\{\{ fontSize: 12, fontWeight: 600, color: 'var\(--cth-ink-2\)' \}\}>\{(label|p\.box\.label|title)\}<\/span>/, `${f} has no old field label`);
@@ -49,7 +49,6 @@ test('How X works shows its parts, folded to the first, in Edit agent, the hire 
   assert.match(ramp, /const shown = folded \? parts\.slice\(0, 1\) : parts;/);
   assert.match(ramp, /if \(parts\.length > 1\) return true;/, 'Show all whenever more parts wait');
   assert.match(read('src/renderer/src/components/EditAgentModal.tsx'), /<JobParts plain=\{plain\} wide=\{wide\} folded=\{!showAll\} \/>/);
-  assert.match(read('src/renderer/src/components/AddAgentModal.tsx'), /<JobParts plain=\{plain\} folded=\{!plainAll\} \/>/);
   assert.match(read('src/renderer/src/components/JobChangeReview.tsx'), /<JobParts plain=\{ok\.plain\} \/>/, 'the preview shows them all, no fold');
 });
 
@@ -69,7 +68,7 @@ test('one Panel and one Field for every form screen, Edit agent and the hire wiz
   assert.match(ramp, /if \(read\) return <div role="group" aria-label=\{typeof label === 'string' \? label : undefined\} style=\{box\}>/, 'read only text is a named group, not a label');
   assert.match(ramp, /if \(!info\) return <label style=\{box\}>\{head\}\{children\}\{tail\}<\/label>;/);
   assert.match(ramp, /<label style=\{\{ display: 'contents' \}\}><span style=\{srOnly\}>\{label\}<\/span>\{children\}<\/label>/, 'with an info icon the label names the field, not the icon');
-  for (const f of ['EditAgentModal', 'AddAgentModal']) {
+  for (const f of ['EditAgentModal']) {
     const src = read(`src/renderer/src/components/${f}.tsx`);
     assert.match(src, /return <Field label=\{p\.label\} info=\{p\.info\}>\{p\.children\}<\/Field>;/, `${f} Row is the shared Field`);
     assert.match(src, /return <Field read label=\{p\.label\} info=\{p\.info\}>\{p\.children\}<\/Field>;/, `${f} ReadRow is the shared Field`);

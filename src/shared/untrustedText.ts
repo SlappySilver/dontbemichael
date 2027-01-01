@@ -129,13 +129,3 @@ function findMarker(raw: string): string | undefined {
   const hidden = hiddenText(raw).trim();
   return hidden ? `Hidden text: ${hidden}` : undefined;
 }
-
-/** A read message with the untrusted label added; the original fields are unchanged. */
-export function markUntrustedMessage<T extends { subject?: string; text?: string }>(
-  msg: T
-): T & { untrusted: true; note: string; instruction_like?: string[] } {
-  const flags = flagInstructionLike(`${msg.subject ?? ''}\n${msg.text ?? ''}`);
-  return flags.length
-    ? { ...msg, untrusted: true, note: `${UNTRUSTED_NOTE} ${FLAGGED_NOTE}`, instruction_like: flags }
-    : { ...msg, untrusted: true, note: UNTRUSTED_NOTE };
-}

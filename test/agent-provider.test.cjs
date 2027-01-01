@@ -8,6 +8,7 @@
  * for the kept engines (Claude Code, Codex, Gemini CLI).
  */
 
+require('./scratch.cjs');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');

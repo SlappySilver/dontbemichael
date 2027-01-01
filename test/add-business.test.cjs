@@ -32,7 +32,7 @@ function scene(t) {
   fs.mkdirSync(path.join(bakery, 'hive'), { recursive: true });
   fs.writeFileSync(path.join(bakery, 'hive', 'registry.json'), JSON.stringify({ godId: 'god', agents: {} }));
   const bakeryId = file.ensureOfficeId(bakery);
-  const bakerySettings = { businessName: 'Harbor & Pine Bakery', onboardingComplete: true, mailboxes: [{ id: 'mb1', address: 'orders@bakery.example' }] };
+  const bakerySettings = { businessName: 'Harbor & Pine Bakery', onboardingComplete: true, google: [{ id: 'mb1', address: 'orders@bakery.example' }] };
   fs.writeFileSync(path.join(userData, 'config.json'), JSON.stringify({
     harnessHome: bakery, officesMigrated: 1, autoMode: true, offices: { [bakeryId]: { home: bakery, settings: bakerySettings } }
   }));

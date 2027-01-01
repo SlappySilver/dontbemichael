@@ -33,7 +33,7 @@ test.after(() => fs.rmSync(userData, { recursive: true, force: true }));
 const config = loadTs('src/main/config.ts');
 const file = loadTs('src/main/officeFile.ts');
 const settings = loadTs('src/main/officeSettings.ts');
-const integrations = loadTs('src/main/integrations.ts');
+const integrations = loadTs('src/main/secrets.ts');
 const reset = loadTs('src/main/factoryReset.ts');
 
 const configFile = path.join(userData, 'config.json');
@@ -78,7 +78,7 @@ test('the move keeps the business\'s secrets and files, and the old keys stay fo
   const { home } = bakeryBeforeTheMove();
   integrations.setSecret('mail:mb1', 'bakery-pass');
   integrations.setSecret('apikey:anthropic', 'sk-bakery');
-  fs.writeFileSync(path.join(userData, 'mail-proposals.json'), '[]');
+  fs.writeFileSync(path.join(userData, 'broker-write-journal.json'), '[]');
   fs.writeFileSync(path.join(userData, 'owner-dock-keys.json'), '["k1"]');
   fs.mkdirSync(path.join(userData, 'pastes'));
   fs.writeFileSync(path.join(userData, 'pastes', 'p1.png'), 'png');
@@ -89,7 +89,7 @@ test('the move keeps the business\'s secrets and files, and the old keys stay fo
   const mine = path.join(userData, 'offices', id);
 
   assert.equal(config.officeDataPath('pastes'), path.join(mine, 'pastes'));
-  for (const f of ['mail-proposals.json', 'owner-dock-keys.json', 'pastes', 'knowledge']) {
+  for (const f of ['broker-write-journal.json', 'owner-dock-keys.json', 'pastes', 'knowledge']) {
     assert.ok(fs.existsSync(path.join(mine, f)), `${f} moved into the office`);
     assert.ok(!fs.existsSync(path.join(userData, f)), `${f} not left behind`);
   }
@@ -141,10 +141,10 @@ test('a move that stopped midway keeps what it already moved', () => {
   const { home } = bakeryBeforeTheMove();
   const id = file.ensureOfficeId(home);
   fs.mkdirSync(path.join(userData, 'offices', id), { recursive: true });
-  fs.writeFileSync(path.join(userData, 'offices', id, 'mail-proposals.json'), '["moved"]');
-  fs.writeFileSync(path.join(userData, 'mail-proposals.json'), '["older"]');
+  fs.writeFileSync(path.join(userData, 'offices', id, 'broker-write-journal.json'), '["moved"]');
+  fs.writeFileSync(path.join(userData, 'broker-write-journal.json'), '["older"]');
   assert.equal(settings.migrateToOfficeSettings(quiet), 'done');
-  assert.equal(fs.readFileSync(path.join(userData, 'offices', id, 'mail-proposals.json'), 'utf8'), '["moved"]');
+  assert.equal(fs.readFileSync(path.join(userData, 'offices', id, 'broker-write-journal.json'), 'utf8'), '["moved"]');
 });
 
 test('a factory reset of one business erases its own place, entry and secrets only', () => {
@@ -155,14 +155,14 @@ test('a factory reset of one business erases its own place, entry and secrets on
   const id = file.readOfficeId(home);
   const otherId = file.readOfficeId(other);
   fs.mkdirSync(path.join(userData, 'offices', otherId), { recursive: true });
-  fs.writeFileSync(path.join(userData, 'offices', otherId, 'mail-proposals.json'), '[]');
+  fs.writeFileSync(path.join(userData, 'offices', otherId, 'broker-write-journal.json'), '[]');
   fs.writeFileSync(path.join(userData, 'harness.db'), 'db');
   fs.mkdirSync(path.join(userData, 'offices', id, 'pastes'), { recursive: true });
 
   const failed = reset.eraseOfficeData({ home, userData, officeId: id });
   assert.deepEqual(failed, []);
   assert.ok(!fs.existsSync(path.join(userData, 'offices', id)), 'its own place is gone');
-  assert.ok(fs.existsSync(path.join(userData, 'offices', otherId, 'mail-proposals.json')), 'another office\'s stays');
+  assert.ok(fs.existsSync(path.join(userData, 'offices', otherId, 'broker-write-journal.json')), 'another office\'s stays');
   assert.ok(fs.existsSync(path.join(userData, 'harness.db')), 'the shared database stays (its rows are erased by office)');
   assert.ok(fs.existsSync(path.join(userData, 'config.json')));
 

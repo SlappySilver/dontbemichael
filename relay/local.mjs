@@ -2,7 +2,7 @@
 // Needs wrangler: set RELAY_TOOLS to a folder that has node_modules/wrangler (default: this project, after `npm i -D wrangler`).
 // Prints "READY ws://127.0.0.1:<port>" when it answers. Stops when this process stops. Also importable: startRelay(port, secret).
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,7 @@ export function startRelay(port, secret) {
   const child = spawn(process.execPath, [wrangler, 'dev', '--config', path.join(here, 'wrangler.jsonc'), '--local',
     '--ip', '127.0.0.1', '--port', String(port), '--persist-to', state, '--var', `RELAY_SECRET:${secret}`],
   { cwd: tools, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  child.on('exit', () => { try { rmSync(state, { recursive: true, force: true }); } catch { /* still held: the system clears it */ } });
   let log = '';
   const ready = new Promise((resolve, reject) => {
     const on = (d) => { log += d; if (/Ready on/.test(log)) resolve(`ws://127.0.0.1:${port}`); };

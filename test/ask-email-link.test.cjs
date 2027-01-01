@@ -286,7 +286,7 @@ test('both reach Michael\'s tidy list each turn, with what to do', () => {
 test('members link the email in messages too, and Michael asks for a missing link', () => {
   // Value: protects=the two rule changes (owner, 2026-11-05); fails_when=either sentence is dropped; why_new=the Will Cox card; seam=source pins; no_claim=whether agents follow it (no eval)
   const hive = read('src/main/hive.ts');
-  assert.ok(hive.includes('When a filing or a message to ${michael} is about an email you read (a reply to approve, what a sender asked), put that email\'s link from your mail read'));
+  assert.ok(hive.includes('When a filing or a message to ${michael} is about an email you read (a reply to approve, what a sender asked), put that email\'s link from gmail_read_thread'));
   assert.ok(hive.includes('even when a teammate does the rest of the work'));
   assert.ok(hive.includes("when the report or filing you have lacks one, ask the team member who read it for it before the card goes on Needs you"), 'now through sources (ask-me-source-links.md)');
   assert.match(hive, /asksToTidy\(tasks, this\.askListSince\(\), this\.leftoversSince\(\)\)/);

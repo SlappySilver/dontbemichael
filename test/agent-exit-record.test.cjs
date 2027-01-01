@@ -85,7 +85,7 @@ test('raw output goes to a gitignored crashes/ file, NOT into log.jsonl', async 
   const { home, hive } = await freshHive(t);
 
   // A plausible secret in provider output. It must reach the dump file and must
-  // NOT reach log.jsonl, which the hive commits.
+  // NOT reach log.jsonl, which every member can read.
   const secret = 'sk-ant-EXAMPLE-NOT-A-REAL-KEY-000';
   hive.recordAgentExit('a1', { exitCode: 0, signal: 11, tail: `boom ${secret}\n`, command: '/usr/bin/claude --model x' });
 

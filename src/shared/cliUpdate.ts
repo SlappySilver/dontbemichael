@@ -11,7 +11,7 @@
  *
  * Pure, so the renderer and tests share it with main.
  */
-import { isNewer } from './updateState';
+import { isNewer } from './version';
 
 export interface CliUpdateStatus {
   /** The newest Claude Code version installed on disk. */

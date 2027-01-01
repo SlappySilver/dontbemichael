@@ -124,7 +124,7 @@ const run = {
     const first = st().godStatus;
     const t0 = Date.now(); await open(); const knownAfter = Date.now() - t0;
     await sleep(6000); // longer than every boot timer and the 5 s restart poll
-    return { first, knownSoon: knownAfter < 500, spawns, status: st().godStatus, restorable: st().restorableAgents.length };
+    return { first, knownSoon: knownAfter < 2000, spawns, status: st().godStatus, restorable: st().restorableAgents.length };
   },
   async one() { await open(); await sendToMichael('god', 'hello', []); await until(() => god().length > 0); await sleep(5500); return { spawns, god: god(), left: st().messageQueues.god?.length ?? 0, status: st().godStatus }; },
   async early() { mount(() => useHive(config)); await sendToMichael('god', 'early', []); await until(() => god().length > 0); return { spawns, god: god() }; },

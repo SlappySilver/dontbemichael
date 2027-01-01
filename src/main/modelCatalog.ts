@@ -14,14 +14,12 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { getText } from './fetchText';
+import { REPO_BRANCH, REPO_URL } from '../shared/version';
 import { parseModelCatalog, type ModelCatalog } from '../shared/modelCatalogPayload';
 
-/** THIS repo's catalog. It used to be the upstream munder-difflin file, which
- *  meant another project decided which models our owners could pick: its list
- *  replaced ours on every refresh, and it had no Opus 5.5. A change here only
- *  goes live once docs/model-catalog.json is pushed to this repo's main. */
-export const CATALOG_URL =
-  'https://raw.githubusercontent.com/agentvivekkumar/dontbemichael/main/docs/model-catalog.json';
+/** This version's own list (shared/version.ts): with another project's address
+ *  its makers decide which models the owner can pick. */
+export const CATALOG_URL = `${REPO_URL.replace('github.com', 'raw.githubusercontent.com')}/${REPO_BRANCH}/docs/model-catalog.json`;
 
 /** Models ship on a human timescale, and a stale list costs the user nothing —
  *  every command field in the app stays editable. Six hours matches the hero

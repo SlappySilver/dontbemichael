@@ -1,54 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
 import { useStore } from '@/store/store';
 import { isComposingKey } from '@shared/imeGuard';
-import { SHOW_AGENT_BRAKES } from '@shared/buildFeatures';
 
-/**
- * Operator control for one agent (#7C.1-7C.3) — pause (deny tools at the next
- * boundary), graceful halt (clean stop), and mid-run steering (inject context
- * without typing into the TUI). All ride Claude Code's hook-return protocol; no
- * PTY keystrokes. A thin strip under the agent header.
- *
- * The labels used to be "CONTROL", "pause", "halt", "steer", which told you the
- * mechanism and nothing about the consequence. "Control" what, and what is the
- * difference between pausing and halting? Both stop something; only one is
- * recoverable in the same breath. So each button says what HAPPENS, and the
- * explanations are on a styled hover tip rather than a native `title` that
- * waits a second and then renders an unstyled OS bubble.
- *
- * The heading is gone: once the buttons read as sentences it was labelling the
- * obvious, and a row of three clear verbs needs no title above it.
- *
- * The 1:1 hold sits here too. It is a different KIND of control — the other two
- * restrain the AGENT, 1:1 restrains MICHAEL, and the agent keeps running and
- * answering you — so that distinction now lives in its tooltip rather than in
- * the layout.
- */
-interface Snapshot {
-  paused: boolean;
-  halted: boolean;
-  autoDeliveryPaused: boolean;
-  gatedTools: string[];
-  pendingSteers: number;
-}
-
+/** The note the owner gives a member in 1:1 (docs/designs/owner-talks-via-michael.md);
+ *  outside 1:1 there is nothing to show. */
 export function AgentControlStrip({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
-  const [snap, setSnap] = useState<Snapshot | null>(null);
   const [steer, setSteer] = useState('');
-  // The steer note is a message to the agent, so it is only offered in 1:1
-  // (docs/designs/owner-talks-via-michael.md). The two brakes stay in every mode.
   const inOneOnOne = useStore((s) => !!s.agents.find((a) => a.id === agentId)?.onHold);
   const [note, setNote] = useState('');
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    window.cth.controlSnapshot(agentId).then((s) => { if (alive && s) setSnap(s); }).catch(() => { /* none */ });
-    return () => { alive = false; };
-  }, [agentId]);
 
   const flash = (m: string) => {
     setNote(m);
@@ -56,28 +19,15 @@ export function AgentControlStrip({ agentId }: { agentId: string }) {
     noteTimer.current = setTimeout(() => setNote(''), 1800);
   };
 
-  const togglePause = async () => {
-    const s = snap?.paused ? await window.cth.controlResume(agentId) : await window.cth.controlPause(agentId, true);
-    if (s) setSnap(s);
-    flash(snap?.paused ? t('agentControl.flashResumed') : t('agentControl.flashPaused'));
-  };
-  const halt = async () => {
-    const s = await window.cth.controlHalt(agentId);
-    if (s) setSnap(s);
-    flash(t('agentControl.flashHalt'));
-  };
   const sendSteer = async () => {
     const t_ = steer.trim();
     if (!t_) return;
-    const s = await window.cth.controlSteer(agentId, t_);
-    if (s) setSnap(s);
+    await window.cth.controlSteer(agentId, t_);
     setSteer('');
     flash(t('agentControl.flashSteer'));
   };
 
-  // With the brakes hidden (SHOW_AGENT_BRAKES) only the 1:1 steer note is left,
-  // so outside 1:1 the strip has nothing to show.
-  if (!SHOW_AGENT_BRAKES && !inOneOnOne) return null;
+  if (!inOneOnOne) return null;
 
   return (
     <div style={{
@@ -85,41 +35,7 @@ export function AgentControlStrip({ agentId }: { agentId: string }) {
       padding: '6px 8px', background: 'var(--cth-paper-100)',
       borderBottom: '1px solid var(--cth-ink-300)', flexShrink: 0
     }}>
-      {SHOW_AGENT_BRAKES && <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {/* Neither of these kills anything, and the old two-word labels never
-            said so — the difference is WHEN the agent stops and whether it keeps
-            its session. Say the consequence on the button, the detail on hover. */}
-        <PixelButton variant={snap?.paused ? 'primary' : 'secondary'} size="sm" onClick={togglePause}>
-          <span
-            className="cth-tip cth-tip-left cth-tip-wrap"
-            data-tip={snap?.paused
-              ? t('agentControl.allowToolsTip')
-              : t('agentControl.blockToolsTip')}
-            aria-label={snap?.paused ? t('agentControl.allowToolsAria') : t('agentControl.blockToolsAria')}
-          >
-            {snap?.paused ? t('agentControl.allowTools') : t('agentControl.blockTools')}
-          </span>
-        </PixelButton>
-        <PixelButton variant="destructive" size="sm" onClick={halt}>
-          <span
-            className="cth-tip cth-tip-left cth-tip-wrap"
-            data-tip={t('agentControl.stopAfterStepTip')}
-            aria-label={t('agentControl.stopAfterStepAria')}
-          >
-            {t('agentControl.stopAfterStep')}
-          </span>
-        </PixelButton>
-        {/* 1:1 moved to the bar under the terminal (Talk 1:1 / End 1:1), which every
-            team member has (owner, 2026-09-25). */}
-        {/* v0.3.4: the auto-delivery switch moved to the god's Command Center
-            header — ONE floor-wide control instead of a per-agent toggle. */}
-        {snap?.autoDeliveryPaused && (
-          <span style={{ fontSize: 12, color: 'var(--cth-ink-500)' }}>{t('agentControl.deliveryPaused')}</span>
-        )}
-        {snap?.halted && <span style={{ fontSize: 12, color: 'var(--cth-coral)' }}>{t('agentControl.halting')}</span>}
-        {!!snap?.pendingSteers && <span style={{ fontSize: 12, color: 'var(--cth-ink-500)' }}>{t('agentControl.steersQueued', { count: snap.pendingSteers })}</span>}
-      </div>}
-      {inOneOnOne && <div style={{ display: 'flex', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 6 }}>
         <input
           className="cth-input"
           value={steer}
@@ -139,7 +55,7 @@ export function AgentControlStrip({ agentId }: { agentId: string }) {
             aria-label={t('agentControl.steerAria')}
           >{t('agentControl.steer')}</span>
         </PixelButton>
-      </div>}
+      </div>
       {note && <span style={{ fontSize: 12, color: 'var(--cth-ink-500)' }}>{note}</span>}
     </div>
   );

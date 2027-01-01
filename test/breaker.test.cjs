@@ -17,6 +17,7 @@
  * Plus regression guards for the pre-existing trips (loop, error storm, velocity).
  */
 
+require('./scratch.cjs');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -550,29 +551,6 @@ test('a limit of 0 falls back to the default, so a real loop still trips', () =>
   assert.match(beat(b, 'a', null, true, T0 + BEAT).state.reason, /looping: 8/);
   for (let i = 0; i < 5; i++) b.recordError('b');
   assert.match(beat(b, 'b', null, true, T0).state.reason, /error storm: 5/);
-});
-
-test('a trip hands the report what the breaker knew: limit, its source, the error run', () => {
-  // Value: protects=an error storm report tells a 0 in Settings from a run that never cleared from a real storm (issue 661); fails_when=diagnosis loses the limit's source, the statuses or the run's times, or a distinct tool call leaves an old run behind; why_new=issue 661; seam=none
-  const b = makeBreaker({ errorStormLimit: 0, repeatedToolLimit: undefined });
-  b.recordToolUse('a', 'Bash', { cmd: 'ls' }, T0);
-  b.recordApiSuccess('a', 'compact', T0 + 1_000);
-  b.recordError('a', 'repl_main_thread', 529, T0 + 10_000);
-  b.recordError('a', 'repl_main_thread', undefined, T0 + 20_000);
-  for (let i = 0; i < 6; i++) b.recordError('a', 'repl_main_thread', 500, T0 + 30_000 + i);
-  b.recordApiSuccess('a', 'compact', T0 + 40_000); // a side call got through; the run goes on
-  const d = b.diagnosis('a', 'error-storm');
-  assert.deepEqual(
-    { limit: d.limit, limitSet: d.limitSet, hits: d.hits, codes: d.errorCodes, start: d.errorRunStartedAt, last: d.lastErrorAt, ok: d.lastApiSuccessAt, tool: d.lastDistinctToolAt },
-    { limit: 5, limitSet: 'invalid', hits: 8, codes: [500, 500, 500, 500, 500], start: T0 + 10_000, last: T0 + 30_005, ok: T0 + 40_000, tool: T0 }
-  );
-  assert.equal(b.diagnosis('a', 'repeat').limitSet, 'default', 'an empty field is the default');
-  assert.equal(makeBreaker().diagnosis('a', 'repeat').limitSet, 'custom', 'a usable value the owner set');
-  b.recordToolUse('a', 'Read', { file: 'x' }, T0 + 50_000);
-  const after = b.diagnosis('a', 'error-storm');
-  assert.deepEqual([after.hits, after.errorCodes, after.errorRunStartedAt], [0, [], 0], 'a distinct tool call ends the run and its details');
-  b.recordToolUse('a', 'Read', { file: 'x' }, T0 + 60_000);
-  assert.equal(b.diagnosis('a', 'repeat').tool, 'Read');
 });
 
 // ── issue 674: beats the Mac's sleep spread apart are not consecutive ───────

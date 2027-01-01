@@ -9,8 +9,8 @@
  */
 
 /** Kinds of finished work the office records. */
-export type WorkKind = 'email' | 'sent' | 'task' | 'check';
-export const WORK_KINDS: readonly WorkKind[] = ['email', 'sent', 'task', 'check'];
+export type WorkKind = 'task' | 'check';
+export const WORK_KINDS: readonly WorkKind[] = ['task', 'check'];
 
 /** One member's day, folded by the processor from telemetry events. */
 export interface MemberDay {
@@ -21,8 +21,6 @@ export interface MemberDay {
   usd: number;
   /** Value spent inside this member's scheduled run windows. */
   runUsd: number;
-  emails: number;
-  sent: number;
   tasks: number;
   /** Scheduled runs that did work. */
   checks: number;
@@ -131,7 +129,7 @@ function median(xs: number[]): number | null {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-const piecesOf = (d: MemberDay): number => d.emails + d.sent + d.tasks + d.checks;
+const piecesOf = (d: MemberDay): number => d.tasks + d.checks;
 
 /** At least this many pieces of a kind before its cost per piece is shown or compared. */
 export const MIN_PIECES = 5;
@@ -204,15 +202,11 @@ export interface PulseSnapshot {
 /** Cost per piece for one member's days: runs from run value, the rest share
  *  the value outside run windows in proportion to their counts (an estimate). */
 export function perPieceOf(days: MemberDay[]): Partial<Record<WorkKind, number>> {
-  let usd = 0, run = 0, emails = 0, sent = 0, tasks = 0, checks = 0;
-  for (const d of days) { usd += d.usd; run += d.runUsd; emails += d.emails; sent += d.sent; tasks += d.tasks; checks += d.checks; }
+  let usd = 0, run = 0, tasks = 0, checks = 0;
+  for (const d of days) { usd += d.usd; run += d.runUsd; tasks += d.tasks; checks += d.checks; }
   const out: Partial<Record<WorkKind, number>> = {};
   if (checks >= MIN_PIECES) out.check = run / checks;
-  const outside = emails + sent + tasks;
-  const each = outside > 0 ? Math.max(0, usd - run) / outside : 0;
-  if (emails >= MIN_PIECES) out.email = each;
-  if (sent >= MIN_PIECES) out.sent = each;
-  if (tasks >= MIN_PIECES) out.task = each;
+  if (tasks >= MIN_PIECES) out.task = Math.max(0, usd - run) / tasks;
   return out;
 }
 
@@ -267,8 +261,6 @@ export function pulseSnapshot(input: {
   decisions: MailDecision[];
   asks: AskFact[];
   members: string[];
-  /** Emails sent as written in the period (approve without edits). */
-  sentAsWritten?: number;
   gapDays?: string[];
   /** Michael's id and what he did in the period (counted by the processor). */
   michael?: { agentId: string; routed: number; cardsOpened: number };
@@ -294,10 +286,10 @@ export function pulseSnapshot(input: {
 
   const members: MemberMeasures[] = ids.map((agentId) => {
     const mine = byMember.get(agentId) ?? [];
-    const counts: Record<WorkKind, number> = { email: 0, sent: 0, task: 0, check: 0 };
+    const counts: Record<WorkKind, number> = { task: 0, check: 0 };
     let usd = 0, nothing = 0, away = 0, all = 0;
     for (const d of mine) {
-      counts.email += d.emails; counts.sent += d.sent; counts.task += d.tasks; counts.check += d.checks;
+      counts.task += d.tasks; counts.check += d.checks;
       usd += d.usd; nothing += d.checksNothing; away += d.awayPieces; all += piecesOf(d);
     }
     let busyMs = 0, turns = 0;
@@ -344,8 +336,6 @@ export function pulseSnapshot(input: {
     to,
     totalUsd,
     outcomes: [
-      outcome('email'),
-      outcome('sent', input.sentAsWritten),
       outcome('task'),
       outcome('check', members.reduce((s, m) => s + m.counts.check, 0))
     ].map((o) => (o.kind === 'check' ? { ...o, total: o.total + members.reduce((s, m) => s + m.checksNothing, 0) } : o)),

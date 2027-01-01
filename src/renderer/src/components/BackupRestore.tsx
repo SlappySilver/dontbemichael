@@ -6,12 +6,12 @@ import { InfoTip } from './InfoTip';
 /** The shortest backup password (backupSecrets.ts MIN_BACKUP_PASSWORD). */
 const MIN_PASSWORD = 8;
 
-type Summary = { createdAt: number; appVersion: string; businesses: string[]; hasSecrets: boolean; fromOtherHome: boolean };
+type Summary = { createdAt: number; appVersion: string; businesses: string[]; hasSecrets: boolean; missing: string[] };
 type State =
   | { kind: 'idle' }
   | { kind: 'backupPassword' }
   | { kind: 'backingUp'; files: number; bytes: number }
-  | { kind: 'backedUp'; path: string; bytes: number }
+  | { kind: 'backedUp'; path: string; bytes: number; missed: string[] }
   | { kind: 'restorePicked'; path: string; summary: Summary }
   | { kind: 'restoring' }
   | { kind: 'restoreStopped'; secrets: boolean };
@@ -50,7 +50,7 @@ export function BackupRestore({ restoreOnly = false, hasOffice = true }: { resto
     if (password !== again) { setError(t('backup.passwordMismatch')); return; }
     setState({ kind: 'backingUp', files: 0, bytes: 0 });
     const res = await window.cth.backupCreate(password).catch(() => ({ ok: false, error: 'failed' }));
-    if (res.ok && 'path' in res && res.path) { setPassword(''); setAgain(''); setState({ kind: 'backedUp', path: res.path, bytes: res.bytes ?? 0 }); return; }
+    if (res.ok && 'path' in res && res.path) { setPassword(''); setAgain(''); setState({ kind: 'backedUp', path: res.path, bytes: res.bytes ?? 0, missed: res.missed ?? [] }); return; }
     setState({ kind: 'backupPassword' });
     if (res.error !== 'cancelled') setError(t('backup.couldNotBackUp'));
   };
@@ -116,6 +116,7 @@ export function BackupRestore({ restoreOnly = false, hasOffice = true }: { resto
           <span style={{ fontSize: 13, color: 'var(--cth-ink)' }}>{t('backup.done', { size: size(state.bytes) })}</span>
           <span style={{ fontFamily: 'var(--cth-font-mono, monospace)', fontSize: 12, color: 'var(--cth-ink-3)', wordBreak: 'break-all' }}>{state.path}</span>
           <span style={{ fontSize: 12.5, color: 'var(--cth-ink-3)' }}>{t('backup.keepPassword')}</span>
+          <Paths line={t('backup.missed', { count: state.missed.length })} paths={state.missed} />
           <div style={buttons}><PixelButton variant="secondary" size="sm" onClick={reset}>{t('backup.ok')}</PixelButton></div>
         </div>
       )}
@@ -136,6 +137,7 @@ export function BackupRestore({ restoreOnly = false, hasOffice = true }: { resto
           {state.summary.businesses.length > 0 && (
             <span style={{ fontSize: 12.5, color: 'var(--cth-ink-2)' }}>{state.summary.businesses.join(', ')}</span>
           )}
+          <Paths line={t('backup.missing')} paths={state.summary.missing} />
           {state.summary.hasSecrets && field(password, setPassword, t('backup.password'), true)}
           {hasOffice && <span role="alert" style={{ fontSize: 12.5, color: 'var(--cth-coral-text)' }}>{t('backup.replaces')}</span>}
           <span style={{ fontSize: 12.5, color: 'var(--cth-ink-3)' }}>{t('backup.signInAgain')}</span>
@@ -153,6 +155,18 @@ export function BackupRestore({ restoreOnly = false, hasOffice = true }: { resto
       )}
 
       {error && <div role="alert" style={{ fontSize: 12, lineHeight: '18px', color: 'var(--cth-coral-text)' }}>{error}</div>}
+    </div>
+  );
+}
+
+/** What is left out, by name; nothing when nothing is. The first few are enough to act on. */
+function Paths({ line, paths }: { line: string; paths: string[] }) {
+  if (!paths.length) return null;
+  return (
+    <div role="alert" style={{ fontSize: 12.5, color: 'var(--cth-coral-text)' }}>
+      {line}
+      {paths.slice(0, 5).map((p) => <div key={p} style={{ fontFamily: 'var(--cth-font-mono, monospace)', fontSize: 12, wordBreak: 'break-all' }}>{p}</div>)}
+      {paths.length > 5 && <div>…</div>}
     </div>
   );
 }

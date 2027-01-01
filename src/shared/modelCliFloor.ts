@@ -12,7 +12,7 @@
  *
  * Pure, so the renderer and tests share it with main.
  */
-import { isNewer } from './updateState';
+import { isNewer } from './version';
 
 export interface CliFloor {
   /** Oldest Claude Code version that can run the model. */
@@ -89,11 +89,6 @@ export function hooksForCli<T>(hooks: Record<string, T>, cliVersion: string | nu
     const min = CLAUDE_HOOK_CLI_FLOOR[event];
     return !min || (!!have && !isNewer(min, have));
   }));
-}
-
-/** The long options `claude --help` lists ("--remote-control-session-name-prefix <prefix>"). */
-export function parseCliFlags(help: string): Set<string> {
-  return new Set([...help.matchAll(/(?:^|[\s,])(--[a-zA-Z][a-zA-Z0-9-]*)/g)].map((m) => m[1]));
 }
 
 /** Pull `2.1.280` out of `claude --version` output ("2.1.280 (Claude Code)"). */

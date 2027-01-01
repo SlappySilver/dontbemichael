@@ -5,7 +5,6 @@
  *
  *   1. A way to save, from Pulse: the suggestion that saves the most a week
  *      and that one click can apply (a schedule interval or a model).
- *   2. A connector the owner switched on that no member may use yet.
  *   Nothing worth offering: what the team did today (todayRecap), from
  *   Pulse's own counts, so the space is rarely empty (owner, 2026-11-11).
  *   Nothing done today either: no card.
@@ -22,24 +21,17 @@ export const TIP_SNOOZE_MS = 7 * 86_400_000;
 /** A saving smaller than this a week is not worth the owner's attention here. */
 export const MIN_SAVE_USD = 1;
 
-export type AllClearTip =
-  | { kind: 'save'; id: string; advice: Advice; usdPerWeek: number }
-  | { kind: 'connector'; id: string; key: string; label: string };
+export interface AllClearTip { id: string; advice: Advice; usdPerWeek: number }
 
 export interface TipInput {
   /** Pulse's suggestions as shown today (dismissals already applied). */
   advice: readonly Advice[];
-  /** Connectors the owner has switched on (mail and QuickBooks left out). */
-  connectorsOn: ReadonlyArray<{ key: string; label: string }>;
-  /** Connector keys at least one current team member may use. */
-  grantedKeys: ReadonlySet<string>;
   /** Tip id to the time its Not now ends. */
   snoozed: Readonly<Record<string, number>>;
   now: number;
 }
 
 const saveId = (a: Advice): string => `save:${a.id}`;
-const connectorId = (key: string): string => `connector:${key}`;
 
 /** The one tip to show, or null. */
 export function pickAllClearTip(input: TipInput): AllClearTip | null {
@@ -50,11 +42,7 @@ export function pickAllClearTip(input: TipInput): AllClearTip | null {
       && a.savesPerWeek !== null && a.savesPerWeek >= MIN_SAVE_USD
       && open(saveId(a)))
     .sort((a, b) => (b.savesPerWeek ?? 0) - (a.savesPerWeek ?? 0));
-  if (saves[0]) return { kind: 'save', id: saveId(saves[0]), advice: saves[0], usdPerWeek: saves[0].savesPerWeek ?? 0 };
-  const idle = [...input.connectorsOn]
-    .filter((c) => !input.grantedKeys.has(c.key) && open(connectorId(c.key)))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  if (idle[0]) return { kind: 'connector', id: connectorId(idle[0].key), key: idle[0].key, label: idle[0].label };
+  if (saves[0]) return { id: saveId(saves[0]), advice: saves[0], usdPerWeek: saves[0].savesPerWeek ?? 0 };
   return null;
 }
 
@@ -73,7 +61,7 @@ export function answerShort(a: string): string {
 }
 
 /** Pulse's order for the kinds of work. */
-const RECAP_ORDER: readonly WorkKind[] = ['email', 'sent', 'task', 'check'];
+const RECAP_ORDER: readonly WorkKind[] = ['task', 'check'];
 
 /** Today's work for the recap: each kind the team did any of, in Pulse's
  *  order; empty when nothing was done yet. */

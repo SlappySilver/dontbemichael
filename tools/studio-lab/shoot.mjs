@@ -35,8 +35,7 @@ const SHOTS = [
   ['onboarding-ready', '?shot=onboarding-ready'],
   ['kelly-memory', '?shot=kelly-memory'],
   ['hire', '?shot=hire'],
-  ['settings-autonomy', '?shot=settings-autonomy'],
-  ['whatsapp', '?shot=whatsapp']
+  ['settings-autonomy', '?shot=settings-autonomy']
 ];
 
 const only = process.argv.slice(2);

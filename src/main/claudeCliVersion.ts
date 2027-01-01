@@ -16,18 +16,9 @@
  */
 import { execFile } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
-import { parseCliFlags, parseCliVersion } from '../shared/modelCliFloor';
+import { parseCliVersion } from '../shared/modelCliFloor';
 
 const cache = new Map<string, string | null>();
-const flagCache = new Map<string, Set<string>>();
-/** The last version a probe answered, from any binary. */
-let lastKnown: string | null = null;
-
-/** The installed Claude Code version as last probed, or null before any probe
- *  answered. Synchronous, for a failure report written inside a crash handler. */
-export function lastClaudeCliVersion(): string | null {
-  return lastKnown;
-}
 
 /** How a probe runs `claude <option>`. An npm install on Windows is a .cmd
  *  shim, which Node refuses to start without cmd.exe (EINVAL), so it goes
@@ -61,21 +52,6 @@ function probe(binPath: string, option: string): Promise<string | null> {
   });
 }
 
-/** The long options the installed Claude Code lists in `--help`, or null when
- *  that is unknown (the caller then leaves its optional flag out). */
-export async function claudeCliFlags(binPath: string | null): Promise<Set<string> | null> {
-  if (!binPath) return null;
-  const key = binKey(binPath);
-  if (!key) return null;
-  const known = flagCache.get(key);
-  if (known) return known;
-  const out = await probe(binPath, '--help');
-  const flags = out ? parseCliFlags(out) : null;
-  // Only a real list is cached: a timeout on a busy machine is worth retrying.
-  if (flags && flags.size) { flagCache.set(key, flags); return flags; }
-  return null;
-}
-
 export async function claudeCliVersion(binPath: string | null): Promise<string | null> {
   if (!binPath) return null;
   const key = binKey(binPath);
@@ -84,7 +60,7 @@ export async function claudeCliVersion(binPath: string | null): Promise<string |
   const out = await probe(binPath, '--version');
   const version = out ? parseCliVersion(out) : null;
   // Only a real answer is cached: a timeout on a busy machine is worth retrying.
-  if (version) { cache.set(key, version); lastKnown = version; }
+  if (version) cache.set(key, version);
   // Starts run side by side: a probe that timed out takes the answer another
   // start got for this same install, never one from a different install.
   return version ?? cache.get(key) ?? null;

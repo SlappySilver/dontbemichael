@@ -131,5 +131,4 @@ test('the review fixes hold in the renderer paths', () => {
   assert.match(list, /const keepBody = !nextFocus \|\| \/\\n\/\.test\(legacyBody\) \|\| cleanFocus\(legacyBody\) !== \(legacyBody \|\| undefined\);/, 'a longer or multi-line prompt is kept');
   const feed = read('src/renderer/src/shell/useNeedsYou.ts');
   assert.match(feed, /if \(!changed\) return;/);
-  assert.match(read('src/main/mail.ts'), /c\.search\(\{ uid: uids\.join\(','\) \}, \{ uid: true \}\)/, 'only the asked ids are searched');
 });

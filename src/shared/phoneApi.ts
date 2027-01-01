@@ -61,9 +61,6 @@ export interface PhoneAnswerResponse {
   already?: boolean;
   error?: string;
 }
-
-/** Trading the one-time code for a phone's own token. */
-export interface PhonePairRequest { code: string; name: string }
 export interface PhonePairResponse { ok: boolean; token?: string; error?: string }
 
 /** A paired phone as the desktop settings list it. */

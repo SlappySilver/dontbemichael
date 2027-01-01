@@ -142,17 +142,3 @@ test('an own User-Agent replaces the default, and only one goes out', async (t) 
   assert.equal(raw[raw.findIndex((h) => h.toLowerCase() === 'user-agent') + 1], 'dontbemichael-updater');
 });
 
-test('release notes are fetched through getText', () => {
-  // updater.ts imports electron, so its fetch is checked in the source.
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'updater.ts'), 'utf8');
-  const start = src.indexOf('function fetchReleaseBody');
-  const body = src.slice(start, src.indexOf('\n}\n', start));
-  assert.match(body, /getText\(`https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/releases\/tags\/v\$\{version\}`/);
-  assert.match(body, /timeoutMs: 10_000/);
-  assert.match(body, /deadlineMs: 20_000/);
-  // The cap was where done was never called; it counts bytes now.
-  assert.match(body, /maxBytes: 1_048_576/);
-  assert.match(body, /'user-agent': 'dontbemichael-updater', accept: 'application\/vnd\.github\+json'/);
-  assert.match(body, /\.catch\(\(\) => undefined\)\.then\(done\)/);
-  assert.doesNotMatch(body, /httpsRequest/);
-});

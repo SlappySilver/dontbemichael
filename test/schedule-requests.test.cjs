@@ -79,19 +79,13 @@ test('closedByOwner is set on purpose and cleared when the agent starts again', 
 test('only the owner closing an agent pauses its schedules; a crash, quit or boot never does', () => {
   const main = read('src/main/index.ts');
   // The PTY exit path and boot orphaning archive, and must not pause.
-  const exit = main.slice(main.indexOf('// 1) Archive the agent'), main.indexOf('// 2) Remove the isolated worktree'));
+  const exit = main.slice(main.indexOf('// 1) Archive the agent'), main.indexOf('// A terminal that ends during closing time'));
   assert.match(exit, /hive\.setArchived\(agentId, true\)/);
   assert.doesNotMatch(exit, /closeAgentByOwner|pauseMissionsOf/);
   const orphan = main.slice(main.indexOf('function archiveOrphanedAgents(): void {'), main.indexOf('function archiveOrphanedAgents(): void {') + 1200);
   assert.doesNotMatch(orphan, /closeAgentByOwner|pauseMissionsOf/);
   const migrate = main.slice(main.indexOf('function migrateMissionOwners(): void {'), main.indexOf('function hiveGodId'));
   assert.doesNotMatch(migrate, /archived|pause/i, 'the upgrade pauses nothing');
-  // The owner's close paths do pause.
-  for (const f of ['src/renderer/src/components/AgentDetailPanel.tsx']) {
-    const src = read(f);
-    const kill = src.slice(src.indexOf('const onKill = async () => {'));
-    assert.ok(kill.indexOf('closeAgentByOwner(agent.id)') < kill.indexOf('killPty(agent.ptyId)'), `${f} pauses before the terminal closes`);
-  }
 });
 
 test('the renderer can only change one schedule at a time', () => {
@@ -120,7 +114,6 @@ test('new schedule strings exist in every language', () => {
     schedulesSection: ['officeEmpty', 'emptyAgent', 'addFor', 'agentSummary', 'agentSummaryPlural', 'loading',
       'loadError', 'saveFailed', 'sure', 'deleteIt', 'keep', 'addedBy', 'runAria', 'closedGroup', 'closedNote', 'relayHint'],
     askMe: ['scheduleTitle', 'scheduleAdd', 'scheduleUpdate', 'schedulePause', 'scheduleResume', 'scheduleDelete', 'scheduleStale', 'approve', 'decline'],
-    agentDetail: ['killConfirmSchedules', 'killConfirmSchedulesPlural'],
     capabilities: ['schedules', 'schedulesBlurb', 'schedulesOn', 'schedulesNone']
   };
   for (const loc of ['en']) {
@@ -147,11 +140,10 @@ test('only Michael notifies: every desktop toast in main is his, or one of the a
   for (const t of titles) assert.ok(['michaelName()', 'title'].includes(t), `unexpected toast title ${t}`);
   const toasts = [...main.matchAll(/ownerToast\(([^,]+),/g)].map((m) => m[1].trim()).filter((t) => t !== 'title: string');
   // Two of Michael's are the office break starting and ending (issue 124), one asks to hire someone.
-  assert.deepEqual(toasts.sort(), ["'Agent running degraded'", "'Agents need a restart'", 'michaelName()', 'michaelName()', 'michaelName()', 'michaelName()', 'michaelName()', 'michaelName()'].sort());
+  assert.deepEqual(toasts.sort(), ["'Agent running degraded'", "'Agents need a restart'", 'michaelName()', 'michaelName()', 'michaelName()', 'michaelName()', 'michaelName()'].sort());
   // Schedule requests (scheduleRequests.ts) toast only as Michael too.
   const requests = read('src/main/scheduleRequests.ts');
   assert.deepEqual([...requests.matchAll(/deps\.ownerToast\(([^,]+),/g)].map((m) => m[1].trim()), ['deps.michaelName()', 'deps.michaelName()']);
-  assert.match(main, /toast: \(body\) => ownerToast\(michaelName\(\), body\)/, 'an email to approve is announced by Michael');
   assert.doesNotMatch(main, /constrained`/, 'a constrain no longer toasts');
   assert.match(main, /ownerToast\(michaelName\(\), `I stopped \$\{name\}: \$\{reason\}`\);/);
   assert.match(requests, /deps\.ownerToast\(deps\.michaelName\(\), `\$\{name\}'s schedule change needs you in ASK ME\.`\);/, 'only when Michael passes it on');

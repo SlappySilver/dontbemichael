@@ -36,19 +36,6 @@ function home(t) {
   return h;
 }
 
-// Value: protects=the Stop hook's "new messages" text tells the agent to file each handled message by its own name; fails_when=the drain text goes back to "move handled ones", which a wildcard satisfies; why_new=the drain text changed with no test on its wording; seam=none
-test('the Stop hook drain tells the agent to move each handled message by its own file name', async (t) => {
-  const h = home(t);
-  const hive = new HiveManager(() => h);
-  await hive.ensureAgent({ id: 'pam', name: 'Pam', provider: 'claude', cwd: h, role: 'Office' });
-  hive.send({ to: 'pam', act: 'request', subject: 'ping', body: 'hello' }, 'tester');
-  const { block, reason } = hive.drainForStop('pam');
-  assert.equal(block, true);
-  const dir = path.join(h, 'hive', 'agents', 'pam');
-  assert.ok(reason.includes(`then move each handled one by its own file name to ${path.join(dir, 'inbox', '.done')}.`), reason);
-  assert.doesNotMatch(reason, /move handled ones/);
-});
-
 // Value: protects=agents on the older protocol text (no business folder) are told to move by name, never with a wildcard; fails_when=line 1 of HIVE PROTOCOL loses "by its own name" or the wildcard warning; why_new=the text changed with no test; seam=none
 test('the older hive protocol text says to move each message by its own name, never with a wildcard', async (t) => {
   const h = home(t);

@@ -104,7 +104,7 @@ export async function checkDistinct(job: JobProfile, teamIn: JobProfile[], deps:
       const overlapsWith = [...new Set([...verdict.overlapsWith, ...overlapsByRules(job, team)])];
       return { ...verdict, distinct: overlapsWith.length === 0, overlapsWith };
     }
-    // Which check failed, as a fixed word the failure report can carry (issue 677).
+    // Which check failed, as a fixed word (issue 677).
     deps.log?.({ kind: 'hire-check-fallback', reason: !result.ok ? (result.error ?? 'failed') : read && 'fail' in read ? `no verdict: ${read.fail}` : 'empty' });
   } catch (e) {
     deps.log?.({ kind: 'hire-check-fallback', reason: String(e).slice(0, 200) });

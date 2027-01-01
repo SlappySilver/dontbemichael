@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const loadTs = require('./load-ts.cjs');
 
-const { IntegrationBroker } = loadTs('src/main/integrationBroker.ts');
+const { IntegrationBroker } = loadTs('src/main/broker.ts');
 const { firstSentence } = loadTs('src/renderer/src/shell/replyTargets.ts');
 
 const call = (url, token, method) => fetch(url, { method, headers: { 'content-type': 'application/json', 'x-md-broker-token': token }, body: method === 'POST' ? '{}' : undefined });
@@ -12,18 +12,18 @@ const call = (url, token, method) => fetch(url, { method, headers: { 'content-ty
 test('broker /google route: a GET is refused and never reaches Google; no Google handler means 404 even for a member', async (t) => {
   // Value: protects=the /google route only relays POSTs from a team member to the Google handler; fails_when=the method check or the missing-handler guard is dropped, so a GET calls Google or a build without Google throws; why_new=google.test.cjs covers only the worker-token 404 and the happy relay; seam=real IntegrationBroker over HTTP; no_claim=tool semantics or access levels
   const calls = [];
-  const broker = new IntegrationBroker({ getRecord: () => undefined, getSecret: () => undefined, google: async (agentId, op) => { calls.push(op); return { status: 200, body: {} }; } });
+  const broker = new IntegrationBroker({ google: async (agentId, op) => { calls.push(op); return { status: 200, body: {} }; } });
   await broker.start();
   t.after(() => broker.stop());
-  const token = broker.grant('pty-ana', [], 'ana');
+  const token = broker.grant('pty-ana', 'ana');
   assert.equal((await call(`${broker.url()}/google/list_accounts`, token, 'GET')).status, 405);
   assert.equal((await call(`${broker.url()}/google/Bad-Tool`, token, 'POST')).status !== 200, true, 'a tool name outside [a-z_] is not relayed');
   assert.deepEqual(calls, [], 'Google is never called for a refused request');
 
-  const bare = new IntegrationBroker({ getRecord: () => undefined, getSecret: () => undefined });
+  const bare = new IntegrationBroker({});
   await bare.start();
   t.after(() => bare.stop());
-  const tok = bare.grant('pty-ana', [], 'ana');
+  const tok = bare.grant('pty-ana', 'ana');
   assert.equal((await call(`${bare.url()}/google/list_accounts`, tok, 'POST')).status, 404);
 });
 

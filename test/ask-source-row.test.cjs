@@ -19,7 +19,6 @@ test('every source opens only through the paths the app already guards', () => {
   assert.match(row, /onClick=\{\(\) => \{ if \(isExternal\(url\)\) void window\.cth\.openExternal\?\.\(url\); \}\}/);
   assert.ok(!/<a[\s>]/.test(row), 'no raw anchor');
   assert.ok(!/window\.open\(/.test(row), 'no window.open');
-  assert.match(row, /<EmailChip key=\{i\} email=\{ref\}/);
   assert.match(row, /<FileChip key=\{i\} path=\{s\.url\}/);
   assert.match(row, /sourcesOf\(entry\)/, 'the same reader the checks use');
 });

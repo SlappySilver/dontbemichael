@@ -193,12 +193,10 @@ export function EditAgentModal({ agent, onClose, engineOpen: openEngine = false,
    *  the preview names them with a way to explain the split (owner, 2026-10-24). */
   const checkOverlap = async (ok: ReviseOk): Promise<{ names: string[]; why: string; suggestion?: string; teammates: Teammate[] } | null> => {
     const cur = current();
-    const mailboxes = config?.mailboxes ?? [];
     const mates = teammates();
     const team = mates.map((a) => {
       const split = splitAgentRole(a.description);
-      const email = config?.agentCapabilities?.[a.id]?.email;
-      return { name: a.name, title: split.role, routing: split.roleDescription, workStyle: a.goal, mailbox: email?.enabled ? mailboxes.find((m) => m.id === email.mailboxes[0])?.address : undefined };
+      return { name: a.name, title: split.role, routing: split.roleDescription, workStyle: a.goal };
     });
     if (!team.length || !ok.handles) return null;
     const title = splitAgentRole(cur.description).role;

@@ -7,7 +7,7 @@ import { resolveCommand, userShellPath } from './shellEnv';
 import { expandTilde } from './fs';
 import { projectDir, projectKey } from './transcript';
 import { lastAssistantText, transcriptFile } from './transcriptText';
-import { ensureKilled } from './procKill';
+import { endTree } from './procKill';
 import { Terminal } from '@xterm/headless';
 import { ANSWER_MARK, screenAnswer } from './screenAnswer';
 import { tokenizeCommand } from '../shared/commandLine';
@@ -137,7 +137,7 @@ export function setHiddenClaudeAuthEnv(source: () => Record<string, string>): vo
 }
 
 /** Why a session ended before it answered, from the screen it left, as a
- *  closed word for the office log and the failure report: a startup question
+ *  closed word for the office log: a startup question
  *  it stopped on, or what agentExit reads from its last lines. */
 export type HiddenExitCause = 'trust-folder' | 'bypass-warning' | ReturnType<typeof exitCause>;
 export function hiddenExitCause(tail: string): HiddenExitCause {
@@ -383,9 +383,7 @@ export function runHiddenClaude(prompt: string, opts: HiddenClaudeOptions): Prom
     // helpers) may outlive them. Kill politely, then sweep the process group so
     // every check releases its PIDs even if `claude` shrugs off the SIGHUP.
     const kill = () => {
-      const pid = ptyProc.pid;
-      try { ptyProc.kill(); } catch { /* noop */ }
-      ensureKilled(pid);
+      try { endTree(ptyProc.pid, () => ptyProc.kill()); } catch { /* noop */ }
     };
 
     // The session's last output, for hiddenExitCause only; dropped when it ends

@@ -326,3 +326,45 @@ test('a yes or no goes through as one; the calls the phone no longer has are gon
     for (const url of ['/api/say', '/api/floor']) assert.equal((await t.call('POST', url, { token, body: {} })).status, 404, url);
   } finally { t.done(); }
 });
+
+test('a damaged pairing file is kept beside the new one, not written over', async () => {
+  // Value: protects=the owner's pairings after a half written file; fails_when=the first save replaces what could not be read
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-test-'));
+  const file = path.join(dir, 'phone.json');
+  fs.writeFileSync(file, '{"phones":[{"id":"1","ha');
+  const s = new PhoneServer({ storePath: file, pageDir: dir, addresses: () => ['127.0.0.1'], snapshot: () => snapshotFor(), answer: async () => ({ ok: true }) });
+  await s.start(0); s.stop();
+  assert.equal(fs.readFileSync(`${file}.damaged`, 'utf8'), '{"phones":[{"id":"1","ha');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).phones, []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a phone whose removal could not be saved is removed from the file at the next check', async () => {
+  // Value: protects=a disconnected phone stays out after a restart; fails_when=a failed save is only logged
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-test-'));
+  const file = path.join(dir, 'sub', 'phone.json');
+  fs.mkdirSync(path.dirname(file));
+  const row = { id: '1', name: 'P', hash: 'x'.repeat(64), pairedAt: '', lastSeen: null };
+  fs.writeFileSync(file, JSON.stringify({ phones: [row] }));
+  const s = new PhoneServer({ storePath: file, pageDir: dir, addresses: () => ['127.0.0.1'], snapshot: () => snapshotFor(), answer: async () => ({ ok: true }) });
+  await s.start(0);
+  // The folder is a file for a moment, so nothing can be saved in it.
+  fs.renameSync(path.dirname(file), path.join(dir, 'away')); fs.writeFileSync(path.dirname(file), '');
+  s.disconnect('1');
+  assert.equal(s.unsaved, true, 'the owner is told');
+  fs.rmSync(path.dirname(file)); fs.renameSync(path.join(dir, 'away'), path.dirname(file));
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).phones.length, 1);
+  await s.start(0);
+  assert.equal(s.unsaved, false);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).phones.length, 0);
+  s.stop(); fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a long answer to a card of several parts gets through', async () => {
+  // Value: protects=an owner's long answer in any alphabet; fails_when=the body limit is below what the page lets them type
+  const w = await setup();
+  const token = await w.pair();
+  const r = await w.call('POST', '/api/answer', { token, body: { questionId: 't2#0#0123abcd', parts: Array.from({ length: 5 }, () => ({ text: 'Я'.repeat(2000) })) } });
+  assert.equal(r.status, 200, r.text);
+  w.done();
+});

@@ -1,3 +1,0 @@
-- **The office opens even when a setup file is held.**
-- One unreadable member folder no longer stops the team.
-- Automatic failure reports name what broke.

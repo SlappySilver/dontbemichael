@@ -58,11 +58,12 @@ test('both schedule views pass the note to the row, and every locale has the wor
   }
 });
 
-test('a member whose mailbox was removed in Settings is told they cannot check email', () => {
-  // Value: protects=no silent wasted turn after a mailbox is deleted; fails_when=only the email switch is read, not the mailbox the mail tools need; why_new=#348 review (LK-Bharadwaja's case); seam=none
-  const { agentMailboxes } = loadTs('src/shared/mailboxes.ts');
-  const cfg = (mailboxes) => ({ mailboxes, agentCapabilities: { pam: { email: on } } });
-  const has = (c) => ({ enabled: agentMailboxes(c, 'pam').length > 0 });
-  assert.equal(cannotCheckEmail(mk(), has(cfg([{ id: 'mb1' }]))), false, 'its mailbox is there');
-  assert.equal(cannotCheckEmail(mk(), has(cfg([]))), true, 'its mailbox was removed');
+test('only a working Google account with Gmail lets a member check email', () => {
+  // Value: protects=the warning on schedules tells the truth; fails_when=it shows with Gmail connected, or stays away when only Drive is, or the sign in ended
+  const { canReadMail } = loadTs('src/shared/google.ts');
+  const acct = (services, status = 'connected') => ({ google: [{ id: 'g1', email: 'a@b.test', services, status }] });
+  assert.equal(canReadMail(acct(['gmail', 'drive']), 'pam'), true);
+  assert.equal(canReadMail(acct(['drive']), 'pam'), false);
+  assert.equal(canReadMail(acct(['gmail'], 'needs-attention'), 'pam'), false);
+  assert.equal(canReadMail({}, 'pam'), false);
 });

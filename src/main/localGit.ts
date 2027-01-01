@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto';
 import { closeSync, constants as fsc, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { cleanGitHubCapability, normalizeRepo, type GitHubCapability, type RepoVisibility } from '../shared/github';
+import { normalizeRepo, type GitHubCapability, type RepoVisibility } from '../shared/github';
 import {
   cloneParts, decidePush, isPlainAgentBranch, LARGE_FILE_BYTES, parseNameStatusZ, parseNumstatZ, PUSH_BUNDLE_SUFFIX, PUSH_LIMITS, pushFlags, type PushChange
 } from '../shared/localGit';
@@ -219,8 +219,8 @@ export class LocalGit {
   private repoFor(agentId: string, value: unknown): { repo: string } | { error: string } {
     const repo = normalizeRepo(value);
     if (!repo) return { error: 'Name the repo as owner/name, for example acme/site.' };
-    if (!cleanGitHubCapability(this.deps.cap(agentId)).repos.some((r) => r.repo === repo)) {
-      return { error: `The owner has not given you ${repo} in your GitHub repos. Tell Michael which repo you need and why.` };
+    if (!this.deps.cap(agentId).repos.some((r) => r.repo === repo)) {
+      return { error: `${repo} is not one of the repos the owner's GitHub account reaches. Tell Michael which repo you need and why.` };
     }
     return { repo };
   }
@@ -283,8 +283,6 @@ export class LocalGit {
     const { repo } = r;
     const branch = typeof body.branch === 'string' ? body.branch.trim() : '';
     if (!isPlainAgentBranch(branch)) return { ok: false, text: 'Push only a branch named agent/<name>, using letters, digits, dots, dashes and underscores (for example agent/blog-link).' };
-    const row = cleanGitHubCapability(this.deps.cap(agentId)).repos.find((x) => x.repo === repo);
-    if (row?.mode === 'pull') return { ok: false, text: `You are Pull only in ${repo}: do not change anything there. Tell Michael what you would change, and the owner will decide.` };
     if (!(await this.version())) return { ok: false, text: 'Git is not installed on this computer. Use the GitHub tools, and tell Michael the owner needs to install git.' };
     const token = this.deps.token(agentId);
     if (!token) return { ok: false, text: 'No GitHub token is saved for your connection. Tell Michael.' };
@@ -359,20 +357,18 @@ export class LocalGit {
         let vis = this.deps.visibility(repo);
         if (vis === 'unknown' && this.deps.checkVisibility) vis = await this.deps.checkVisibility(repo);
 
-        const d = decidePush(cleanGitHubCapability(this.deps.cap(agentId)), repo, changes, vis);
+        const d = decidePush(this.deps.cap(agentId), repo, changes, vis);
         if (d.kind === 'refuse') return { ok: false, text: d.reason };
         const visibility = vis as RepoVisibility;
         const log = (await this.run(['-C', q, 'log', '--format=%s', '--max-count=20', `${base}..${sha}`])).stdout.trim();
         const runId = `git-${id}`;
-        if (d.kind === 'hold') {
-          const input = { repo, branch, sha, base, message: log.slice(0, 2000), diff: diffText };
-          const h = this.deps.held.onHold(agentId, 'git_push', input, {
-            kind: 'hold', repo, branch, files: changes.map((c) => c.path), flags: pushFlags(changes, diffText, visibility, largeBlob), visibility
-          }, runId);
-          if (!h.run) return { ok: false, text: h.reason };
-        }
+        const input = { repo, branch, sha, base, message: log.slice(0, 2000), diff: diffText };
+        const h = this.deps.held.onHold(agentId, 'git_push', input, {
+          kind: 'hold', repo, branch, files: changes.map((c) => c.path), flags: pushFlags(changes, diffText, visibility, largeBlob), visibility
+        }, runId);
+        if (!h.run) return { ok: false, text: h.reason };
         const p = await this.run(['-C', q, 'push', '--no-verify', '--porcelain', `--force-with-lease=refs/heads/${branch}:${old}`, this.url(repo), `${sha}:refs/heads/${branch}`], { token });
-        if (d.kind === 'hold') this.deps.held.onEnd(runId, p.code === 0);
+        this.deps.held.onEnd(runId, p.code === 0);
         if (p.code !== 0) return { ok: false, text: githubError(p.stderr || p.stdout) };
         await this.refreshMirror(repo, token);
         this.deps.log?.(`[git] pushed ${repo} ${branch} ${sha.slice(0, 12)} for ${agentId} (${changes.length} files)`);

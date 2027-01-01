@@ -16,12 +16,13 @@
  * the folder it is given for a root: an absolute path, a "..", or anything that
  * resolves outside is refused, so a crafted backup cannot write elsewhere.
  */
-import { chmodSync, createReadStream, createWriteStream, lstatSync, mkdirSync, renameSync, unlinkSync, utimesSync } from 'node:fs';
+import { chmodSync, createReadStream, createWriteStream, lstatSync, mkdirSync, renameSync, rmSync, unlinkSync, utimesSync } from 'node:fs';
+import { open as openFile, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import { createGunzip, createGzip, constants as zc } from 'node:zlib';
 import { once } from 'node:events';
-import { finished } from 'node:stream/promises';
-import type { Readable, Writable } from 'node:stream';
+import { finished, pipeline } from 'node:stream/promises';
+import type { Readable } from 'node:stream';
 
 export const BACKUP_MAGIC = 'DBMBACKUP 1\n';
 /** A manifest or header line longer than this is not a backup. */
@@ -40,19 +41,22 @@ export interface EntryHeader {
   t: number;
 }
 
-/** Writes a backup file. Add files in any order, then finish(). */
+/** Writes a backup file. Add files in any order, then finish(), or abort().
+ *  Written beside its place and swapped in once whole, so a backup that fails
+ *  leaves the one it would have replaced as it was. */
 export class BackupWriter {
   private readonly gzip = createGzip({ level: zc.Z_BEST_SPEED });
-  private readonly out: Writable;
+  private readonly part: string;
   private files = 0;
   private bytes = 0;
-  private done: Promise<unknown>;
+  private readonly done: Promise<void>;
+  private failed: Error | null = null;
 
-  constructor(path: string, manifest: object) {
+  constructor(private readonly path: string, manifest: object) {
     mkdirSync(dirname(path), { recursive: true });
-    this.out = createWriteStream(path, { mode: 0o600 });
-    this.gzip.pipe(this.out);
-    this.done = once(this.out, 'close');
+    this.part = `${path}.part`;
+    this.done = pipeline(this.gzip, createWriteStream(this.part, { mode: 0o600 }));
+    this.done.catch((e: Error) => { this.failed = e; });
     this.gzip.write(BACKUP_MAGIC);
     this.gzip.write(`${JSON.stringify(manifest)}\n`);
   }
@@ -60,33 +64,44 @@ export class BackupWriter {
   get counts(): { files: number; bytes: number } { return { files: this.files, bytes: this.bytes }; }
 
   private async put(chunk: Buffer | string): Promise<void> {
+    if (this.failed) throw this.failed;
+    // A write that fails (a full disk) ends the wait with its error.
     if (!this.gzip.write(chunk)) await once(this.gzip, 'drain');
   }
 
-  /** One file from disk, streamed. Its size is read as it is written, so a file
-   *  that grew or shrank since it was listed is stored as it was when read. */
-  async addFile(root: string, rel: string, abs: string, mode: number, mtimeMs: number, size: number): Promise<void> {
-    // Read it whole into the stream with the size taken from the bytes read:
-    // a size from an earlier stat could be wrong for a file still being written.
-    const chunks: Buffer[] = [];
-    let total = 0;
+  /** One file from disk. False when it could not be read, as one another
+   *  program holds: the rest of the backup goes on. */
+  async addFile(root: string, rel: string, abs: string, mode: number, mtimeMs: number, size: number): Promise<boolean> {
+    // Read whole, with the size taken from the bytes read: a size from an
+    // earlier stat could be wrong for a file still being written.
     if (size <= 64 * 1024 * 1024) {
-      for await (const c of createReadStream(abs)) { chunks.push(c as Buffer); total += (c as Buffer).length; }
-      await this.addBuffer(root, rel, Buffer.concat(chunks, total), mode, mtimeMs);
-      return;
+      let data: Buffer;
+      try { data = await readFile(abs); } catch { return false; }
+      await this.addBuffer(root, rel, data, mode, mtimeMs);
+      return true;
     }
     // A large file streams with its listed size; a file that changes while it is
     // read is padded or cut to that size, so the archive stays readable.
-    await this.put(`${JSON.stringify(header(root, rel, size, mode, mtimeMs))}\n`);
+    let file;
+    try { file = await openFile(abs); } catch { return false; }
     let left = size;
-    for await (const c of createReadStream(abs, { end: size - 1 })) {
-      const b = (c as Buffer).subarray(0, left);
-      left -= b.length;
-      await this.put(b);
+    try {
+      await this.put(`${JSON.stringify(header(root, rel, size, mode, mtimeMs))}\n`);
+      for await (const c of file.createReadStream({ end: size - 1 })) {
+        const b = (c as Buffer).subarray(0, left);
+        left -= b.length;
+        await this.put(b);
+      }
+    } catch (e) {
+      if (this.failed) throw e; // the backup itself, not this file
+    } finally {
+      await file.close().catch(() => undefined);
     }
-    if (left > 0) await this.put(Buffer.alloc(left));
+    const whole = left === 0;
+    for (const zeros = Buffer.alloc(1024 * 1024); left > 0; left -= zeros.length) await this.put(zeros.subarray(0, left));
     this.files += 1;
     this.bytes += size;
+    return whole;
   }
 
   async addBuffer(root: string, rel: string, data: Buffer, mode = 0o600, mtimeMs = Date.now()): Promise<void> {
@@ -100,7 +115,15 @@ export class BackupWriter {
     await this.put(`${JSON.stringify({ end: true, n: this.files })}\n`);
     this.gzip.end();
     await this.done;
+    renameSync(this.part, this.path);
     return this.counts;
+  }
+
+  /** Stop, leaving nothing of it behind. */
+  async abort(): Promise<void> {
+    this.gzip.destroy();
+    await this.done.catch(() => undefined);
+    try { rmSync(this.part, { force: true }); } catch { /* the first error is the one to tell */ }
   }
 }
 

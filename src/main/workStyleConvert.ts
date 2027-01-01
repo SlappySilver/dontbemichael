@@ -279,7 +279,7 @@ export async function reviseWorkStyle(
     const answer = read && 'answer' in read ? read.answer : null;
     if (answer?.kind === 'ok') return withHandoffLines(answer, req, bound, deps.log);
     if (answer) return answer;
-    // Which check failed, as a fixed word the failure report can carry (issue 676).
+    // Which check failed, as a fixed word (issue 676).
     deps.log?.({ kind: 'work-style-revise-failed', ...reviseLogReason(result, read && 'fail' in read ? read.fail : undefined) });
     return { kind: 'error', reason: reviseFailure(result, deps.engine) };
   } catch (e) {

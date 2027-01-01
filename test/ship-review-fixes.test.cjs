@@ -111,13 +111,6 @@ test('Settings fields are the v2 input, with its focus ring', () => {
   assert.doesNotMatch(modal, /cth-paper-100[^\n]*\n[^\n]*border: 'none',\n\s*boxShadow: 'inset 0 0 0 1px var\(--cth-ink-100\)'/);
 });
 
-test('a saved capability with email on but no mailbox list does not crash the office', () => {
-  // Value: protects=the studio renders with a hand-edited or partial config; fails_when=the owner lookup indexes mailboxes without a guard; why_new=adversarial review (local model); seam=none
-  for (const f of ['src/renderer/src/scene/studio/StudioStage.tsx']) {
-    assert.match(read(f), /c\.email\?\.enabled && c\.email\.mailboxes\?\.\[0\] === mailboxId/);
-  }
-});
-
 test('closing time: Cancel always stops it, and the bottom bar keeps its files, with one office window', () => {
   // Value: protects=Closing time from a floor closes only that floor; a quick Cancel stops main; Talk to Michael keeps attachments across a cancelled quit; fails_when=requestQuit compares against the focus-following mainWindow, Cancel waits for a progress event, or BottomBar unmounts while closing; why_new=Codex adversarial review (gpt-5.4); seam=none
   const main = read('src/main/index.ts');

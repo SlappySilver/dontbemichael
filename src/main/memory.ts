@@ -21,7 +21,7 @@ import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { privateRoot } from '../shared/agentPrivatePaths';
 import { spawn, spawnSync } from 'node:child_process';
-import { ensureKilled } from './procKill';
+import { endTree } from './procKill';
 import { quarantineDirsToReap, quarantineStampMs, nextMineDelayMs } from './palaceReap';
 
 export type EmbeddingModel = 'minilm' | 'embeddinggemma';
@@ -441,8 +441,7 @@ export class MemoryManager {
       proc.stdout?.on('data', (d: string) => { out += d; });
       proc.stderr?.on('data', (d: string) => { err += d; });
       const timer = setTimeout(() => {
-        try { proc.kill('SIGTERM'); } catch { /* gone */ }
-        ensureKilled(proc.pid);
+        try { endTree(proc.pid, () => { proc.kill('SIGTERM'); }); } catch { /* gone */ }
         settle({ ok: false, output: out, error: `${label} timed out` });
       }, timeoutMs);
       timer.unref?.();

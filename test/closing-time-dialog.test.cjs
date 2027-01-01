@@ -139,9 +139,9 @@ test('quitting starts closing time on the floor, with no dialog (owner, 2026-09-
   const app = read('src/renderer/src/App.tsx');
   assert.doesNotMatch(app, /QuitWarningModal/);
   assert.match(app, /window\.cth\.onCloseRequested\(\(\) => \{\n\s+if \(closingOpenRef\.current\) return;\n\s+closingOpenRef\.current = true;[^\n]*\n\s+setClosingOpen\(true\);\n\s+void startClosingTimeRef\.current\(/);
-  // The bar takes the bottom bar's place; Cancel calls closing time off and tells main.
+  // The bar takes the bottom bar's place; Cancel calls closing time off.
   assert.match(app, /\{closingOpen && \(\n\s+<ClosingTimeBar/);
-  assert.match(app, /if \(closing\?\.phase !== 'error'\) cancelClosingTime\(\);\n\s+window\.cth\.cancelClose\(\);/);
+  assert.match(app, /if \(closing\?\.phase !== 'error'\) cancelClosingTime\(\);/);
   // A quit's Force quit is still the hard quit; during a switch of business the
   // same button switches now (separate-businesses.md, D20).
   assert.match(app, /onForceQuit=\{\(\) => \{ void \(closing\?\.switching \? window\.cth\.switchNow\(\) : window\.cth\.confirmClose\(\)\); \}\}/);

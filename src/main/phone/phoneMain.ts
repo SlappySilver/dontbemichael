@@ -76,7 +76,7 @@ export function setupPhone(d: PhoneMainDeps): { start: () => Promise<void>; stop
 
   const relay = new PhoneRelay(server, () => readRelayConfig(join(d.userData, 'phone-relay.json')));
   d.onWake?.(() => relay.kick());
-  const status = (): PhoneStatus => ({ on: d.wanted(), running: server.running(), hosts: server.hosts, port: server.port, phones: server.phones(), ...(lastError ? { error: lastError } : {}), ...(readRelayConfig(join(d.userData, 'phone-relay.json')) ? { away: true } : {}), ...(relay.state().down ? { awayDown: true } : {}) });
+  const status = (): PhoneStatus => ({ on: d.wanted(), running: server.running(), hosts: server.hosts, port: server.port, phones: server.phones(), ...(server.unsaved ? { error: 'The list of phones could not be saved. Keep the app open; it tries again on its own.' } : lastError ? { error: lastError } : {}), ...(readRelayConfig(join(d.userData, 'phone-relay.json')) ? { away: true } : {}), ...(relay.state().down ? { awayDown: true } : {}) });
   let network: NodeJS.Timeout | null = null;
   const start = async (): Promise<void> => {
     network ??= setInterval(() => void start(), NETWORK_CHECK_MS);

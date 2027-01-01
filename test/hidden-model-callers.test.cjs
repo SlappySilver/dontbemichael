@@ -10,7 +10,6 @@ const loadTs = require('./load-ts.cjs');
 const ptyPath = require.resolve('node-pty');
 require.cache[ptyPath] = { id: ptyPath, filename: ptyPath, loaded: true, exports: { spawn() { throw new Error('no real pty in tests'); } } };
 const HM = loadTs('src/main/hiddenModel.ts');
-const { standingFitCheck } = loadTs('src/main/standingCheck.ts');
 const { checkDistinct } = loadTs('src/main/hireCheck.ts');
 const W = loadTs('src/main/workStyleConvert.ts');
 const { MemoryTidy } = loadTs('src/main/memoryTidy.ts');
@@ -42,16 +41,6 @@ function assertEngine(calls, count = 1) {
     assert.equal(opts.noTools, true, 'outside text is never given tools');
   }
 }
-
-test('standing approval uses the neutral runner; unavailable remains an owner decision', async () => {
-  const check = standingFitCheck({ cwd: () => os.tmpdir(), command: () => 'codex', modelEngine: () => engine });
-  const calls = stub({ ok: true, text: 'FITS' });
-  assert.deepEqual(await check('order status', email), { fits: true });
-  assertEngine(calls);
-  assert.equal(calls[0].opts.settingSources, 'user', 'Claude restrictions are preserved');
-  stub({ ok: false, error: 'engine unavailable' });
-  assert.equal(await check('order status', email), null);
-});
 
 test('hire overlap check uses the neutral runner and retains the rules fallback', async () => {
   const calls = stub({ ok: true, text: '{"distinct":true,"overlapsWith":[],"why":"Different work."}' });

@@ -91,7 +91,7 @@ test('suggestions are amber soft cards, applied ones green with Undo; no coral a
 
 test('line icons, never emoji; Team at work lists everyone on the team busiest first, Michael included, and opens their week', () => {
   // Value: protects=D11 icons and proposal 3 Team at work; fails_when=emoji return, a removed member shows, Michael is left out, a short worker is judged on cost, or a row stops opening the detail; why_new=owner proposal 3; seam=none; no_claim=pixel layout (visual QA)
-  assert.match(view, /KIND_ICON: Record<WorkKind, IconName> = \{ email: 'mail', sent: 'send', task: 'check', check: 'clock' \}/);
+  assert.match(view, /KIND_ICON: Record<WorkKind, IconName> = \{ task: 'check', check: 'clock' \}/);
   assert.doesNotMatch(view, /\p{Extended_Pictographic}/u);
   assert.match(view, /const rows = s\.members\.filter\(\(m\) => byId\.has\(m\.agentId\)\)\n\s+\.map\(\(m\) => \(\{ \.\.\.m, busyMs: m\.busyMs \?\? 0, turns: m\.turns \?\? 0, dayBusy: m\.dayBusy \?\? \[\] \}\)\)\n\s+\.sort\(\(a, b\) => b\.busyMs - a\.busyMs\);/);
   assert.match(view, /const work = teamAtWork\(rows\);/);
@@ -250,13 +250,6 @@ test('the Learning number opens the notes behind it, read on open by the same ru
   const main = read('src/main/index.ts');
   assert.match(main, /ipcMain\.handle\('pulse:learned'/);
   assert.match(main, /kind: 'note-added', ts, attrs: \{ id: n\.id, source: n\.source \}/, 'the record carries the id and source, never the note');
-});
-
-test('emails sent says how many went out approved without edits, and only once any were sent', () => {
-  // Value: protects=the owner's 2026-10-19 wording ("as written" read as jargon; "0 as written" said nothing at zero); fails_when=the second part returns at zero or the old words come back; why_new=owner ask 2026-10-19; seam=none
-  assert.equal(en.pulse.outcome.sent, 'emails sent for you, {{sub}} approved without edits');
-  assert.equal(en.pulse.outcome.sentNone, 'emails sent for you');
-  assert.match(view, /t\(o\.kind === 'sent' && o\.total === 0 \? 'pulse\.outcome\.sentNone' : `pulse\.outcome\.\$\{o\.kind\}`, \{ sub: o\.sub \?\? 0 \}\)/);
 });
 
 test('before advice, Pulse shows what the rules see so far under a bold line, as facts with nothing to apply (owner, 2026-10-19)', () => {

@@ -49,10 +49,8 @@ test('unsaved changes hold a change of panel; Keep editing drops it, and a two c
   assert.equal(guard.attemptLeave({ selectedId: 'michael', rightColumn: 'person' }, () => done.push('select michael')), false);
   assert.equal(guard.attemptLeave({ selectedId: 'michael', rightColumn: 'person' }, () => done.push('schedule tab')), false, 'the second call of the same click waits behind the first');
   assert.equal(state.asked, 1, 'asked once');
-  assert.equal(guard.leaveWaiting(), true);
   guard.answerLeave(false);
   assert.deepEqual(done, []);
-  assert.equal(guard.leaveWaiting(), false);
   // Still guarded after Keep editing.
   assert.equal(guard.attemptLeave(toBoard, () => done.push('board')), false);
   assert.equal(state.asked, 2);

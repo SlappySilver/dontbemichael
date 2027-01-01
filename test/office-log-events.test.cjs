@@ -16,7 +16,6 @@ const loadTs = require('./load-ts.cjs');
 
 const { HiveManager } = loadTs('src/main/hive.ts');
 const { copyOfficeData } = loadTs('src/main/homeFolder.ts');
-const { LOG_KIND_CLASS } = loadTs('src/shared/failureReport.ts');
 const src = fs.readFileSync(path.resolve(__dirname, '..', 'src/main/index.ts'), 'utf8');
 
 function tmp(t) {
@@ -89,5 +88,4 @@ test('each kind is written once in the app, and the failure report knows it', (t
   assert.equal(count(/hive\.logFirstOpen\(currentOfficeId\(\), app\.getVersion\(\)\);/g), 1);
   assert.ok(src.indexOf('hive.logFirstOpen(') < src.indexOf("kind: 'app-start'"), 'before the app-start line');
   assert.match(src, /if \(settingsMovedThisLaunch\) hive\.appendLog\(\{ kind: 'office-settings-moved', officeId: currentOfficeId\(\), appVersion: app\.getVersion\(\) \}\);/);
-  for (const kind of ['office-first-open', 'office-settings-moved', 'office-switch']) assert.equal(LOG_KIND_CLASS[kind], 'none', kind);
 });

@@ -7,11 +7,7 @@
  *   a check, an escalation), lighting the wire as it goes and landing with a ping.
  * - A scheduled run (a message from the scheduler) rings the clock on Michael's
  *   wall and travels down the wire to whoever runs the job, with its name.
- * - A mail tool call raises the flag on that person's mailbox and carries an
- *   envelope along its wire (in for a read, out for a draft or send); a
- *   WhatsApp one lights their phone stand and carries a speech bubble (in for a
- *   read, out for a suggested reply or a chat marked handled).
- * - Any other tool call pops a small glyph over the desk (web, terminal, file,
+ * - A tool call pops a small glyph over the desk (web, terminal, file,
  *   search, books).
  * - A task that reaches Done bursts a check over its owner's pod.
  * - Michael points: a beam of light toward the pod he hands work to.
@@ -33,10 +29,8 @@
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Agent } from '@/store/store';
-import { MAIL_TOOL_OPS } from '@shared/mailboxes';
-import { WHATSAPP_TOOL_OPS } from '@shared/whatsapp';
 import { P, curvePts, dpath, hopPts, type Pt } from './iso';
-import { EXIT, HUB, HUB_TOP, POST_GY, type PodPlan } from './layout';
+import { EXIT, HUB, HUB_TOP, type PodPlan } from './layout';
 import type { SceneTokens } from './theme';
 
 export const MAX_TOKENS = 16;
@@ -45,7 +39,7 @@ export const FLIGHT_MS = 2200;
 /** `at`: the agent's desk on the grid, inside the pod's cubicle. */
 export type SeatMap = Map<string, { pod: PodPlan<Agent>; index: number; at: Pt }>;
 
-type FlightKind = 'request' | 'question' | 'propose' | 'inform' | 'done' | 'refuse' | 'you' | 'clock' | 'mail' | 'chat' | 'owner' | 'note-plane';
+type FlightKind = 'request' | 'question' | 'propose' | 'inform' | 'done' | 'refuse' | 'you' | 'clock' | 'owner' | 'note-plane';
 interface Flight { key: string; d: string; start: Pt; end: Pt; kind: FlightKind; color?: string; ping: boolean }
 interface Pop { key: string; at: Pt; glyph: Glyph; color: string }
 interface Burst { key: string; at: Pt }
@@ -59,8 +53,6 @@ export interface LifeInput {
   godId: string;
   paused: boolean;
   T: SceneTokens;
-  /** Each channel at the front edge, where it stands (grid x) and who watches it. */
-  posts: { id: string; kind: 'mail' | 'chat'; ownerId?: string; gx: number }[];
   /** Accent color of an agent's department, for their envelopes and pops. */
   accentOf: (agentId: string) => string;
   /** Done task ids with their owner, from the task ledger poll. */
@@ -77,8 +69,6 @@ export interface Life {
   /** Stage px bubbles (the scheduled job's name), drawn as HTML by the stage. */
   bubbles: Bubble[];
   clockRinging: boolean;
-  /** Mailboxes in use right now: an envelope coming in or going out. */
-  postActive: Record<string, 'in' | 'out'>;
   /** New hires whose pod is dropping in right now. */
   arriving: Set<string>;
   /** Idle banter: a paper plane (never an envelope) from one person's pod to
@@ -111,7 +101,6 @@ const floorAt = (n: Pt | 'hub' | 'you'): Pt => (n === 'hub' ? P(0, 0, 14) : n ==
 
 /** Which glyph a tool call shows over the desk, or none. */
 export function toolGlyph(tool: string): Glyph | null {
-  if (/^mcp__md-mail__/.test(tool)) return null;
   if (/^(WebFetch|WebSearch)$|browser|playwright|chrome/i.test(tool)) return 'web';
   if (/^Bash$|^BashOutput$/.test(tool)) return 'terminal';
   if (/^(Read|Write|Edit|MultiEdit|NotebookEdit)$/.test(tool)) return 'file';
@@ -120,13 +109,12 @@ export function toolGlyph(tool: string): Glyph | null {
   return 'spark';
 }
 
-export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done, toYou, team }: LifeInput): Life {
+export function useStudioLife({ seatOf, godId, paused, T, accentOf, done, toYou, team }: LifeInput): Life {
   const [flights, setFlights] = useState<Flight[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [clockRinging, setClockRinging] = useState(false);
-  const [postActive, setPostActive] = useState<Record<string, 'in' | 'out'>>({});
   const [beams, setBeams] = useState<Beam[]>([]);
   const [convs, setConvs] = useState<Record<string, Conversation>>({});
   const [arriving, setArriving] = useState<Set<string>>(new Set());
@@ -135,8 +123,8 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
   const openedAt = useRef(Date.now());
 
   // Read the latest inputs from inside long-lived listeners.
-  const live = useRef({ seatOf, godId, paused, posts, accentOf });
-  live.current = { seatOf, godId, paused, posts, accentOf };
+  const live = useRef({ seatOf, godId, paused, accentOf });
+  live.current = { seatOf, godId, paused, accentOf };
   // Pending timeouts only: each leaves the set when it fires, so a day of
   // events doesn't pile up ids (review, 2026-10-01).
   const timers = useRef(new Set<number>());
@@ -152,7 +140,7 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
   const deskTop = (agentId: string): Pt | null => {
     const seat = live.current.seatOf.get(agentId);
     if (!seat) return null;
-    return P(seat.at[0], seat.at[1] - 0.4, 72);
+    return P(seat.at[0], seat.at[1] - 0.4, 40); // on the desk: higher up it rises behind the name tag
   };
 
   const launch = (add: Flight[]) => {
@@ -243,33 +231,12 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Tool calls: mail or WhatsApp moves an envelope on its post's wire; anything else pops a glyph.
+  // A tool call pops a glyph.
   useEffect(() => {
     const onHook = (e: { agentId?: string; event: string; tool?: string; blocked?: boolean }) => {
       if (e.blocked) return;
       if (live.current.paused || e.event !== 'PreToolUse' || !e.agentId || !e.tool) return;
       const agentId = e.agentId;
-      const mail = /^mcp__md-mail__([a-z_]+)$/.exec(e.tool);
-      const chat = /^mcp__md-whatsapp__([a-z_]+)$/.exec(e.tool);
-      if (mail || chat) {
-        // Reading moves it in; a suggested reply or a chat marked handled, out.
-        const op = mail ? MAIL_TOOL_OPS[mail[1]] : WHATSAPP_TOOL_OPS[chat![1]];
-        if (!op || op === 'list') return;
-        const kind = mail ? 'mail' : 'chat';
-        const { posts: ps, seatOf: s } = live.current;
-        const i = ps.findIndex((p) => p.kind === kind && p.ownerId === agentId);
-        const seat = s.get(agentId);
-        if (i < 0 || !seat) return;
-        const dir: 'in' | 'out' = op === 'read' ? 'in' : 'out';
-        const post: Pt = [ps[i].gx, POST_GY - 0.3];
-        const ptsIn = curvePts(post, seat.pod.grid, 0.3, 12);
-        const path = dir === 'in' ? ptsIn : [...ptsIn].reverse();
-        const id = ps[i].id;
-        setPostActive((prev) => ({ ...prev, [id]: dir }));
-        later(3200, () => setPostActive((prev) => { const n = { ...prev }; delete n[id]; return n; }));
-        launch([{ key: `e${seqRef.current++}`, d: dpath(path), start: path[0], end: path[path.length - 1], kind, color: live.current.accentOf(agentId), ping: true }]);
-        return;
-      }
       const glyph = toolGlyph(e.tool);
       const at = glyph && deskTop(agentId);
       if (!glyph || !at) return;
@@ -377,7 +344,7 @@ export function useStudioLife({ seatOf, godId, paused, T, posts, accentOf, done,
     launch([{ key: `n${seqRef.current++}`, d, start: floorAt(a), end: floorAt(b), kind: 'note-plane', color: acc(fromId), ping: true }]);
     return true;
   };
-  return { svg, bubbles, clockRinging, postActive, arriving, throwNote };
+  return { svg, bubbles, clockRinging, arriving, throwNote };
 }
 
 /* ── Drawing ──────────────────────────────────────────────────────────────── */
@@ -391,7 +358,7 @@ function colorOf(kind: FlightKind, T: SceneTokens, own?: string): string {
     case 'clock': return T.amber;
     case 'inform': return '#9C98B8';
     case 'refuse': return '#4A4660';
-    case 'mail': case 'chat': case 'note-plane': return own ?? T.req;
+    case 'note-plane': return own ?? T.req;
     case 'owner': return T.indigo;
     default: return T.req;
   }
@@ -457,9 +424,6 @@ function TokenHead({ kind, color, T }: { kind: FlightKind; color: string; T: Sce
           <circle r={9} fill={color} />
           <path d="M-4,0 l3,2.8 l5.2,-5" fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
         </>
-      ) : kind === 'chat' ? (
-        // A chat line from WhatsApp: a speech bubble, so it never reads as mail.
-        <path d="M-10,-7 H10 V5 H-3 L-8,9 V5 H-10 Z" fill={T.tokBg} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
       ) : kind === 'clock' ? (
         <>
           <circle r={9} fill={color} />

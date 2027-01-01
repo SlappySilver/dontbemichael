@@ -173,3 +173,68 @@ test('a name already in .sent is archived beside it, not over it, and not routed
   assert.ok(fs.readdirSync(path.join(outbox, '.sent')).some((n) => n.endsWith('-repeat.json')), 'the new one is archived under a unique name');
   assert.equal(hive.routeOnce(), 0);
 });
+
+test('a list in "to", a body that is not text and a file too large are refused, and the sender hears why', async (t) => {
+  // Value: protects=a message its sender believes was delivered; fails_when=the router drops it unsaid
+  const cases = [
+    [{ to: ['worker-1', 'worker-2'], act: 'request', subject: 's', body: 'b' }, /not one id/, 'bad-to'],
+    [{ to: 'worker-1', act: 'request', subject: 's', body: { text: 'b' } }, /not text/, 'bad-text'],
+    [{ to: 'worker-1', act: 'request', subject: 's', body: 'x'.repeat(5_000_000) }, /is over \d+ MB/, 'too-big'],
+    [null, /not valid JSON/, 'malformed-json']
+  ];
+  for (const [message, says, reason] of cases) {
+    const { hive, outbox } = await floor(t);
+    const god = outbox.replace('worker-1', 'god-1');
+    writeOutbox(god, 'm.json', JSON.stringify(message));
+    hive.routeOnce();
+    assert.equal(hive.inbox('worker-1').length, 0);
+    const [note] = hive.inbox('god-1');
+    assert.equal(note?.subject, 'Message not delivered', reason);
+    assert.match(note.body, says);
+    assert.equal(eventsFor(hive, 'm.json')[0].reason, reason);
+  }
+});
+
+test('trouble with the disk never loses a message: it waits and goes out once, later', async (t) => {
+  // Value: protects=a message while the disk is full or a scanner holds a file; fails_when=any error sets the file aside
+  const { hive, outbox } = await floor(t);
+  const god = outbox.replace('worker-1', 'god-1');
+  const real = hive.deliver;
+  let broken = true;
+  hive.deliver = function (...a) { if (broken) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); return real.apply(this, a); };
+  writeOutbox(god, 'm.json', JSON.stringify({ to: 'worker-1', act: 'request', subject: 'bake', body: 'b' }));
+  hive.routeOnce(); hive.routeOnce();
+  assert.ok(fs.existsSync(path.join(god, 'm.json')), 'still in the outbox');
+  broken = false;
+  hive.routeOnce(); hive.routeOnce();
+  assert.deepEqual(hive.inbox('worker-1').map((m) => m.subject), ['bake']);
+  assert.equal(fs.existsSync(path.join(god, 'm.json')), false);
+});
+
+test('a file another program holds for a moment is read on a later pass', async (t) => {
+  const { hive, outbox } = await floor(t);
+  const god = outbox.replace('worker-1', 'god-1');
+  const file = writeOutbox(god, 'm.json', JSON.stringify({ to: 'worker-1', act: 'request', subject: 'bake', body: 'b' }));
+  const open = fs.openSync;
+  fs.openSync = (p, ...a) => { if (p === file) throw Object.assign(new Error('held'), { code: 'EBUSY' }); return open(p, ...a); };
+  try { hive.routeOnce(); } finally { fs.openSync = open; }
+  assert.ok(fs.existsSync(file));
+  hive.routeOnce();
+  assert.equal(hive.inbox('worker-1').length, 1);
+});
+
+test('the event log stays out of the history, also in an office that had it there', async (t) => {
+  // Value: protects=the disk; fails_when=each commit stores the whole log again
+  const { execFileSync } = require('node:child_process');
+  const { hive, outbox } = await floor(t);
+  const root = hive.root();
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  await hive.flushCommits();
+  git('add', '-f', 'log.jsonl'); git('commit', '-qm', 'an older version tracked it');
+  hive.untrackedLogs = false;
+  writeOutbox(outbox, 'm.json', JSON.stringify({ to: 'god', act: 'done', subject: 's', body: 'b' }));
+  hive.routeOnce();
+  await hive.flushCommits();
+  assert.equal(git('ls-files', '--', 'log.jsonl').trim(), '');
+  assert.ok(fs.statSync(path.join(root, 'log.jsonl')).size > 0, 'the log itself stays');
+});

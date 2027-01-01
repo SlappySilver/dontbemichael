@@ -29,7 +29,7 @@ fs.writeFileSync(EMPTY_CONFIG, '');
 const g = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'init.defaultBranch=main', ...args], { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: EMPTY_CONFIG, GIT_CONFIG_NOSYSTEM: '1' } });
 
 /** An office with a stand in GitHub repo holding one commit on main. */
-function office(t, mode = 'push') {
+function office(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'md-localgit-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const upstream = path.join(root, 'github', 'acme', 'site.git');
@@ -45,7 +45,7 @@ function office(t, mode = 'push') {
   g(upstream, 'symbolic-ref', 'HEAD', 'refs/heads/main');
   const cwd = path.join(root, 'office', 'IT');
   fs.mkdirSync(cwd, { recursive: true });
-  const caps = { nick: { repos: [{ repo: 'acme/site', mode, seen: 'private' }] } };
+  const caps = { nick: { repos: [{ repo: 'acme/site', seen: 'private' }] } };
   const told = [];
   const held = new GitHubHeldStore({ path: path.join(root, 'private', 'held.json'), tell: (to, subject, body) => told.push({ to, subject, body }), changed: () => {} });
   fs.mkdirSync(path.join(root, 'private'), { recursive: true });
@@ -70,7 +70,16 @@ function office(t, mode = 'push') {
     g(clone, 'bundle', 'create', '--quiet', bundle, branch, '--not', 'origin/HEAD');
   };
   const remoteHead = (branch) => { try { return g(upstream, 'rev-parse', `refs/heads/${branch}`).trim(); } catch { return null; } };
-  return { lg, held, told, caps, upstream, clone, bundle, work, remoteHead, root };
+  /** A push the owner approves: the first try waits on the card, the second goes. */
+  const push = async (body) => {
+    const first = await lg.push('nick', body);
+    const card = held.waiting()[0];
+    if (!card) return first;
+    assert.equal(first.ok, false, 'never pushed before the owner said yes');
+    held.decide(card.id, 'approve');
+    return lg.push('nick', body);
+  };
+  return { lg, push, held, told, caps, upstream, clone, bundle, work, remoteHead, root };
 }
 
 test('branch names: only plain agent/ names pass', () => {
@@ -81,19 +90,17 @@ test('branch names: only plain agent/ names pass', () => {
   }
 });
 
-test('push rules follow the GitHub modes, and .github waits for the owner', () => {
-  // Value: protects=a local push obeys the same Pull only / Pull and push / Push on approval rules as GitHub's write tools; fails_when=Pull only pushes, approval skips the owner, or a workflow change goes out unasked; why_new=github-local-git.md; seam=none
-  const cap = (mode) => ({ repos: [{ repo: 'acme/site', mode, seen: 'private' }] });
+test('every push waits for the owner, and a wrong one is refused', () => {
+  // Value: protects=no local push reaches GitHub without the owner's yes; fails_when=any push is allowed outright, or an unlisted, newly public or empty one reaches the card
+  const cap = { repos: [{ repo: 'acme/site', seen: 'private' }] };
   const one = [{ status: 'M', path: 'index.html', added: 1, deleted: 1 }];
   const wf = [{ status: 'M', path: '.github/workflows/ci.yml', added: 1, deleted: 0 }];
-  assert.equal(L.decidePush(cap('pull'), 'acme/site', one, 'private').kind, 'refuse');
-  assert.equal(L.decidePush(cap('push'), 'acme/site', one, 'private').kind, 'allow');
-  assert.equal(L.decidePush(cap('approval'), 'acme/site', one, 'private').kind, 'hold');
-  assert.equal(L.decidePush(cap('push'), 'acme/site', wf, 'private').kind, 'hold');
-  assert.equal(L.decidePush(cap('push'), 'acme/other', one, 'private').kind, 'refuse');
-  assert.equal(L.decidePush(cap('push'), 'acme/site', one, 'public').kind, 'refuse', 'a repo seen private that turned public waits for the owner');
-  assert.equal(L.decidePush(cap('push'), 'acme/site', one, 'unknown').kind, 'refuse');
-  assert.equal(L.decidePush(cap('push'), 'acme/site', [], 'private').kind, 'refuse');
+  assert.equal(L.decidePush(cap, 'acme/site', one, 'private').kind, 'hold');
+  assert.equal(L.decidePush(cap, 'acme/site', wf, 'private').kind, 'hold');
+  assert.equal(L.decidePush(cap, 'acme/other', one, 'private').kind, 'refuse');
+  assert.equal(L.decidePush(cap, 'acme/site', one, 'public').kind, 'refuse', 'a repo seen private that turned public waits for the owner');
+  assert.equal(L.decidePush(cap, 'acme/site', one, 'unknown').kind, 'refuse');
+  assert.equal(L.decidePush(cap, 'acme/site', [], 'private').kind, 'refuse');
   assert.deepEqual(L.pushFlags([...wf, { status: 'D', path: '.env', added: null, deleted: 2 }], '+const k = 1\n', 'public', true).sort(), ['delete', 'envfile', 'large', 'public', 'workflow']);
 });
 
@@ -105,7 +112,7 @@ test('sync makes the app\'s copy and the member\'s working copy; a one line chan
   assert.ok(fs.existsSync(path.join(o.clone, 'test', 'site.test.js')));
   const big = fs.readFileSync(path.join(o.clone, 'test', 'site.test.js'), 'utf8');
   o.work('agent/word-limit', 'test/site.test.js', big.replace('981', '983'), 'Raise the home page word limit');
-  const p = await o.lg.push('nick', { repo: 'acme/site', branch: 'agent/word-limit' });
+  const p = await o.push({ repo: 'acme/site', branch: 'agent/word-limit' });
   assert.ok(p.ok, p.text);
   assert.match(p.text, /1 file changed/);
   assert.equal(o.remoteHead('agent/word-limit'), g(o.clone, 'rev-parse', 'HEAD').trim());
@@ -113,17 +120,14 @@ test('sync makes the app\'s copy and the member\'s working copy; a one line chan
   assert.ok(!fs.readdirSync(path.join(o.root, 'private', 'git-held', 'incoming')).length, 'the bundle copy is gone');
 });
 
-test('Pull only, other repos and bad branches never push', gitOnly, async (t) => {
+test('other repos and bad branches never push', gitOnly, async (t) => {
   // Value: protects=the modes and repo list hold for local pushes; fails_when=a Pull only member, an unlisted repo or main gets pushed; why_new=github-local-git.md; seam=local repo stands in for GitHub
-  const o = office(t, 'pull');
-  assert.ok((await o.lg.sync('nick', { repo: 'acme/site' })).ok, 'Pull only still gets a working copy');
+  const o = office(t);
+  assert.ok((await o.lg.sync('nick', { repo: 'acme/site' })).ok);
   o.work('agent/x', 'index.html', 'changed\n');
-  const p = await o.lg.push('nick', { repo: 'acme/site', branch: 'agent/x' });
-  assert.equal(p.ok, false); assert.match(p.text, /Pull only/);
-  o.caps.nick.repos[0].mode = 'push';
   assert.match((await o.lg.push('nick', { repo: 'acme/site', branch: 'main' })).text, /agent\//);
-  assert.match((await o.lg.push('nick', { repo: 'acme/other', branch: 'agent/x' })).text, /has not given you/);
-  assert.match((await o.lg.sync('nick', { repo: 'acme/other' })).text, /has not given you/);
+  assert.match((await o.lg.push('nick', { repo: 'acme/other', branch: 'agent/x' })).text, /not one of the repos/);
+  assert.match((await o.lg.sync('nick', { repo: 'acme/other' })).text, /not one of the repos/);
   assert.equal(o.remoteHead('agent/x'), null);
 });
 
@@ -148,7 +152,7 @@ test('a push that is not a fast forward is refused; nothing is force pushed', gi
   const o = office(t);
   await o.lg.sync('nick', { repo: 'acme/site' });
   o.work('agent/x', 'index.html', 'one\n');
-  assert.ok((await o.lg.push('nick', { repo: 'acme/site', branch: 'agent/x' })).ok);
+  assert.ok((await o.push({ repo: 'acme/site', branch: 'agent/x' })).ok);
   const first = o.remoteHead('agent/x');
   o.work('agent/x', 'index.html', 'two\n'); // rebuilt from origin/HEAD: does not contain the first push
   const p = await o.lg.push('nick', { repo: 'acme/site', branch: 'agent/x' });
@@ -156,9 +160,9 @@ test('a push that is not a fast forward is refused; nothing is force pushed', gi
   assert.equal(o.remoteHead('agent/x'), first);
 });
 
-test('Push on approval holds the push with its real diff; the approved commit goes once', gitOnly, async (t) => {
+test('the card holds the push with its real diff; the approved commit goes once', gitOnly, async (t) => {
   // Value: protects=the owner sees the actual changed lines and only that commit goes out; fails_when=a held push goes out unapproved, the card lacks the diff, or a new commit rides on the old approval; why_new=github-local-git.md held push; seam=local repo stands in for GitHub
-  const o = office(t, 'approval');
+  const o = office(t);
   await o.lg.sync('nick', { repo: 'acme/site' });
   o.work('agent/x', 'index.html', '<h1>Hello</h1>\n', 'Say hello');
   const first = await o.lg.push('nick', { repo: 'acme/site', branch: 'agent/x' });
@@ -195,7 +199,7 @@ test('a .gitattributes diff driver in the repo never runs a program', { ...gitOn
   const prev = process.env.GIT_CONFIG_PARAMETERS;
   process.env.GIT_CONFIG_PARAMETERS = `'diff.evil.command=${evil}' 'diff.evil.textconv=${evil}'`;
   t.after(() => { if (prev === undefined) delete process.env.GIT_CONFIG_PARAMETERS; else process.env.GIT_CONFIG_PARAMETERS = prev; });
-  assert.ok((await o.lg.push('nick', { repo: 'acme/site', branch: 'agent/x' })).ok);
+  assert.ok((await o.push({ repo: 'acme/site', branch: 'agent/x' })).ok);
   assert.equal(fs.existsSync(marker), false);
 });
 
@@ -241,17 +245,16 @@ test('each member\'s shell reads only its own repos\' mirrors, and no file tool 
 
 test('md-git calls pass the connector gate as the app\'s own server; the broker routes them per member', { timeout: 10_000 }, async (t) => {
   // Value: protects=members can reach git_sync and git_push, only through the broker with their own token, and a resource call naming md-git is refused; fails_when=the gate refuses md-git tools, or the route answers without a member token; why_new=github-local-git.md; seam=fake handler
-  const C = loadTs('src/shared/claudeConnectors.ts');
-  assert.equal(C.mcpTarget({}, 'mcp__md-git__git_push', {}).kind, 'app');
-  assert.equal(C.mcpTarget({}, 'ListMcpResourcesTool', { server: 'md-git' }).kind, 'app');
+  const C = loadTs('src/shared/teamConnectors.ts');
+  assert.equal(C.mcpRefusal('nick', 'mcp__md-git__git_push'), null);
   const electron = require.resolve('electron');
   require.cache[electron] = require.cache[electron] || { id: electron, filename: electron, loaded: true, exports: {} };
-  const { IntegrationBroker } = loadTs('src/main/integrationBroker.ts');
+  const { IntegrationBroker } = loadTs('src/main/broker.ts');
   const calls = [];
-  const broker = new IntegrationBroker({ getRecord: () => undefined, getSecret: () => undefined, git: async (agentId, op, body) => { calls.push({ agentId, op, body }); return { status: 200, body: { ok: true, text: 'done' } }; } });
+  const broker = new IntegrationBroker({ git: async (agentId, op, body) => { calls.push({ agentId, op, body }); return { status: 200, body: { ok: true, text: 'done' } }; } });
   await broker.start();
   t.after(() => broker.stop());
-  const nick = broker.grant('pty-n', [], 'nick');
+  const nick = broker.grant('pty-n', 'nick');
   const http = require('node:http');
   const post = (route, headers) => new Promise((resolve) => {
     const req = http.request(new URL(route, broker.url()), { method: 'POST', headers: { 'content-type': 'application/json', ...headers } }, (res) => { let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve({ status: res.statusCode, body: b })); });
@@ -260,8 +263,6 @@ test('md-git calls pass the connector gate as the app\'s own server; the broker 
   assert.equal((await post('/git/git_sync', { 'x-md-broker-token': nick })).status, 200);
   assert.deepEqual(calls, [{ agentId: 'nick', op: 'git_sync', body: { repo: 'acme/site' } }]);
   assert.equal((await post('/git/git_sync', {})).status, 401);
-  const worker = broker.grant('pty-w', []);
-  assert.equal((await post('/git/git_sync', { 'x-md-broker-token': worker })).status, 404, 'only team members');
 });
 
 test('the md-git server lists its two tools and passes a call to the broker, an error as isError', { timeout: 15_000 }, async (t) => {

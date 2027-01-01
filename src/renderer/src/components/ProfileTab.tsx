@@ -9,8 +9,7 @@ import { fillBusiness } from '@shared/teamPlan';
 import type { AgentDefinitionV2 } from '@shared/agentDefinition';
 import { useStore, type Agent } from '@/store/store';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
-import { agentAccessSummary, type AccessItem } from '@shared/agentAccess';
-import { SENDING_LABEL_KEY } from './sendingLabels';
+import { connectedServices } from '@shared/teamConnectors';
 import { effectiveWorkStyle } from '@shared/michaelWorkStyle';
 import { ScheduledJobsList } from './ScheduledJobs';
 import { groupName } from './fieldText';
@@ -103,27 +102,9 @@ export function ProfileTab({ agent }: { agent: Agent }) {
   const businessLine = office?.business.name
     ? [office.business.name, office.business.city].filter(Boolean).join(t('profile.listJoiner'))
     : '';
-  // What this agent can really reach, by the Access tab's own rules; never
-  // the pack card's wish list (owner, 2026-10-02).
+  // What this agent can really reach, never the pack card's wish list (owner, 2026-10-02).
   const config = useHarnessConfig();
-  const [booksAnswer, setBooksAnswer] = useState<{ id: string; on: boolean } | undefined>(undefined);
-  useEffect(() => {
-    let alive = true;
-    void window.cth.quickbooksRoleDefaults().then((ids) => { if (alive) setBooksAnswer({ id: agent.id, on: ids.includes(agent.id) }); }).catch(() => {});
-    return () => { alive = false; };
-  }, [agent.id]);
-  const booksDefault = booksAnswer?.id === agent.id ? booksAnswer.on : undefined;
-  // QuickBooks waits for its role default, as on the Access tab.
-  const uses = config
-    ? agentAccessSummary(config, agent.id, booksDefault === true).filter((i) => i.kind !== 'quickbooks' || booksDefault !== undefined)
-    : [];
-  const useLabel = (i: AccessItem): string =>
-    i.kind === 'mailbox' ? `${i.address} (${t(SENDING_LABEL_KEY[i.sending])})`
-      : i.kind === 'send-only' ? t('capabilities.sendOnlyUse', { address: i.address, sending: t(SENDING_LABEL_KEY[i.sending]) })
-      : i.kind === 'quickbooks' ? `QuickBooks (${t(i.changes ? 'capabilities.booksCanChange' : 'capabilities.booksReadOnly')})`
-        : i.kind === 'whatsapp' ? t('whatsapp.title')
-        : i.kind === 'google' ? `${i.email} (Google)`
-        : i.key;
+  const uses = config ? connectedServices(config, agent.id) : [];
 
   return (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', background: 'var(--cth-paper-200)' }}>
@@ -200,7 +181,7 @@ export function ProfileTab({ agent }: { agent: Agent }) {
             )}
             {uses.length > 0 && (
               <Fact label={t('profile.connections')}>
-                {uses.map(useLabel).join(t('profile.listJoiner'))}
+                {uses.join(t('profile.listJoiner'))}
               </Fact>
             )}
             {agent.model && <Fact label={t('profile.model')}>{agent.model}</Fact>}

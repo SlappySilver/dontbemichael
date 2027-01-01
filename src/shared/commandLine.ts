@@ -5,7 +5,7 @@
  *  token too. A quote with no closing partner stays a literal character.
  *
  *  Shared because both sides split command lines: the renderer's spawn flows
- *  (AddAgentModal, restore, command center) and main (hiddenClaude, hiddenModel),
+ *  (restore, command center) and main (hiddenClaude, hiddenModel),
  *  so the two never drift. */
 export function tokenizeCommand(command: string): string[] {
   const out: string[] = [];

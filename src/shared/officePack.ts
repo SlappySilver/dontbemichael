@@ -4,7 +4,7 @@
  * Onboarding asks one question ("what kind of business do you run?") and answers
  * it with a pack: the recommended cast, what each agent does, which connections
  * it needs, and when the office works. Packs ship inside the app, and can also
- * arrive from a file or a `dontbemichael://` link.
+ * arrive from a file.
  *
  * THREE RULES THIS FILE ENFORCES, each from a recorded decision:
  *

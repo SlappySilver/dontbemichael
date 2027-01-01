@@ -50,7 +50,7 @@ function migratedBakery() {
     recentHives: [home],
     businessName: 'Harbor Bakery',
     businessTeam: [],
-    mailboxes: [{ id: 'mb1', address: 'orders@bakery.example', label: 'Orders' }],
+    google: [{ id: 'mb1', address: 'orders@bakery.example', label: 'Orders' }],
     planPriceMonthly: 100,
     notifications: false
   }));
@@ -74,7 +74,7 @@ test('after the move readers see the open business, and saves land in its entry'
   const id = file.readOfficeId(home);
   const cfg = config.readConfig();
   assert.equal(cfg.businessName, 'Harbor Bakery');
-  assert.equal(cfg.mailboxes.length, 1);
+  assert.equal(cfg.google.length, 1);
   assert.equal(cfg.notifications, false);
   assert.equal(cfg.offices, undefined, 'other businesses are never part of what readers see');
 
@@ -101,7 +101,7 @@ test('another office open: its own settings, and saves go to it', () => {
   settings.adoptOpenOffice();
   const cfg = config.readConfig();
   assert.equal(cfg.businessName, undefined, 'none of the bakery');
-  assert.equal(cfg.mailboxes, undefined);
+  assert.equal(cfg.google, undefined);
   assert.equal(cfg.onboardingComplete, false, 'a business with nothing saved runs setup');
 
   config.writeConfig({ businessName: 'Northgate Realty', onboardingComplete: true });
@@ -109,7 +109,7 @@ test('another office open: its own settings, and saves go to it', () => {
 
   config.writeConfig({ harnessHome: bakery });
   assert.equal(config.readConfig().businessName, 'Harbor Bakery');
-  assert.equal(config.readConfig().mailboxes[0].address, 'orders@bakery.example');
+  assert.equal(config.readConfig().google[0].address, 'orders@bakery.example');
 });
 
 test('a save that also opens a folder files its business fields under that folder', () => {
@@ -196,7 +196,7 @@ test('launch moves settings on every launch, with no switch, before any service 
   assert.ok(gate > main.indexOf("app.setPath('userData'"), 'after the data folder is set');
   // Before anything opens a business's journal or file, so they open in the
   // office's own place, and before any service starts.
-  for (const first of ['new MailService(', 'new MailApprovals(', 'app.whenReady().then(']) {
+  for (const first of ['new OutgoingFiles(', 'app.whenReady().then(']) {
     assert.ok(move < main.indexOf(first), `before ${first}`);
   }
 });

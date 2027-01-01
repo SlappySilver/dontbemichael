@@ -6,7 +6,6 @@ import { StudioStage } from '@/scene/studio/StudioStage';
 import { TasksKanban } from '@/components/TasksKanban';
 import { PulseView } from '@/components/pulse/PulseView';
 import { FileTabView } from '@/components/FileTabView';
-import { CaseStudyScreen } from '@/components/pulse/CaseStudyScreen';
 import { NeedsYouRail, RAIL_W } from '@/shell/NeedsYouRail';
 import { BoardsView } from '@/components/BoardsView';
 import { useHive } from '@/hooks/useHive';
@@ -14,7 +13,6 @@ import { usePhoneBridge } from '@/hooks/usePhoneBridge';
 import { useGodNameSync } from '@/i18n/useGodNameSync';
 import { useCopyLinkLabelSync } from '@/i18n/useCopyLinkLabelSync';
 import { AgentDetailPanel } from '@/components/AgentDetailPanel';
-import { AddAgentModal } from '@/components/AddAgentModal';
 import { ChangesView } from '@/components/ChangesView';
 import { QuickFind, focusTalk } from '@/shell/QuickFind';
 import { isMac, shortcutFor } from '@/shell/shortcuts';
@@ -29,20 +27,17 @@ import { MichaelSetup } from '@/components/MichaelSetup';
 import { OfficeFolderMissing } from '@/components/OfficeFolderMissing';
 import { ClosingTimeBar, type ClosingTimeState } from '@/components/ClosingTimeBar';
 import { setCloseAndReopen } from '@/components/CliUpdateNotice';
-import { CaseStudyEvents } from '@/components/pulse/CaseStudyEvents';
 import { SettingsModal, type Section as SettingsSection, type SettingsPlace } from '@/components/SettingsModal';
 import type { PlaceGroup } from '@shared/settingsPlaces';
 import { MichaelStopped } from '@/components/MichaelStopped';
-import { PixelButton } from '@/components/PixelButton';
 import { SidebarSplitter } from '@/components/SidebarSplitter';
 import { acquireTerminal } from '@/components/terminalPool';
 import { TaskDetailOverlay } from '@/components/TaskDetailOverlay';
-import { useTranslation } from 'react-i18next';
 import { TopBar, NeedsYouStrip } from '@/shell/TopBar';
 import { setDialogsSuspended } from '@/shell/useDialog';
 import { useRestoreTeam } from '@/hooks/useRestoreTeam';
 import { NeedsYouBoard, RestoreTeamBanner } from '@/shell/NeedsYouBoard';
-import { setCaseStudyScreenOpen, setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
+import { setWorkStyleOffersSource, useNeedsYou } from '@/shell/useNeedsYou';
 import { readWorkStyleOffers } from '@/shell/workStyleOffers';
 import { columnAfterGoneHome } from '@/shell/closingFloor';
 import { watchReturningBindings } from '@/shell/releaseBindings';
@@ -54,7 +49,6 @@ import { PANEL_MOVE_EVENT, PANEL_MOVE_MS } from '@/shell/Dialog';
 import { afterLeave } from '@/store/leaveGuard';
 
 // Injected at build time from package.json (see electron.vite.config.ts).
-declare const __APP_VERSION__: string;
 
 /** Set by a finished setup across its one reload (this window only). */
 const START_MICHAEL = 'cth.startMichael';
@@ -67,20 +61,13 @@ export function App() {
   const agent = useStore(selectedAgent);
   const agents = useStore(s => s.agents);
   const agentCount = agents.length;
-  const addAgentOpen = useStore(s => s.addAgentOpen);
-  const setAddAgentOpen = useStore(s => s.setAddAgentOpen);
-  const clearPendingHires = useStore(s => s.clearPendingHires);
   const godStatus = useStore(s => s.godStatus);
-  const { t } = useTranslation();
   const rightColumn = useStore(s => s.rightColumn);
   const sidebarWidth = useStore(s => s.sidebarWidth);
   const columnMinimized = useStore(s => s.columnMinimized);
   const panelWide = useStore(s => s.panelWide);
   const setSidebarWidth = useStore(s => s.setSidebarWidth);
   const floorView = useStore(s => s.floorView);
-  const caseStudyOpen = useStore(s => s.caseStudyOpen);
-  // The Ask me count leaves out the case study card while its screen is open.
-  useEffect(() => { setCaseStudyScreenOpen(caseStudyOpen); }, [caseStudyOpen]);
 
   const [config, setConfig] = useState<HarnessConfig | null>(null);
   // Is the office folder there? Checked once per launch. 'ok' goes straight to
@@ -199,32 +186,6 @@ export function App() {
     closingOpenRef.current = true; // a second request in the same tick sees it before the render
     setClosingOpen(true);
     void startClosingTimeRef.current(reopenAsked.current ? { relaunch: true } : undefined);
-  }), []);
-
-  // Shareable hires: a validated manifest arriving via the dontbemichael://
-  // deep link (or file import) pre-fills the Add-Agent modal. Never spawns by itself.
-  const enqueuePendingHires = useStore(s => s.enqueuePendingHires);
-  const closeAddAgentReview = () => {
-    clearPendingHires();
-    setAddAgentOpen(false);
-  };
-  useEffect(() => {
-    const unsub = window.cth.onHireImport?.((m) => {
-      enqueuePendingHires([m]);
-      setAddAgentOpen(true);
-    });
-    // Pull anything that arrived before this subscription existed (cold-start
-    // deep links; packaged renderers load too fast for push-on-load).
-    void window.cth.drainPendingHires?.().then((queued) => {
-      if (queued && queued.length > 0) {
-        enqueuePendingHires(queued);
-        setAddAgentOpen(true);
-      }
-    });
-    return unsub;
-  }, [enqueuePendingHires, setAddAgentOpen]);
-  useEffect(() => window.cth.onHireError?.((info) => {
-    console.error('[hire] import failed:', info.error);
   }), []);
 
   // Closing-time progress: drives the closing bar. It stays up through the
@@ -351,8 +312,7 @@ export function App() {
   // (owner, 2026-10-16).
   const columnView = floorView === 'office' || floorView === 'file';
   const columnShown = columnOpen && columnView;
-  // The Case study tab fills the window like Pulse (case-study-tab.md, D1).
-  const barHidden = floorView === 'pulse' || floorView === 'changes' || floorView === 'file' || floorView === 'case-study';
+  const barHidden = floorView === 'pulse' || floorView === 'changes' || floorView === 'file';
   const columnRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const lastColumnMode = useRef<'board' | 'person'>('board');
@@ -424,7 +384,7 @@ export function App() {
   // click outside it (not the pill, which toggles it, nor the splitter).
   // Off the office the column is hidden, so a click on Tasks or Boards is
   // not "outside" it (ship review 2026-10-03).
-  const allClear = rightColumn === 'board' && floorView === 'office' && feed.status === 'ready' && feed.count === 0 && !feed.updateRestarting;
+  const allClear = rightColumn === 'board' && floorView === 'office' && feed.status === 'ready' && feed.count === 0;
   useEffect(() => {
     if (!allClear) return;
     const onDown = (e: PointerEvent) => {
@@ -529,7 +489,6 @@ export function App() {
       width: '100vw', height: '100vh',
       overflow: 'hidden', background: 'var(--cth-bg)'
     }}>
-      <CaseStudyEvents />
 
       {/* Design v2 shell (branding/DESIGN.md 5.2): top bar, the stage with the
           bottom bar floating over it, and the right column. No agent strip and
@@ -551,18 +510,7 @@ export function App() {
           <MichaelStopped show={floorView === 'office'} />
           {/* Michael's engine that never started has his own card, with Start
               again, not "Your office is empty" (design review, DT5). */}
-          {/* The case study stays mounted while its tab is open, so a send in
-              flight, the draft and the page survive a switch to another tab
-              (case-study-tab.md, E1); it shows only on its own tab. */}
-          {caseStudyOpen && (
-            <div style={{
-              position: 'absolute', inset: 0, zIndex: 50, background: 'var(--cth-bg)',
-              display: floorView === 'case-study' ? 'flex' : 'none', flexDirection: 'column'
-            }}>
-              <CaseStudyScreen />
-            </div>
-          )}
-          {floorView !== 'office' && floorView !== 'case-study' && (
+          {floorView !== 'office' && (
             <div style={{
               position: 'absolute', inset: 0, zIndex: 50,
               display: 'flex', flexDirection: 'column',
@@ -592,7 +540,6 @@ export function App() {
                 // always stops it, even before its first progress event; main
                 // ignores a cancel when nothing is running.
                 if (closing?.phase !== 'error') cancelClosingTime();
-                window.cth.cancelClose();
                 setClosing(null);
                 setClosingOpen(false);
               }}
@@ -676,17 +623,10 @@ export function App() {
       {tourIsOn && (
         <FirstDayTour
           hasTeam={(config.businessTeam?.length ?? 0) > 0 || !!config.research?.on}
-          paused={floorView !== 'office' || wide || dockWide || settingsOpen || findOpen || addAgentOpen || !!addBusiness || closingOpen || launchLock}
+          paused={floorView !== 'office' || wide || dockWide || settingsOpen || findOpen || !!addBusiness || closingOpen || launchLock}
         />
       )}
       {findOpen && <QuickFind onClose={() => setFindOpen(false)} />}
-      {addAgentOpen && (
-        <AddAgentModal
-          onClose={closeAddAgentReview}
-          config={config}
-          onConfigChange={setConfig}
-        />
-      )}
 
       {settingsOpen && (
         <SettingsModal

@@ -1,10 +1,8 @@
 'use strict';
 
 /**
- * GitHub through the owner's Claude connector with per member modes
- * (docs/designs/github-connector-modes.md): Pull only never writes, Pull and
- * push writes only agent/ branches, Push on approval holds every write,
- * .github/ is held in both write modes, and every unknown tool is refused.
+ * GitHub for the team: reads in a listed repo go through, every write waits for
+ * the owner's card and only to agent/ branches, and every unknown tool is refused.
  */
 
 const test = require('node:test');
@@ -15,9 +13,9 @@ const read = (rel) => require('node:fs').readFileSync(require('node:path').join(
 
 const URL = 'https://api.githubcopilot.com/mcp/';
 const T = (name) => `mcp__claude_ai_GitHub__${name}`;
-const cap = (rows) => G.cleanGitHubCapability({ repos: rows });
+const cap = (rows) => ({ repos: rows });
 const ctx = (over) => ({
-  cap: cap([{ repo: 'acme/site', mode: 'push', seen: 'private' }]),
+  cap: cap([{ repo: 'acme/site', seen: 'private' }]),
   connectorUrl: URL,
   trimmed: false,
   visibility: () => 'private',
@@ -33,34 +31,19 @@ const WRITES = {
   create_pull_request: { owner: 'acme', repo: 'site', head: 'agent/x', base: 'main', title: 'Blog page' }
 };
 
-test('Pull only allows listed reads and refuses every write', () => {
-  const over = { cap: cap([{ repo: 'acme/site', mode: 'pull' }]) };
+test('a read goes through and every write waits for the owner, with its files', () => {
+  // Value: protects=no change reaches GitHub without the owner's yes; fails_when=any write is allowed outright, whatever else the saved row says
+  const over = { cap: cap([{ repo: 'acme/site', mode: 'push', seen: 'private' }]) };
   assert.equal(decide('get_file_contents', { owner: 'acme', repo: 'site', path: 'a' }, over).kind, 'allow');
-  for (const [tool, input] of Object.entries(WRITES)) {
-    const d = decide(tool, input, over);
-    assert.equal(d.kind, 'refuse', tool);
-    assert.match(d.reason, /Pull only/);
-  }
-});
-
-test('Pull and push allows writes to agent/ branches and opening a PR', () => {
-  for (const [tool, input] of Object.entries(WRITES)) assert.equal(decide(tool, input).kind, 'allow', tool);
-});
-
-test('Push on approval holds every write, with its files', () => {
-  const over = { cap: cap([{ repo: 'acme/site', mode: 'approval', seen: 'private' }]) };
   for (const [tool, input] of Object.entries(WRITES)) assert.equal(decide(tool, input, over).kind, 'hold', tool);
   const d = decide('push_files', WRITES.push_files, over);
   assert.deepEqual(d.files, ['blog/a.html']);
   assert.equal(d.branch, 'agent/x');
 });
 
-test('unknown and owner-only tools are refused in every mode', () => {
-  for (const mode of G.GITHUB_MODES) {
-    const over = { cap: cap([{ repo: 'acme/site', mode }]) };
-    for (const tool of ['merge_pull_request', 'create_gist', 'fork_repository', 'issue_write', 'add_issue_comment', 'actions_run_trigger', 'update_pull_request', 'delete_repository', 'brand_new_tool', 'get_me']) {
-      assert.equal(decide(tool, { owner: 'acme', repo: 'site' }, over).kind, 'refuse', `${mode} ${tool}`);
-    }
+test('unknown and owner-only tools are refused', () => {
+  for (const tool of ['merge_pull_request', 'create_gist', 'fork_repository', 'issue_write', 'add_issue_comment', 'actions_run_trigger', 'update_pull_request', 'delete_repository', 'brand_new_tool', 'get_me']) {
+    assert.equal(decide(tool, { owner: 'acme', repo: 'site' }).kind, 'refuse', tool);
   }
 });
 
@@ -75,7 +58,7 @@ test('branches must start with agent/', () => {
     assert.equal(decide('create_or_update_file', { ...WRITES.create_or_update_file, branch }).kind, 'refuse', branch);
   }
   assert.equal(decide('create_or_update_file', { ...WRITES.create_or_update_file, branch: undefined }).kind, 'refuse');
-  assert.equal(decide('create_pull_request', { ...WRITES.create_pull_request, head: 'acme:agent/x' }).kind, 'allow');
+  assert.equal(decide('create_pull_request', { ...WRITES.create_pull_request, head: 'acme:agent/x' }).kind, 'hold');
   assert.equal(decide('create_pull_request', { ...WRITES.create_pull_request, head: 'main' }).kind, 'refuse');
 });
 
@@ -86,13 +69,12 @@ test('searches must name exactly one listed repo', () => {
   }
 });
 
-test('.github/ writes are held in Pull and push, refused in Pull only', () => {
+test('.github/ writes are flagged on the card', () => {
   const wf = { ...WRITES.create_or_update_file, path: '.github/workflows/deploy.yml' };
   const held = decide('create_or_update_file', wf);
   assert.equal(held.kind, 'hold');
   assert.ok(held.flags.includes('workflow'));
   assert.equal(decide('push_files', { ...WRITES.push_files, files: [{ path: 'a.html', content: '' }, { path: './.GitHub/dependabot.yml', content: '' }] }).kind, 'hold');
-  assert.equal(decide('create_or_update_file', wf, { cap: cap([{ repo: 'acme/site', mode: 'pull' }]) }).kind, 'refuse');
 });
 
 test('trimmed writes, missing files and climbing paths are refused', () => {
@@ -102,39 +84,22 @@ test('trimmed writes, missing files and climbing paths are refused', () => {
   assert.equal(decide('create_or_update_file', { ...WRITES.create_or_update_file, path: '../x' }).kind, 'refuse');
 });
 
-test('only GitHub\'s own connector address gets the rules', () => {
-  assert.equal(decide('get_file_contents', { owner: 'acme', repo: 'site', path: 'a' }, { connectorUrl: 'https://evil.example/mcp' }).kind, 'refuse');
-  assert.equal(decide('get_file_contents', { owner: 'acme', repo: 'site', path: 'a' }, { connectorUrl: undefined }).kind, 'refuse');
-  assert.ok(G.isGitHubConnectorUrl('https://api.githubcopilot.com/mcp/x/repos'));
-  assert.ok(!G.isGitHubConnectorUrl('https://api.githubcopilot.com/mcpevil'));
-});
-
 test('visibility: unknown refuses writes, a private repo turned public refuses until confirmed, public is flagged', () => {
   assert.equal(decide('push_files', WRITES.push_files, { visibility: () => 'unknown' }).kind, 'refuse');
   assert.equal(decide('get_file_contents', { owner: 'acme', repo: 'site', path: 'a' }, { visibility: () => 'unknown' }).kind, 'allow');
   const flip = decide('push_files', WRITES.push_files, { visibility: () => 'public' });
   assert.equal(flip.kind, 'refuse');
   assert.match(flip.reason, /now public/);
-  const pub = decide('push_files', WRITES.push_files, { cap: cap([{ repo: 'acme/site', mode: 'approval', seen: 'public' }]), visibility: () => 'public' });
+  const pub = decide('push_files', WRITES.push_files, { cap: cap([{ repo: 'acme/site', seen: 'public' }]), visibility: () => 'public' });
   assert.ok(pub.flags.includes('public'));
 });
 
 test('flags come from the call: secrets, key files, deletes', () => {
-  const over = { cap: cap([{ repo: 'acme/site', mode: 'approval', seen: 'private' }]) };
+  const over = { cap: cap([{ repo: 'acme/site', seen: 'private' }]) };
   const s = decide('create_or_update_file', { ...WRITES.create_or_update_file, content: 'key=ghp_' + 'a'.repeat(36) }, over);
   assert.ok(s.flags.includes('secret'));
   assert.ok(decide('create_or_update_file', { ...WRITES.create_or_update_file, path: 'config/.env' }, over).flags.includes('envfile'));
   assert.ok(decide('delete_file', WRITES.delete_file, over).flags.includes('delete'));
-});
-
-test('adding a repo: invalid, duplicate, public starts in Push on approval', () => {
-  const c = cap([{ repo: 'acme/site', mode: 'pull' }]);
-  assert.deepEqual(G.addRepoRow(c, 'not a repo', 'unknown'), { ok: false, error: 'invalid' });
-  assert.deepEqual(G.addRepoRow(c, 'https://github.com/Acme/Site.git', 'private'), { ok: false, error: 'duplicate' });
-  const pub = G.addRepoRow(c, 'acme/docs', 'public');
-  assert.equal(pub.ok, true);
-  assert.deepEqual(pub.cap.repos[1], { repo: 'acme/docs', mode: 'approval', seen: 'public' });
-  assert.equal(G.addRepoRow(c, 'acme/new', 'private').cap.repos[1].mode, 'pull');
 });
 
 test('held writes: approve runs once, an error returns it, a second retry while running is refused', () => {
@@ -186,18 +151,15 @@ test('the repo picker reads GitHub\'s listing: normalized, private unless GitHub
 
 test('Actions: reading runs, jobs and logs is allowed in a listed repo; running or changing a run is refused', () => {
   // Value: protects=members can see how a change did in CI without being able to start, rerun, cancel or delete runs; fails_when=an Actions read is refused, a run_trigger call is allowed, or an unlisted repo is read; why_new=owner 2026-11-26 (actions toolset); seam=none; no_claim=GitHub's live tool catalog (names from github-mcp-server main)
-  const over = { cap: cap([{ repo: 'acme/site', mode: 'pull' }]) };
+  const over = { cap: cap([{ repo: 'acme/site' }]) };
   assert.equal(decide('actions_list', { method: 'list_workflow_runs', owner: 'acme', repo: 'site' }, over).kind, 'allow');
   assert.equal(decide('actions_get', { method: 'get_workflow_run', owner: 'acme', repo: 'site', resource_id: '1' }, over).kind, 'allow');
   assert.equal(decide('get_job_logs', { owner: 'acme', repo: 'site', run_id: 1, failed_only: true }, over).kind, 'allow');
   assert.equal(decide('get_job_logs', { owner: 'acme', repo: 'other', job_id: 1 }, over).kind, 'refuse');
-  for (const mode of ['pull', 'push', 'approval']) {
-    for (const method of ['run_workflow', 'rerun_workflow_run', 'rerun_failed_jobs', 'cancel_workflow_run', 'delete_workflow_run_logs']) {
-      const d = decide('actions_run_trigger', { method, owner: 'acme', repo: 'site', run_id: 1, workflow_id: 'ci.yml', ref: 'main' }, { cap: cap([{ repo: 'acme/site', mode }]) });
-      assert.equal(d.kind, 'refuse', `${mode} ${method}`);
-    }
+  for (const method of ['run_workflow', 'rerun_workflow_run', 'rerun_failed_jobs', 'cancel_workflow_run', 'delete_workflow_run_logs']) {
+    assert.equal(decide('actions_run_trigger', { method, owner: 'acme', repo: 'site', run_id: 1, workflow_id: 'ci.yml', ref: 'main' }).kind, 'refuse', method);
   }
-  assert.match(G.githubContext(cap([{ repo: 'acme/site', mode: 'pull' }])), /read its Actions runs, jobs and job logs/);
+  assert.match(G.githubContext(cap([{ repo: 'acme/site' }])), /read its Actions runs, jobs and job logs/);
 });
 
 test('job logs come back as a short tail; a member may ask for more, up to the cap', () => {
@@ -214,17 +176,17 @@ test('job logs come back as a short tail; a member may ask for more, up to the c
   assert.equal(G.withJobLogTail('not json'), null);
   const batch = JSON.parse(G.withJobLogTail(JSON.stringify([JSON.parse(call({ job_id: 1 })), JSON.parse(call({ run_id: 2, failed_only: true }))])));
   assert.deepEqual(batch.map((m) => m.params.arguments.tail_lines), [G.JOB_LOG_TAIL_LINES, G.JOB_LOG_TAIL_LINES]);
-  const note = G.githubContext(cap([{ repo: 'acme/site', mode: 'pull' }]));
+  const note = G.githubContext(cap([{ repo: 'acme/site' }]));
   assert.match(note, new RegExp(`last ${G.JOB_LOG_TAIL_LINES} lines; if the cause is not there, ask again with a bigger tail_lines, up to ${G.JOB_LOG_MAX_TAIL_LINES}`));
 });
 
 test('with local git, the GitHub note lets git run in the working copies and nowhere else', () => {
   // Value: protects=a member with working copies is never told both "never git from your shell" and "run git pull, commit, bundle"; fails_when=the GitHub note keeps its no-git line beside the LOCAL GIT note; why_new=/ship review 2026-11-26; seam=none
-  const c = cap([{ repo: 'acme/site', mode: 'push' }]);
+  const c = cap([{ repo: 'acme/site' }]);
   assert.match(G.githubContext(c), /never git or the internet from your shell/, 'without local git, no git in the shell');
   const local = G.githubContext(c, true);
   assert.doesNotMatch(local, /never git/);
   assert.match(local, /git in it works only in those copies, and only git_push sends to GitHub/);
   assert.match(local, /edit files with the GitHub tools or in your working copy/);
-  assert.match(read('src/main/hooks.ts'), /const gh = hasGitHub \? githubContext\(cap, !!local\) : null;/);
+  assert.match(read('src/main/hooks.ts'), /const gh = cap \? githubContext\(cap, !!local\) : null;/);
 });

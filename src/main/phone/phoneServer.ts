@@ -1,10 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, createReadStream, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, createReadStream, statSync } from 'node:fs';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { homeProof, pairedKey, roomOf, ticketOf } from '../../shared/relayCrypto';
 import { spawnSync } from 'node:child_process';
+import { writeFileAtomic } from '../atomicFile';
 import { PHONE_API, type PairedPhone, type PhoneAlert, type PhoneAnswerRequest, type PhoneAnswerResponse, type PhoneSnapshot } from '../../shared/phoneApi';
 
 /**
@@ -16,12 +17,13 @@ import { PHONE_API, type PairedPhone, type PhoneAlert, type PhoneAnswerRequest, 
  */
 
 export const CODE_TTL_MS = 5 * 60_000;
-export const MAX_BODY = 16 * 1024;
+/** A long answer to a card of several parts fits; so does one relay message. */
+export const MAX_BODY = 64 * 1024;
 export const RATE_MAX = 240;
 export const RATE_WINDOW_MS = 60_000;
 export const WRONG_CODES_MAX = 5;
 export const LOCKOUT_MS = 10 * 60_000;
-const LAST_SEEN_SAVE_MS = 30_000;
+const LAST_SEEN_SAVE_MS = 10 * 60_000;
 /** The page reconnects after 45 s without a byte, so a quiet office still says it is there. */
 export const BEAT_MS = 15_000;
 /** A quiet alert stream still says it is there; the relay counts messages, so not oftener. */
@@ -118,6 +120,8 @@ export class PhoneServer {
   private alertStreams = new Map<string, Set<() => void>>();
   private lastRev = '';
   private lastSaved = 0;
+  /** The phones on disk are not the ones here: a removed one would be back after a restart. */
+  unsaved = false;
   private lastBeat = 0;
   port = 0;
   hosts: string[] = [];
@@ -132,20 +136,27 @@ export class PhoneServer {
     try {
       const j = JSON.parse(readFileSync(this.deps.storePath, 'utf8')) as Partial<Store>;
       return { phones: Array.isArray(j.phones) ? j.phones.filter((p) => p && typeof p.hash === 'string' && typeof p.id === 'string').map((p) => (typeof p.k === 'string' && Buffer.from(p.k, 'base64url').length === 32 ? p : { ...p, k: undefined })) : [], ...(Number.isInteger(j.port) && j.port! > 1023 && j.port! < 65536 ? { port: j.port } : {}) };
-    } catch { return { phones: [] }; }
+    } catch (e) {
+      // There but not readable: kept beside it, or the first save would end every pairing for good.
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        console.error('[phone] the pairing file could not be read:', e);
+        try { renameSync(this.deps.storePath, `${this.deps.storePath}.damaged`); } catch { /* held: left where it is */ }
+      }
+      return { phones: [] };
+    }
   }
+  /** One that did not reach the disk is tried again at the next network check. */
   private save(): void {
     try {
       mkdirSync(dirname(this.deps.storePath), { recursive: true });
-      const tmp = `${this.deps.storePath}.tmp`;
-      writeFileSync(tmp, JSON.stringify(this.store), { mode: 0o600 });
+      writeFileAtomic(this.deps.storePath, JSON.stringify(this.store));
       // Keys inside: on Windows the mode does nothing, so cut the inherited rights down to this user.
       if (process.platform === 'win32' && this.store.phones.some((p) => p.k)) {
-        const r = spawnSync('icacls', [tmp, '/inheritance:r', '/grant:r', `${process.env.USERNAME ?? ''}:F`], { windowsHide: true, timeout: 5000 });
+        const r = spawnSync('icacls', [this.deps.storePath, '/inheritance:r', '/grant:r', `${process.env.USERNAME ?? ''}:F`], { windowsHide: true, timeout: 5000 });
         if (r.status !== 0) console.error('[phone] could not restrict the pairing file to this user');
       }
-      renameSync(tmp, this.deps.storePath);
-    } catch (e) { console.error('[phone] could not save pairing file:', e); }
+      this.unsaved = false;
+    } catch (e) { this.unsaved = true; console.error('[phone] could not save pairing file:', e); }
   }
 
   // ── pairing ──
@@ -234,7 +245,7 @@ export class PhoneServer {
     this.hosts = want.filter((h) => this.servers.has(h));
     if (!want.length) return { ok: false, error: 'No home network address found. Connect this PC to your Wi-Fi.' };
     if (!this.hosts.length) return { ok: false, error: 'Could not open the phone port.' };
-    if (this.store.port !== this.port) { this.store.port = this.port; this.save(); }
+    if (this.store.port !== this.port || this.unsaved) { this.store.port = this.port; this.save(); }
     return { ok: true, port: this.port, hosts: this.hosts };
   }
   private listen(host: string, port: number): Promise<Server | null> {

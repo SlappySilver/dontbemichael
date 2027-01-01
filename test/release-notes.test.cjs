@@ -28,7 +28,8 @@ const {
   summarizeReleaseNotes,
   stripMarkdown,
   RELEASE_NOTES_MAX_BULLETS,
-  RELEASE_NOTES_MAX_CHARS
+  RELEASE_NOTES_MAX_CHARS,
+  notesOf
 } = loadTs('src/shared/releaseNotes.ts');
 
 /** Total rendered length, the number the toast's height actually depends on. */
@@ -224,26 +225,6 @@ test('code fences, comments and quoted callouts are handled', () => {
   for (const line of digest) assert.doesNotMatch(line, /npm install/);
 });
 
-test("the project's own RELEASE.md digests to something a toast can hold", () => {
-  // The body electron-updater actually hands us is this file (see
-  // .github/workflows/release.yml → `body_path: RELEASE.md`), so it is the one
-  // fixture guaranteed to stay realistic.
-  const body = fs.readFileSync(path.resolve(__dirname, '..', 'RELEASE.md'), 'utf8');
-  const digest = summarizeReleaseNotes(body);
-
-  assert.ok(digest.length > 0, 'the shipped release notes must produce a digest');
-  assert.ok(digest.length <= RELEASE_NOTES_MAX_BULLETS);
-  assert.ok(total(digest) <= RELEASE_NOTES_MAX_CHARS, `${total(digest)} chars over budget`);
-  for (const line of digest) {
-    assert.doesNotMatch(line, /https?:\/\//, 'a raw URL reached the toast');
-    assert.doesNotMatch(line, /\]\(/, 'an unparsed markdown link reached the toast');
-    assert.doesNotMatch(line, /^\s*[-*#|]/, 'a markdown marker reached the toast');
-  }
-  // The tagline and the download table live above/below the news; neither is
-  // what "What's new" should say.
-  assert.ok(!digest.some((l) => /Downloads|Requirements|Build from source/i.test(l)));
-});
-
 test('options are honoured so a roomier surface can ask for more', () => {
   const body = `## Changes\n${Array.from({ length: 10 }, (_, i) => `- Change ${i}`).join('\n')}`;
   assert.equal(summarizeReleaseNotes(body, { maxBullets: 2 }).length, 2);
@@ -344,23 +325,17 @@ test('a <style> block is dropped even with no what-is-new heading to anchor on',
   );
 });
 
-test('the notes file we actually ship fits the toast', () => {
-  // Guards the FILE, not the parser: build/release-notes.md is what
-  // releaseInfo.releaseNotesFile bakes into latest*.yml, and it is the thing a
-  // release runner edits by hand. A bullet that silently falls off the budget
-  // is invisible until someone reads a shipped toast.
-  const notes = fs.readFileSync(
-    path.join(__dirname, '..', 'build', 'release-notes.md'),
-    'utf8'
-  );
-  const digest = summarizeReleaseNotes(notes);
-  const bullets = notes.split('\n').filter((l) => /^\s*-\s+/.test(l)).length;
-
-  assert.ok(bullets >= 3 && bullets <= RELEASE_NOTES_MAX_BULLETS, `${bullets} bullets in the file`);
-  assert.equal(digest.length, bullets, 'a bullet was dropped by the budget');
-  assert.ok(total(digest) <= RELEASE_NOTES_MAX_CHARS, `${total(digest)} chars over budget`);
-  assert.ok(!digest.some((l) => l.includes('…')), 'a shipped bullet is clipped mid-sentence');
-  assert.doesNotMatch(notes, /<[a-z]/i, 'the notes file must stay free of HTML');
+test('the notes of the version in package.json are in the changelog and fit What\'s new', () => {
+  // Value: protects=What's new is never empty for the version just installed; fails_when=a version is published without its changelog section, or the section's form is one the digest can't read
+  const root = path.join(__dirname, '..');
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+  const notes = notesOf(changelog, version);
+  assert.ok(notes.length > 40, `CHANGELOG.md has a section for ${version}`);
+  assert.doesNotMatch(notes, /^## \[/m, 'only this version\'s part');
+  assert.ok(summarizeReleaseNotes(notes).length > 0);
+  assert.equal(notesOf(changelog, '999.0.0'), '', 'no section, no notes');
+  assert.equal(notesOf('## [1.0.10] x\r\nten\r\n## [1.0.1] y\r\none\r\n', '1.0.1'), 'one', 'not the longer number');
 });
 
 test('package-lock.json carries the version in package.json', () => {
@@ -372,15 +347,3 @@ test('package-lock.json carries the version in package.json', () => {
   assert.equal(lock.packages[''].version, version);
 });
 
-test('electron-builder points the release notes at a file that exists', () => {
-  // Without this field electron-updater silently falls back to the atom feed,
-  // which is the whole bug. A typo here fails open and looks like nothing.
-  const cfg = fs.readFileSync(path.join(__dirname, '..', 'electron-builder.yml'), 'utf8');
-  const match = cfg.match(/^releaseInfo:\n\s+releaseNotesFile:\s*(\S+)\s*$/m);
-
-  assert.ok(match, 'releaseInfo.releaseNotesFile is missing from electron-builder.yml');
-  assert.ok(
-    fs.existsSync(path.join(__dirname, '..', match[1])),
-    `releaseNotesFile points at a missing file: ${match[1]}`
-  );
-});

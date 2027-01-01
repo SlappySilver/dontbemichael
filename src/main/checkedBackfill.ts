@@ -32,7 +32,8 @@
  * since it could never give a found row, nor an inbox file the hive moved to
  * .done mid-scan, which is read there instead.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { writeFileAtomic } from './atomicFile';
 import { basename, join } from 'node:path';
 import { CHECKED_FILE, CHECKED_KEEP_MS, keepText, parseChecked, type CheckedRow } from '../shared/checkedRecord';
 import { RESEARCH_REPLY_LABEL, researchText } from '../shared/research';
@@ -286,21 +287,6 @@ function readMark(file: string): BackfillMark | null {
  *  for the same message replaces it. */
 const foundKey = (r: CheckedRow): string => JSON.stringify([r.at, r.way, r.from, r.to]);
 
-/** Write through a file beside it, so a crash never leaves half a file. A
- *  temp file whose rename fails (Windows EPERM while another process holds the
- *  file) is removed, so check texts never outlive a reset in a name it does not
- *  know. */
-function writeWhole(file: string, text: string): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    writeFileSync(tmp, text, 'utf8');
-    renameSync(tmp, file);
-  } catch (e) {
-    try { rmSync(tmp, { force: true }); } catch { /* nothing left to remove */ }
-    throw e;
-  }
-}
-
 /** Rows for the 62 days before the lists kept words, put in front of the rows
  *  kept since, then a mark. A scan that missed files runs again on an open at
  *  least CHECKED_BACKFILL_RETRY_MS later, over the same window (less what has
@@ -332,10 +318,10 @@ export function ensureCheckedBackfill(privateDir: string, input: Omit<BackfillIn
     // Found rows first, in time order, then every other line as it was.
     const found = [...kept, ...rows.map((r) => ({ at: r.at, line: JSON.stringify(r) }))]
       .sort((a, b) => a.at - b.at).map((x) => x.line);
-    writeWhole(live, `${[...found, ...existing.filter((_, n) => !parsed[n]?.found)].join('\n')}\n`);
+    writeFileAtomic(live, `${[...found, ...existing.filter((_, n) => !parsed[n]?.found)].join('\n')}\n`);
   }
   const tries = (was?.tries ?? 0) + 1;
   const done = missed === 0 || tries >= CHECKED_BACKFILL_TRIES;
   const mark: BackfillMark = { at: now, rows: kept.length + rows.length, ...(missed ? { missed } : {}), ...(done ? {} : { done: false, tries, from, until, next: now + CHECKED_BACKFILL_RETRY_MS }) };
-  writeWhole(markFile, JSON.stringify(mark));
+  writeFileAtomic(markFile, JSON.stringify(mark));
 }

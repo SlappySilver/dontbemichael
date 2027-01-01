@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
-import { useAppTheme } from '@/design/theme';
 import { AppLockup } from '@/components/AppLockup';
 import { clearLocalState, restoreLocalState, snapshotLocalState } from '@/store/localState';
 import type { HarnessConfig } from '@/store/config';
@@ -26,7 +25,6 @@ function folderName(path: string): string {
  */
 export function OfficeFolderMissing({ config }: { config: HarnessConfig }) {
   const { t } = useTranslation();
-  const dark = useAppTheme() === 'dark';
   const missing = config.harnessHome ?? '';
   const [recents, setRecents] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);

@@ -1,6 +1,7 @@
 'use strict';
 // The phone page (src/phone) builds into one self-contained page: nothing is loaded from an outside address,
 // and the manifest's icons exist.
+require('./scratch.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');

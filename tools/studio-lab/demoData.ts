@@ -64,19 +64,7 @@ export const config = {
   onboardingComplete: true,
   harnessHome: HOME,
   registeredRepos: [],
-  businessTeam: TEAM.map((agentId) => ({ agentId })),
-  mailboxes: [
-    { id: 'hello', address: 'hello@juniperplanners.com', status: 'connected' },
-    { id: 'clients', address: 'clients@juniperplanners.com', status: 'connected' },
-    { id: 'growth', address: 'growth@juniperplanners.com', status: 'connected' },
-    { id: 'billing', address: 'billing@juniperplanners.com', status: 'connected' }
-  ],
-  agentCapabilities: {
-    pam: { email: { enabled: true, mailboxes: ['hello'], send: false } },
-    kelly: { email: { enabled: true, mailboxes: ['clients'], send: true } },
-    dwight: { email: { enabled: true, mailboxes: ['growth'], send: true } },
-    oscar: { email: { enabled: true, mailboxes: ['billing'], send: false } }
-  }
+  businessTeam: TEAM.map((agentId) => ({ agentId }))
 };
 
 /* ── Task cards ───────────────────────────────────────────────────────────── */

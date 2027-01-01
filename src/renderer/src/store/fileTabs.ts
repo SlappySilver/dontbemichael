@@ -6,7 +6,6 @@
  * restarts on the last fixed view. Pure, so the rules test without a window.
  */
 import type { AskFileKind } from '@shared/askFiles';
-import type { EmailRef } from '@shared/emailLink';
 
 export const MAX_FILE_TABS = 5;
 
@@ -15,10 +14,7 @@ export interface FileTab {
   id: string;
   /** The name shown: the file name without folder or extension. */
   title: string;
-  kind: AskFileKind | 'email';
-  /** An email's tab (docs/designs/original-email-view.md): the email it shows,
-   *  and its id is `emailTabId` of it. */
-  email?: EmailRef;
+  kind: AskFileKind;
   /** Who raised the question or reply, which decides the folders searched. */
   who: { raisedBy?: string; assignee?: string };
   openedAt: number;

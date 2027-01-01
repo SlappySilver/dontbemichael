@@ -11,7 +11,6 @@ import { ProfileTab } from './ProfileTab';
 import { MemoryNotes, memorySummary } from './MemoryNotes';
 import { MarkdownPreview } from '@/markdown/MarkdownPreview';
 import { memoryView } from '@shared/memoryIndex';
-import { SHOW_OPEN_TERMINAL, SHOW_DELIVERY_SWITCH } from '@shared/buildFeatures';
 import { TriggersTab } from './triggers/TriggersTab';
 import { TriggerCard } from './triggers/ui';
 import { acquireTerminal, disposeTerminal, resetTerminal } from './terminalPool';
@@ -134,46 +133,13 @@ export function CommandCenterPanel({ agent }: { agent: Agent }) {
   }, [memoryFocusRequest]);
   const updateAgent = useStore((s) => s.updateAgent);
   const onPtyStream = usePtyParser(agent.id);
-  // v0.3.4: ONE floor-wide auto-delivery switch, moved off the per-agent
-  // control strips — toggling applies to every live agent, god included.
-  // Seeded from the god's own control state (the floor is kept in sync by
-  // this single control, so any agent's state reflects the floor's).
-  const [floorDeliveryPaused, setFloorDeliveryPaused] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    window.cth.controlSnapshot(agent.id)
-      .then((s) => { if (alive && s) setFloorDeliveryPaused(s.autoDeliveryPaused); })
-      .catch(() => { /* none */ });
-    return () => { alive = false; };
-  }, [agent.id]);
-  const toggleFloorDelivery = async () => {
-    const next = !floorDeliveryPaused;
-    setFloorDeliveryPaused(next);
-    const all = useStore.getState().agents;
-    await Promise.all(all.map((a) => window.cth.controlAutoDelivery(a.id, next).catch(() => null)));
-  };
-
   return (
     <PanelCard>
-      {/* Design v2 header (branding/DESIGN.md 7.10). Floor-wide delivery
-          stays behind its build flag, beside close. */}
+      {/* Design v2 header (branding/DESIGN.md 7.10).  */}
       <PanelHeader
         agent={agent}
         role={t('studio.officeManager')}
         withNote={false}
-        extra={<>
-          {SHOW_DELIVERY_SWITCH && (
-            <PixelButton variant={floorDeliveryPaused ? 'primary' : 'secondary'} size="md" onClick={() => { void toggleFloorDelivery(); }}>
-              <span className="cth-tip cth-tip-wrap"
-                data-tip={floorDeliveryPaused ? t('commandCenter.deliveryPausedTitle') : t('commandCenter.deliveryOnTitle')}
-                aria-label={floorDeliveryPaused ? t('commandCenter.deliveryResumeAria') : t('commandCenter.deliveryHoldAria')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Icon name={floorDeliveryPaused ? 'pause' : 'play'} />
-                {floorDeliveryPaused ? t('commandCenter.deliveryPaused') : t('commandCenter.deliveryAuto')}
-              </span>
-            </PixelButton>
-          )}
-        </>}
       />
 
       {/* Tabs (DESIGN.md 7.11): Profile, Access, Work, Office schedule, Memory,
@@ -378,7 +344,7 @@ function FloorTab({ seed, embedded = false }: { seed: { text: string; seq: numbe
       // A restart: an isolated member's worktree stays, and it starts again in it
       // (ship review 2026-10-17).
       const cwd = a.worktreePath && (await window.cth.gitIsRepo(a.worktreePath)) ? a.worktreePath : a.cwd;
-      const killed = await window.cth.killPty(a.ptyId, { restart: true });
+      const killed = await window.cth.killPty(a.ptyId);
       // A pty that is ALREADY gone is the state this kill was trying to reach, so
       // it is not a failure. This is the single most common way to arrive at
       // "Restart & Continue": the session died on its own — a crash, or Ctrl-C
@@ -886,13 +852,7 @@ function FloorTab({ seed, embedded = false }: { seed: { text: string; seq: numbe
         {repos.map((r) => (
           <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
             <span style={{ flex: 1, fontSize: 12, color: 'var(--cth-ink-700)', wordBreak: 'break-all' }}>{r}</span>
-            {SHOW_OPEN_TERMINAL && (
-              <button
-                onClick={() => window.cth.openTerminalAt(r)}
-                title={t('commandCenter.openInTerminal')}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--cth-ink-500)' }}
-              ><Icon name="terminal" /></button>
-            )}
+            
           </div>
         ))}
       </Section>

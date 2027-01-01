@@ -7,15 +7,7 @@ import type { OfficeCharacterName } from '@/scene/office/cast';
 import type { StatusKind } from '@/components/PixelBadge';
 import type { AccessSection } from '@shared/settingsPlaces';
 import { moveOffRetiredEngine, type AgentProvider } from '@shared/agentProvider';
-import type { HireManifest } from '@shared/hire';
 import { ownValue } from '@shared/ownValue';
-import {
-  EMPTY_HIRE_QUEUE,
-  clearHireQueue,
-  enqueueHires,
-  finishCurrentHire,
-  type HireReviewQueue
-} from '@shared/hireQueue';
 import { isCompactionCommand } from '@shared/providerAutomation';
 import { preferredAgentRole } from '@shared/agentRole';
 import { isInboxNudge } from '@shared/hiveNudge';
@@ -53,7 +45,7 @@ export interface PendingRestart {
   /** engine: Claude Code was just set up (docs/designs/get-michael-ready.md).
    *  stuck: the session stopped on a prompt (hooks.ts stuckOnPrompt).
    *  silent: its engine stopped reporting to the app (issue #326). */
-  reason: 'email' | 'whatsapp' | 'google' | 'connectors' | 'integrations' | 'engine' | 'stuck' | 'silent';
+  reason: 'google' | 'connectors' | 'integrations' | 'engine' | 'stuck' | 'silent';
   /** The owner pressed Restart now: do not wait for idle. */
   now?: boolean;
   /** The last restart attempt failed; it is tried again on the next tick. */
@@ -183,10 +175,6 @@ export interface QueuedMessage {
   /** An owner question from the dock (michael-replies.md, R6): typed means
    *  Michael has it; the drain reports delivery and a drop by this id. */
   ownerRequestId?: string;
-  /** User clicked "send now" while floor-wide auto-delivery was paused. Bypasses
-   *  ONLY the pause gate in the drain loop — idle/draft/picker safety still hold,
-   *  so it delivers the moment the terminal is actually free. */
-  manual?: boolean;
   /** Delivery-time precondition, re-checked by the drain immediately before the
    *  message is typed; a message whose precondition no longer holds is DROPPED
    *  rather than deferred (deferring would park it at the queue head forever and
@@ -234,7 +222,6 @@ interface State {
   restorableAgents: Agent[];
   selectedId: string | null;
   feeds: Record<string, string[]>;
-  addAgentOpen: boolean;
   /** What the big floor area shows: the animated office, the task board (who
    *  is doing what, what is blocked, what is done), Pulse, or the Boards of the
    *  managers' helpers. Remembered per Mac. */
@@ -242,15 +229,6 @@ interface State {
   /** Files opened from a reply or an Ask me card, as tabs after Boards
    *  (docs/designs/open-file-tab.md). Never saved. */
   fileTabs: FileTab[];
-  /** The case study (docs/designs/case-study.md): prepared in main in the
-   *  background, and whether its screen is open over Pulse. */
-  caseStudyPrep: 'idle' | 'preparing' | 'ready';
-  caseStudyOpen: boolean;
-  /** A send or save is running on the case study: its tab's X waits. */
-  caseStudyBusy: boolean;
-  setCaseStudyBusy: (busy: boolean) => void;
-  setCaseStudyPrep: (state: 'idle' | 'preparing' | 'ready') => void;
-  setCaseStudyOpen: (open: boolean) => void;
   /** The file tab shown while `floorView` is 'file'. */
   activeFileTab: string | null;
   /** The fixed view the owner was on, to go back to when the last file tab closes. */
@@ -473,17 +451,8 @@ interface State {
   /** Every explicit navigation, including reopening the same question. */
   dockNavigation: number;
   setDock: (open: boolean, focus?: string) => void;
-  /** "Send now" while floor auto-delivery is paused: marks the message manual
-   *  (drain bypasses the pause gate for it) and moves it to the queue front. */
-  releaseQueuedMessage: (agentId: string, messageId: string) => void;
   /** Clear an agent's entire pending queue. */
   clearQueue: (agentId: string) => void;
-  setAddAgentOpen: (open: boolean) => void;
-  /** Validated manifests waiting for one-at-a-time human review. */
-  hireQueue: HireReviewQueue;
-  enqueuePendingHires: (manifests: readonly HireManifest[]) => void;
-  finishPendingHire: () => void;
-  clearPendingHires: () => void;
   setFloorView: (view: FloorView) => void;
   /** Open a file's tab, or select it if it is open (keyed by main's real path). */
   openFileTab: (tab: Omit<FileTab, 'openedAt'>) => void;
@@ -532,9 +501,7 @@ function officeView(view: FloorView): { floorView?: FloorView } {
   return { floorView: 'office' };
 }
 
-/** 'case-study' is the Case study tab (docs/designs/case-study-tab.md): open
- *  while `caseStudyOpen`, never saved, like a file tab. */
-export type FloorView = 'office' | 'tasks' | 'changes' | 'pulse' | 'boards' | 'file' | 'case-study';
+export type FloorView = 'office' | 'tasks' | 'changes' | 'pulse' | 'boards' | 'file';
 const initialFloorView: FloorView = (() => {
   try {
     const v = window.localStorage.getItem(LS_FLOOR_VIEW);
@@ -616,17 +583,12 @@ export function toolOfAction(action: string): string | null {
 /** A tool call in words a business owner reads at a glance. */
 export function toolText(tool: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
   const k = (key: string, opts?: Record<string, unknown>) => t(`office.activity.tool.${key}`, opts);
-  if (/^mcp__md-integrations__/i.test(tool)) return k('integration');
-  const wa = /^mcp__md-whatsapp__([a-z_]+)$/i.exec(tool);
-  if (wa) return wa[1] === 'suggest_reply' ? k('suggestingWhatsApp') : k('checkingWhatsApp');
   const g = /^mcp__md-google__([a-z_]+)$/i.exec(tool);
   if (g) {
     const write = /_(create|update|save|write|append)/.test(g[1]);
     if (g[1].startsWith('gmail_')) return k(write ? 'draftingEmail' : 'checkingEmail');
     return /^(drive|sheets)_/.test(g[1]) ? k(write ? 'writingDrive' : 'readingDrive') : k(write ? 'changingCalendar' : 'checkingCalendar');
   }
-  const mail = /^mcp__md-mail__([a-z_]+)$/i.exec(tool);
-  if (mail) return mail[1] === 'send' ? k('sendingEmail') : mail[1] === 'draft' ? k('draftingEmail') : mail[1] === 'save_attachment' ? k('savingAttachment') : k('checkingEmail');
   const mcp = /^mcp__(.+?)__(.+)$/i.exec(tool);
   if (mcp) {
     const server = mcp[1].replace(/^claude_ai_/i, '').replace(/[_-]+/g, ' ').trim();
@@ -1003,7 +965,6 @@ export const useStore = create<State>((set, get) => ({
   restorableAgents: initialRestorableAgents,
   selectedId: initialSelectedId,
   feeds: {},
-  addAgentOpen: false,
   ccTabRequest: null,
   memoryFocusRequest: null,
   // Every action that changes the panel asks the leave guard first, so Edit
@@ -1063,17 +1024,6 @@ export const useStore = create<State>((set, get) => ({
   setMissions: (missions, status = 'ready') => set({ missions, missionsStatus: status }),
   floorView: initialFloorView,
   fileTabs: [],
-  caseStudyPrep: 'idle',
-  caseStudyOpen: false,
-  caseStudyBusy: false,
-  setCaseStudyBusy: (caseStudyBusy) => set({ caseStudyBusy }),
-  setCaseStudyPrep: (caseStudyPrep) => set({ caseStudyPrep }),
-  // The Case study tab (docs/designs/case-study-tab.md, D1): opening shows it
-  // (a second open selects the same tab); closing goes back to the last fixed
-  // view when it was showing.
-  setCaseStudyOpen: (open) => set((s) => (open
-    ? { caseStudyOpen: true, floorView: 'case-study', taskDetailId: null }
-    : s.caseStudyBusy ? {} : { caseStudyOpen: false, floorView: s.floorView === 'case-study' ? s.lastFixedView : s.floorView })),
   activeFileTab: null,
   lastFixedView: initialFloorView,
   tools: [],
@@ -1450,19 +1400,6 @@ export const useStore = create<State>((set, get) => ({
       persistQueues(messageQueues);
       return { messageQueues };
     }),
-  releaseQueuedMessage: (agentId, messageId) =>
-    set((s) => {
-      const current = s.messageQueues[agentId];
-      const target = current?.find((m) => m.id === messageId);
-      if (!current || !target) return s;
-      const next = [
-        { ...target, manual: true },
-        ...current.filter((m) => m.id !== messageId)
-      ];
-      const messageQueues = { ...s.messageQueues, [agentId]: next };
-      persistQueues(messageQueues);
-      return { messageQueues };
-    }),
   clearQueue: (agentId) =>
     set((s) => {
       if (!s.messageQueues[agentId]?.length) return s;
@@ -1495,21 +1432,10 @@ export const useStore = create<State>((set, get) => ({
       persistRestorable(restorableAgents);
       return { agents, feeds, selectedId, restorableAgents };
     }),
-  setAddAgentOpen: (open) => set({ addAgentOpen: open }),
-  hireQueue: EMPTY_HIRE_QUEUE,
-  enqueuePendingHires: (manifests) => set((s) => ({
-    hireQueue: enqueueHires(s.hireQueue, manifests)
-  })),
-  finishPendingHire: () => set((s) => ({
-    hireQueue: finishCurrentHire(s.hireQueue)
-  })),
-  clearPendingHires: () => set((s) => ({
-    hireQueue: clearHireQueue(s.hireQueue)
-  })),
   setFloorView: (view) => {
     // A file tab is never saved: after a restart the app opens on the last
     // fixed view (open-file-tab.md, R4).
-    if (view === 'file' || view === 'case-study') { set({ floorView: view }); return; }
+    if (view === 'file') { set({ floorView: view }); return; }
     try { window.localStorage.setItem(LS_FLOOR_VIEW, view); } catch { /* per-Mac nicety only */ }
     // Another view chosen over the file: the 1:1 stays at the side (decision 2).
     set({ floorView: view, lastFixedView: view, dockAsideForFile: false });

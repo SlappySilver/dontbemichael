@@ -10,7 +10,8 @@
  * while a refresh runs.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeFileAtomic } from './atomicFile';
 import {
   callFingerprint,
   callSays,
@@ -143,9 +144,7 @@ export class GitHubHeldStore {
 
   private save(): void {
     this.list = pruneHeld(this.list, this.now());
-    const tmp = `${this.deps.path}.${randomBytes(3).toString('hex')}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ held: this.list }, null, 2), { mode: 0o600 });
-    renameSync(tmp, this.deps.path);
+    writeFileAtomic(this.deps.path, JSON.stringify({ held: this.list }, null, 2));
   }
 
   /** Expire old ones and tell their members. */

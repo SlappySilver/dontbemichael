@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const loadTs = require('./load-ts.cjs');
 
-const { OFFICE_KEY, folderNameFor, folderNames, initialPicks, folderFor, michaelFolderFor, connectionsNeeded, teamPlan } =
+const { OFFICE_KEY, folderNameFor, folderNames, initialPicks, folderFor, connectionsNeeded, teamPlan } =
   loadTs('src/shared/teamPlan.ts');
 
 const agent = (id, over = {}) => ({
@@ -85,7 +85,6 @@ test('picking Michael\'s folder moves the team\'s default folders with it', () =
   const picked = { [OFFICE_KEY]: '/Users/me/Dropbox/Pho' };
   // Until main has worked out the defaults under the new folder, nothing is ready.
   assert.equal(teamPlan(pack.agents, { oscar: true }, suggestions, picked).ok, false);
-  assert.equal(michaelFolderFor(suggestions, picked), '/Users/me/Dropbox/Pho');
   const moved = {
     root: '/Users/me/Dropbox/Pho',
     byFolder: { Finance: '/Users/me/Dropbox/Pho/Finance', Admin: '/Users/me/Dropbox/Pho/Admin' }
@@ -95,10 +94,6 @@ test('picking Michael\'s folder moves the team\'s default folders with it', () =
   assert.deepEqual(plan.team, [{ agentId: 'oscar', folder: '/Users/me/Dropbox/Pho/Finance' }]);
   // A folder main refused (the home folder, say) never becomes the plan.
   assert.equal(teamPlan(pack.agents, { oscar: true }, { ...moved, rootRefused: true }, picked).ok, false);
-});
-
-test('Michael\'s folder is the suggested business folder until the owner picks one', () => {
-  assert.equal(michaelFolderFor(suggestions, {}), suggestions.root);
 });
 
 test('a team of just Michael is allowed', () => {

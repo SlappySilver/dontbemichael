@@ -1,8 +1,7 @@
 'use strict';
 
 // The engine status on the Manager setup step is translated (issue #425). In
-// English it must still say exactly what engineAvailabilityBadge and
-// engineAvailabilityMessage say.
+// English it says exactly the words below.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,7 +10,6 @@ const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
 const { engineBadgeWords, engineMissingWords } = loadTs('src/renderer/src/components/engineStatusWords.ts');
-const { engineAvailabilityBadge, engineAvailabilityMessage } = loadTs('src/shared/engineAvailability.ts');
 
 const locale = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', `src/renderer/src/i18n/locales/${name}.json`), 'utf8'));
 // Enough of i18next for these strings: a key lookup, {{name}} values, and
@@ -27,11 +25,12 @@ const en = tFor(locale('en'));
 const STATES = ['installed', 'installs-on-first-run', 'not-installable', 'unknown']
   .map((state) => ({ state, path: null, installCommand: '' }));
 
-test('in English the engine status says exactly what the shared helpers say', () => {
-  for (const a of STATES) {
-    assert.equal(engineBadgeWords(a, en), engineAvailabilityBadge(a), a.state);
-    assert.equal(engineMissingWords(a, 'Grok', en), engineAvailabilityMessage(a, 'Grok'), a.state);
-  }
+test('the engine status says what is on this computer, and only the dead end explains what to do', () => {
+  const words = Object.fromEntries(STATES.map((a) => [a.state, [engineBadgeWords(a, en), engineMissingWords(a, 'Grok', en)]]));
+  assert.deepEqual(words.installed, ['INSTALLED', null]);
+  assert.deepEqual(words['installs-on-first-run'], ['INSTALLS ON FIRST RUN', null]);
+  assert.equal(words['not-installable'][0], 'NOT INSTALLED');
+  assert.match(words['not-installable'][1], /^Grok is not installed on this computer.*check again.*Claude Code/);
 });
 
 test('an unknown engine shows no badge and no message in any language', () => {

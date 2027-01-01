@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
-const { mergeTaskLedger, patchTaskInLedger } = loadTs('src/shared/taskLedger.ts');
+const { mergeTaskLedger } = loadTs('src/shared/taskLedger.ts');
 const { HiveManager } = loadTs('src/main/hive.ts');
 
 /** A card as the god actually writes one — most of it outside any UI model. */
@@ -96,29 +96,6 @@ test('a brand new card is added untouched', () => {
   const out = mergeTaskLedger([richCard()], [richCard(), fresh]);
   assert.equal(out.length, 2);
   assert.deepEqual(out[1], fresh);
-});
-
-// ── patchTaskInLedger ────────────────────────────────────────────────────────
-
-test('moving a card does not normalize the rest of it', () => {
-  // The corruption the merge CANNOT catch: parseTasks coerces `priority: "high"`
-  // to the number 3 and emits `dependsOn: []` for a card that spells it `deps`.
-  // Those are real values, so they beat the merge. Patching the raw entry is
-  // what stops them from ever being produced.
-  const [moved] = patchTaskInLedger([richCard()], 'vxr-onboarding-review', { status: 'done' });
-
-  assert.equal(moved.status, 'done');
-  assert.equal(moved.priority, 'high', 'a string priority must not be coerced to a number');
-  assert.deepEqual(moved.deps, ['vxr-intake']);
-  assert.equal(moved.dependsOn, undefined, 'no phantom dependsOn grafted on');
-  assert.equal(moved.result, 'Reviewed. Three gaps found — posted verbatim to the Slack thread.');
-});
-
-test('patching one card leaves its neighbours byte-identical', () => {
-  const neighbour = richCard();
-  neighbour.id = 'neighbour';
-  const out = patchTaskInLedger([richCard(), neighbour], 'vxr-onboarding-review', { status: 'done' });
-  assert.deepEqual(out[1], neighbour);
 });
 
 // ── end to end through the real persistence path ─────────────────────────────

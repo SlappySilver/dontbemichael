@@ -27,7 +27,7 @@ the MD queue and lets the drain decide when.
 command line, and its first turn comes through the inbox.)
 
 ```
-composer / Slack ingress ─┐
+composer ─────────────────┐
 inbox nudge (effect #3) ──┼──▶ enqueueMessage(agentId, text) ──▶ MD queue ──▶ drain (#4) ──▶ PTY
 scheduled /compact (#6) ──┘
 ```
@@ -54,19 +54,11 @@ The front of an agent's MD queue is delivered only when **all** of these hold:
 | Condition | Why |
 |---|---|
 | agent status is `idle` | don't interrupt a running turn |
-| auto-delivery not paused — **or the message was manually released** | floor-wide switch (Command Center); see below |
-| no office break for a Claude agent, **or the message was manually released** | Claude can't work (the plan reached its usage limit, the account is out of credit, or a sign in or API key stopped working; `docs/designs/office-stopped-account.md`), so nothing is typed into a Claude terminal until the break ends (`heldByBreak`, `src/shared/officeBreak.ts`); other engines keep working |
+| no office break for a Claude agent | Claude can't work (the plan reached its usage limit, the account is out of credit, or a sign in or API key stopped working; `docs/designs/office-stopped-account.md`), so nothing is typed into a Claude terminal until the break ends (`heldByBreak`, `src/shared/officeBreak.ts`); other engines keep working |
 | past the boot grace window | the CLI is still painting its banner |
 | `isTerminalAutomationSafe(ptyId)` | the user owns the prompt — see below |
 | 4.5 s since the last delivery to this agent | back-to-back sends jam the TUI |
-| at office open, the member's place in the start wave, **or the message is the owner's own or was manually released** | for the first 10 minutes after launch, a member's first turn waits while 4 members already let go are still busy starting, so one Claude account is not asked by the whole team at once; Michael never waits, nobody waits more than 3 minutes, and a member held by an office break keeps no wait toward its place (`startWaveHold`, `src/renderer/src/hooks/queueDelivery.ts`). For its first 15 minutes the main process backup wake (`src/main/workerWake.ts`) leaves a member that has not started a turn since launch to this window |
-
-**Manual release (v0.3.5).** While floor-wide auto-delivery is paused, every queued row
-shows a **send now** link. Clicking it sets `manual: true` on that message and moves it
-to the front of its queue. The drain then bypasses **only the pause check, the office
-break hold and the office open start wave** for that message. Every other condition in this table still applies, so a manually released
-message waits for idle, respects your draft/picker, and is acknowledged the same way.
-The pause gate holds everything else untouched.
+| at office open, the member's place in the start wave, **or the message is the owner's own** | for the first 10 minutes after launch, a member's first turn waits while 4 members already let go are still busy starting, so one Claude account is not asked by the whole team at once; Michael never waits, nobody waits more than 3 minutes, and a member held by an office break keeps no wait toward its place (`startWaveHold`, `src/renderer/src/hooks/queueDelivery.ts`). For its first 15 minutes the main process backup wake (`src/main/workerWake.ts`) leaves a member that has not started a turn since launch to this window |
 
 Delivery is acknowledged only after both PTY writes (the text, then the submit) have
 succeeded. A failure leaves the message visible in the queue and it retries.

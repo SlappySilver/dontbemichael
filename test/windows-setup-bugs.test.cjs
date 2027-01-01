@@ -6,7 +6,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const loadTs = require('./load-ts.cjs');
 const { writeFileAtomic } = loadTs('src/main/atomicFile.ts');
-const { mcpListLaunch } = loadTs('src/main/claudeMcpList.ts');
 const { hiddenClaudeLaunch } = loadTs('src/main/hiddenClaude.ts');
 
 function fakeOps(renameFailures, platform = 'win32') {
@@ -56,17 +55,6 @@ test('a held rename is retried only on Windows; elsewhere the first EPERM fails 
   assert.equal(mac.calls.renames, 1);
   assert.deepEqual(mac.calls.sleeps, []);
   assert.equal(mac.calls.removed.length, 1, 'temp file removed');
-});
-
-test('the Claude status check runs a Windows claude.cmd through cmd.exe', () => {
-  // Value: protects=the status reads on Windows npm installs; fails_when=execFile is handed the .cmd directly again; why_new=E2; seam=none
-  const bin = 'C:\\Users\\José García\\AppData\\Roaming\\npm\\claude.cmd';
-  const l = mcpListLaunch('win32', bin, 'C:\\Windows\\system32\\cmd.exe');
-  assert.equal(l.file, 'C:\\Windows\\system32\\cmd.exe');
-  assert.equal(l.windowsVerbatimArguments, true);
-  assert.deepEqual(l.args, [`/d /s /c ""${bin}" mcp list"`]);
-  assert.deepEqual(mcpListLaunch('win32', 'C:\\tools\\claude.exe'), { file: 'C:\\tools\\claude.exe', args: ['mcp', 'list'] });
-  assert.deepEqual(mcpListLaunch('darwin', '/usr/local/bin/claude'), { file: '/usr/local/bin/claude', args: ['mcp', 'list'] });
 });
 
 test('hidden Claude runs a Windows claude.cmd through cmd.exe with preserved quotes for paths with spaces', () => {

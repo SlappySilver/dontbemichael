@@ -111,7 +111,7 @@ test('main sets the folder once, at start, before anything reads it; checks and 
   const set = main.indexOf('process.env.CLAUDE_CONFIG_DIR = ownClaude;');
   assert.ok(set > 0);
   assert.ok(set > main.indexOf('adoptOpenOffice();'), 'after the open office is known');
-  for (const first of ['new MailService(', 'app.whenReady().then(']) assert.ok(set < main.indexOf(first), `before ${first}`);
+  for (const first of ['new OutgoingFiles(', 'app.whenReady().then(']) assert.ok(set < main.indexOf(first), `before ${first}`);
   // The checks' sign in points at the same folder (empty is Claude's default: T4).
   assert.match(read('src/main/hiddenClaude.ts'), /CLAUDE_SECURESTORAGE_CONFIG_DIR: process\.env\.CLAUDE_SECURESTORAGE_CONFIG_DIR \?\? process\.env\.CLAUDE_CONFIG_DIR \?\? '',/);
   // No reader of Claude's own files is left on a fixed ~/.claude.

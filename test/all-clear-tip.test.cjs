@@ -19,7 +19,7 @@ const runLess = (id, usd, extra = {}) => ({
   id, kind: 'run-less', agentId: 'kelly', missionId: 'm1', evidence: { runs: 20, nothing: 18 },
   change: { kind: 'interval', fromMs: 8 * 3_600_000, toMs: 16 * 3_600_000 }, savesPerWeek: usd, band: 18, ...extra
 });
-const base = (over = {}) => ({ advice: [], connectorsOn: [], grantedKeys: new Set(), snoozed: {}, now: NOW, ...over });
+const base = (over = {}) => ({ advice: [], snoozed: {}, now: NOW, ...over });
 
 test('the biggest saving one click can apply comes first', () => {
   // Value: protects=the tip is the most useful saving and always one the button can apply; fails_when=a smaller saving wins, an editor-only or run-more suggestion is offered, or a cent-sized saving shows; why_new=new tip; seam=pure; no_claim=Pulse's own advice rules
@@ -31,10 +31,8 @@ test('the biggest saving one click can apply comes first', () => {
       runLess('d', 40, { kind: 'run-more' }),
       runLess('e', 0.4),
       { ...runLess('f', 9), kind: 'cheaper-model', change: { kind: 'model', from: 'opus', to: 'sonnet', toLabel: 'Sonnet' } }
-    ],
-    connectorsOn: [{ key: 'Canva', label: 'Canva' }]
+    ]
   }));
-  assert.equal(tip.kind, 'save');
   assert.equal(tip.advice.id, 'b');
   assert.equal(tip.usdPerWeek, 11.2);
   assert.equal(tip.id, 'save:b');
@@ -45,45 +43,34 @@ test('a timed job whose times can be thinned is a saving tip too (owner, 2026-11
   const wk = [1, 2, 3, 4, 5];
   const when = { kind: 'when', from: { intervalMs: 86_400_000, weekly: { days: wk, minute: 540 } }, to: { intervalMs: 86_400_000, weekly: { days: [1, 3, 5], minute: 540 } } };
   const tip = T.pickAllClearTip(base({ advice: [runLess('a', 3), runLess('timed', 12, { change: when }), runLess('more', 40, { kind: 'run-more', change: when })] }));
-  assert.equal(tip.kind, 'save');
   assert.equal(tip.advice.id, 'timed');
   assert.equal(tip.usdPerWeek, 12);
-});
-
-test('with no saving, a switched on connector no member may use', () => {
-  // Value: protects=the second tip names a connector that is on and unused, never one a member already holds; fails_when=a granted connector is offered or the order is unstable; why_new=new tip; seam=pure; no_claim=connector switches themselves (claudeConnectors tests)
-  const tip = T.pickAllClearTip(base({
-    connectorsOn: [{ key: 'HubSpot', label: 'HubSpot' }, { key: 'Canva', label: 'Canva' }, { key: 'Asana', label: 'Asana' }],
-    grantedKeys: new Set(['HubSpot'])
-  }));
-  assert.deepEqual(tip, { kind: 'connector', id: 'connector:Asana', key: 'Asana', label: 'Asana' });
 });
 
 test('nothing worth offering means no card', () => {
   // Value: protects=All clear stays plain when there is nothing to say; fails_when=an empty or filler tip is invented; why_new=new tip; seam=pure; no_claim=none beyond protects
   assert.equal(T.pickAllClearTip(base()), null);
-  assert.equal(T.pickAllClearTip(base({ connectorsOn: [{ key: 'HubSpot', label: 'HubSpot' }], grantedKeys: new Set(['HubSpot']) })), null);
+  assert.equal(T.pickAllClearTip(base({ advice: [runLess('a', 0.4)] })), null, 'cents are not worth a card');
 });
 
 test('Not now hides a tip for a week and the next one shows meanwhile', () => {
   // Value: protects=a dismissed tip stays away for exactly a week and does not block the others; fails_when=it returns at once, never returns, or expired snoozes pile up; why_new=new tip; seam=pure; no_claim=browser storage (pinned below)
-  const input = base({ advice: [runLess('b', 11)], connectorsOn: [{ key: 'Canva', label: 'Canva' }] });
+  const input = base({ advice: [runLess('b', 11), runLess('c', 3)] });
   const snoozed = T.snoozeTip({ old: NOW - 1 }, 'save:b', NOW);
   assert.deepEqual(Object.keys(snoozed), ['save:b'], 'expired entries are dropped');
   assert.equal(snoozed['save:b'], NOW + T.TIP_SNOOZE_MS);
-  assert.equal(T.pickAllClearTip({ ...input, snoozed }).kind, 'connector');
-  assert.equal(T.pickAllClearTip({ ...input, snoozed, now: NOW + T.TIP_SNOOZE_MS }).kind, 'save', 'back after a week');
+  assert.equal(T.pickAllClearTip({ ...input, snoozed }).id, 'save:c');
+  assert.equal(T.pickAllClearTip({ ...input, snoozed, now: NOW + T.TIP_SNOOZE_MS }).id, 'save:b', 'back after a week');
 });
 
 test('with no tip, what the team did today, in Pulse order and only what happened', () => {
   // Value: protects=the space is rarely empty: today's work shows when no tip qualifies, and only kinds that happened (owner, 2026-11-11); fails_when=empty kinds show, the order drifts from Pulse, or a missing snapshot throws; why_new=owner 2026-11-11; seam=pure; no_claim=Pulse's own counting
   const recap = T.todayRecap([
     { kind: 'check', total: 12, by: [], sub: 4 },
-    { kind: 'sent', total: 0, by: [] },
-    { kind: 'email', total: 14, by: [] },
+    { kind: 'file', total: 0, by: [] },
     { kind: 'task', total: 3, by: [] }
   ]);
-  assert.deepEqual(recap.map((o) => [o.kind, o.total]), [['email', 14], ['task', 3], ['check', 12]]);
+  assert.deepEqual(recap.map((o) => [o.kind, o.total]), [['task', 3], ['check', 12]]);
   assert.deepEqual(T.todayRecap([]), []);
   assert.deepEqual(T.todayRecap(null), []);
 });
@@ -104,7 +91,6 @@ test('All clear shows one answer line and the tip card, not a stack of answer ca
   const card = read('src/renderer/src/components/AllClearTipCard.tsx');
   assert.match(card, /window\.cth\.pulseApply\(a\.id, a\.change\)/, 'the same apply Pulse uses');
   assert.match(card, /pickAllClearTip\(/);
-  assert.match(card, /new CustomEvent\('cth:open-settings', \{ detail: \{ section: 'Connections' \} \}\)/);
   assert.match(card, /snoozeTip\(/);
   assert.match(card, /window\.cth\.pulseSnapshot\('today', false\)/, 'one snapshot feeds the tip and the recap');
   assert.match(card, /if \(!tip\) \{[\s\S]{0,300}const lines = todayRecap\(outcomes\);\s*if \(!lines\.length\) return null;/, 'the recap only when no tip');
@@ -112,7 +98,7 @@ test('All clear shows one answer line and the tip card, not a stack of answer ca
   assert.ok(!/useNeedsYou|count/.test(card.slice(card.indexOf('export function AllClearTipCard'))), 'never counted in Needs you');
   for (const loc of ['en']) {
     const d = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`));
-    for (const k of ['save', 'idea', 'saveTitle', 'every', 'useModel', 'connectorTitle', 'connectorBody', 'openConnections', 'today', 'recapTitle', 'openPulse']) {
+    for (const k of ['save', 'saveTitle', 'every', 'useModel', 'today', 'recapTitle', 'openPulse']) {
       assert.ok(typeof d.allClearTip?.[k] === 'string' && d.allClearTip[k], `${loc} allClearTip.${k}`);
       assert.ok(!/[–—]|\s-\s/.test(d.allClearTip[k]), `${loc} allClearTip.${k}: no dashes`);
     }

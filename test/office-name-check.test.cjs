@@ -72,7 +72,4 @@ test('launch checks the name after the backfill, logs the office id only, and ne
   assert.ok(!/businessName/.test(block.replace('businessNameMismatch', '')), 'no business name in the log line');
   assert.match(block, /catch \(e\) \{ console\.error\(/, 'a failed check never stops the launch');
   // The line stays in the office log: it is never turned into a failure report.
-  const failure = loadTs('src/shared/failureReport.ts');
-  assert.equal(failure.LOG_KIND_CLASS['office-name-mismatch'], 'none');
-  assert.equal(failure.classifyLogEvent({ kind: 'office-name-mismatch', officeId: 'office-0001' }), null);
 });

@@ -21,7 +21,6 @@ const { HiveManager } = loadTs('src/main/hive.ts');
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 
 const HOUR = 3_600_000;
-const ctx = { standupId: 'ops-standup', standupFiredThisLaunch: true };
 const mk = (over = {}) => ({ id: 'm1', label: 'Triage the inbox', intervalMs: HOUR, to: 'pam', body: '', enabled: true, ...over });
 const build = (p, list = [mk()]) => M.buildScheduleRequest('pam', p, list, 'god', 0, 'r', 'why');
 
@@ -110,14 +109,14 @@ test('Michael may ask about his schedules, including a legacy everyone row', () 
 /* ───────────────────────────── scheduler ───────────────────────────── */
 
 test('armPlan: an unusable weekly value falls back to the interval', () => {
-  const plan = M.armPlan(mk({ weekly: { days: [], minute: 540 } }), 10 * HOUR, ctx);
+  const plan = M.armPlan(mk({ weekly: { days: [], minute: 540 } }), 10 * HOUR);
   assert.equal(plan.type, 'interval');
   assert.equal(plan.everyMs, HOUR);
-  assert.deepEqual(M.armPlan(mk({ intervalMs: 0, weekly: { days: [9], minute: 540 } }), 0, ctx), { type: 'skip' });
+  assert.deepEqual(M.armPlan(mk({ intervalMs: 0, weekly: { days: [9], minute: 540 } }), 0), { type: 'skip' });
 });
 
 test('armPlan: a heartbeat with no interval never arms', () => {
-  assert.deepEqual(M.armPlan(mk({ kind: 'heartbeat', intervalMs: 0, weekly: { days: [1], minute: 540 } }), 0, ctx), { type: 'skip' });
+  assert.deepEqual(M.armPlan(mk({ kind: 'heartbeat', intervalMs: 0, weekly: { days: [1], minute: 540 } }), 0), { type: 'skip' });
 });
 
 test('nextRunAt: a heartbeat ignores a weekly value and reads its interval', () => {
@@ -210,8 +209,7 @@ test('an interval longer than 24 days is refused, and the scheduler never arms a
   assert.equal(M.parseWhen({ every: '30d' }), null);
   assert.equal(M.parseWhen({ every: '999999h' }), null);
   assert.equal(M.parseWhen({ every: '24d' }).intervalMs, M.MAX_INTERVAL_MS);
-  const ctx = { standupId: 'standup', standupFiredThisLaunch: true };
-  const plan = M.armPlan({ id: 'x', label: 'x', to: 'pam', body: '', enabled: true, intervalMs: 40 * 86_400_000 }, Date.now(), ctx);
+  const plan = M.armPlan({ id: 'x', label: 'x', to: 'pam', body: '', enabled: true, intervalMs: 40 * 86_400_000 }, Date.now());
   assert.equal(plan.type, 'interval');
   assert.ok(plan.everyMs <= 2_147_483_647 && plan.firstDelayMs <= 2_147_483_647, JSON.stringify(plan));
 });

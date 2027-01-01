@@ -14,7 +14,7 @@ const loadTs = require('./load-ts.cjs');
 const { pulseTiles, tileActivity, tileFigure, PULSE_TILES } = loadTs('src/shared/pulseTiles.ts');
 const { keptSafe } = loadTs('src/shared/pulseSafety.ts');
 
-const outcomes = (o = {}) => ['email', 'sent', 'task', 'check'].map((kind) => ({ kind, total: o[kind] ?? 0, by: [] }));
+const outcomes = (o = {}) => ['task', 'check'].map((kind) => ({ kind, total: o[kind] ?? 0, by: [] }));
 const span = ({ out = {}, safe = {}, asks = 0, away = null, learned = 0, questions = 0, learning = true } = {}) => ({
   snapshot: { outcomes: outcomes(out), yourTime: { asks, medianWaitMs: null }, awayShare: away },
   keptSafe: { ...keptSafe([]), ...safe },
@@ -24,7 +24,7 @@ const none = new Set();
 
 test('a quiet span shows only Spent; every other tile is a chip, in grid order', () => {
   // Value: protects=design 1A, 1B and 1E; fails_when=a zero tile renders, Spent folds, or the chip order drifts from the grid; why_new=new rule; seam=none; no_claim=pixel layout (live check)
-  assert.deepEqual([...PULSE_TILES], ['email', 'sent', 'task', 'check', 'toInternet', 'webAnswers', 'held', 'rules', 'learned', 'spent', 'yourTime'], "today's order (1E); Questions to you joined Your time (2026-10-20)");
+  assert.deepEqual([...PULSE_TILES], ['task', 'check', 'toInternet', 'webAnswers', 'held', 'rules', 'learned', 'spent', 'yourTime'], "today's order (1E); Questions to you joined Your time (2026-10-20)");
   const r = pulseTiles(span(), null, none);
   assert.deepEqual(r.shown, ['spent']);
   assert.deepEqual(r.quiet, PULSE_TILES.filter((t) => t !== 'spent'));
@@ -33,8 +33,6 @@ test('a quiet span shows only Spent; every other tile is a chip, in grid order',
 test('each tile shows once something happened in it, and only then', () => {
   // Value: protects=design 1A per tile; fails_when=a tile reads the wrong field; why_new=new rule; seam=none; no_claim=none beyond protects
   const rows = [
-    ['email', { out: { email: 5 } }],
-    ['sent', { out: { sent: 1 } }],
     ['task', { out: { task: 2 } }],
     ['check', { out: { check: 3 } }],
     ['toInternet', { safe: { toInternet: { pass: 0, clean: 0, stop: 1 } } }],
@@ -59,9 +57,9 @@ test('tiles with two numbers count what happened, not only the big number (eng D
 
 test('with Compare on, a tile with something in the span before stays a tile', () => {
   // Value: protects=design 1A (a drop to zero keeps its two bars); fails_when=the span before is ignored; why_new=new rule; seam=none; no_claim=none beyond protects
-  const r = pulseTiles(span(), span({ out: { sent: 4 } }), none);
-  assert.ok(r.shown.includes('sent'));
-  assert.ok(!r.quiet.includes('sent'));
+  const r = pulseTiles(span(), span({ out: { task: 4 } }), none);
+  assert.ok(r.shown.includes('task'));
+  assert.ok(!r.quiet.includes('task'));
 });
 
 test('an opened chip shows its tile; an older snapshot with no learning is quiet, not a crash', () => {
@@ -85,7 +83,7 @@ test('with Compare on, a quiet tile stays only when its bars show a change', () 
   assert.equal(tileFigure('yourTime', span()), tileFigure('yourTime', span({ questions: 2 })), 'too few requests: no rate either way');
   assert.equal(tileFigure('webAnswers', answerYesterday), '0');
   // A tile whose bars draw its activity still stays after a drop to zero.
-  assert.ok(pulseTiles(span(), span({ out: { sent: 4 } }), none).shown.includes('sent'));
+  assert.ok(pulseTiles(span(), span({ out: { task: 4 } }), none).shown.includes('task'));
 });
 
 test('Your time: a change in how long the office ran shows the tile with Compare, but running time alone is not activity', () => {

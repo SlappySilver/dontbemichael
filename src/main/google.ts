@@ -175,6 +175,9 @@ const GOOGLE_EXPORT: Record<string, string> = {
 const TEXTLIKE = /^(text\/|application\/(json|xml|csv|x-yaml|yaml|markdown)$)/;
 
 interface GFile { isAppAuthorized?: boolean; id?: string; name?: string; mimeType?: string; modifiedTime?: string; webViewLink?: string; size?: string }
+/** Gmail in the browser, signed in as this account. */
+const gmailWeb = (email: string): string => `https://mail.google.com/mail/?authuser=${encodeURIComponent(email)}`;
+
 const fileView = (f: GFile): Record<string, unknown> => ({ id: f.id, name: f.name, type: f.mimeType, modified: f.modifiedTime, link: f.webViewLink, ...(f.size ? { bytes: Number(f.size) } : {}) });
 const FILE_FIELDS = 'id,name,mimeType,modifiedTime,webViewLink,size,isAppAuthorized';
 
@@ -261,7 +264,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           const r = await api(deps, acct.id, `${gmail}/threads/${enc(id)}?format=full`) as { messages?: GMessage[] };
           const all = r?.messages ?? [];
           const messages = await Promise.all(all.slice(-20).map(messageView));
-          return flagged(deps, agentId, acct, 'an email', { account: acct.email, thread_id: id, messages, ...(all.length > 20 ? { older_messages_left_out: all.length - 20 } : {}) }, messages);
+          return flagged(deps, agentId, acct, 'an email', { account: acct.email, thread_id: id, link: `${gmailWeb(acct.email)}#all/${id}`, messages, ...(all.length > 20 ? { older_messages_left_out: all.length - 20 } : {}) }, messages);
         }
         case 'gmail_save_draft': {
           const to = addresses(body.to); const cc = addresses(body.cc); const bcc = addresses(body.bcc);
@@ -284,7 +287,7 @@ export async function handleGoogleRequest(deps: GoogleRequestDeps, agentId: stri
           node.keepBcc = true;
           const raw = (await node.build()).toString('base64url');
           const r = await api(deps, acct.id, `${gmail}/drafts${draftId ? `/${enc(draftId)}` : ''}`, asJson(draftId ? 'PUT' : 'POST', { message: { raw, ...(threadId ? { threadId } : {}) } })) as { id?: string; message?: { threadId?: string } };
-          return { status: 200, body: { account: acct.email, draft_id: r?.id, thread_id: r?.message?.threadId, sent: false, note: 'Saved in Drafts. Only the owner sends it: tell Michael it is ready.' } };
+          return { status: 200, body: { account: acct.email, draft_id: r?.id, thread_id: r?.message?.threadId, link: `${gmailWeb(acct.email)}#drafts`, sent: false, note: 'Saved in Drafts. Only the owner sends it: tell Michael it is ready.' } };
         }
         case 'calendar_list_calendars': {
           const r = await api(deps, acct.id, `${cal}/users/me/calendarList?maxResults=250`) as { items?: Array<{ id?: string; summary?: string; primary?: boolean; accessRole?: string; timeZone?: string }> };

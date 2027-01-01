@@ -98,28 +98,18 @@ import { FOLDER_READ_TOOLS, FOLDER_WRITE_TOOLS, windowsBossWallDecision, windows
 import { REFUSAL_WEB_TOOL, REFUSAL_WEB_TOOL_OFF, RESEARCH_DESK_DIR, RESEARCH_ID, RESEARCH_NAME, RESEARCH_SANDBOX_ONLY, RESEARCH_UNCHECKED_TOOL, researchText } from '../shared/research';
 import { folderLayoutFor, projectFoldersFor } from './officeFile';
 import { expandTilde } from './fs';
-import { CONNECTOR_UNDECIDED, connectorAccess, connectorGranted, isGitHubKey, mcpTarget, MCP_RESOURCE_TOOLS } from '../shared/claudeConnectors';
-import { mcpIntegrationId } from '../shared/integrations';
+import { CONNECTOR_UNDECIDED, connectedServices, githubFor, isGitHubTool, isMcpCall, mcpRefusal } from '../shared/teamConnectors';
 import { localGitContext } from '../shared/localGit';
-import { cleanGitHubCapability, githubAccess, githubContext, githubToolName, isGitHubConnectorUrl, namesGitHub, type VisibilityNow } from '../shared/github';
+import { githubAccess, githubContext, githubToolName, type VisibilityNow } from '../shared/github';
 import type { GitHubHeldStore } from './githubConnector';
-import { accessLine, unheldMailboxesLine, agentAccessSummary, whatsappLineDelivery, whatsappSetupLine, type WhatsAppLineDelivered } from '../shared/agentAccess';
-import { MAIL_TOOL_OPS, mailAccess } from '../shared/mailboxes';
-import { WHATSAPP_TOOL_OPS, whatsappAccess } from '../shared/whatsapp';
 import { googleAccess } from '../shared/google';
 import { WEB_SETTINGS_UNREADABLE, WEB_TOOLS, webAccess } from '../shared/webAccess';
-import { isQuickBooksConnectorTool, isQuickBooksResourceCall, quickbooksAccess, quickbooksCapability } from '../shared/quickbooks';
 import { handoffContext } from '../shared/safeClear';
 import { ownerQuestionsContext, ownerRequestsContext, stuckCardsContext } from '../shared/ownerRequests';
 import { lastAssistantLine, lastAssistantText, type SaidLine } from './transcriptText';
 import { stopReasonFor, type OfficeStopReason } from '../shared/officeBreak';
 import { RESTARTED_NOTE } from '../shared/upkeep';
 import { OfficeGate } from './officeGate';
-
-/** An MCP tool, or Claude Code's tools for MCP resources. */
-function isMcpCall(tool: string | undefined): boolean {
-  return /^mcp__/.test(tool ?? '') || MCP_RESOURCE_TOOLS.has(tool ?? '');
-}
 
 function mcpDeny(reason: string): unknown {
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
@@ -210,8 +200,6 @@ export class HookServer {
    *  first hire revokes them with one line (eng review E1, 2026-11-07). */
   private stoppedByAgent = new Map<string, { sessionId: string | null; line: string | null }>();
   private soloByAgent = new Map<string, { sessionId: string | null; solo: boolean }>();
-  /** Michael's WhatsApp setup line, last delivered (whatsappLineDelivery). */
-  private deliveredWhatsAppLineByAgent = new Map<string, WhatsAppLineDelivered>();
   /** The session each agent was last given its memory index in. */
   private deliveredMemoryByAgent = new Map<string, string | null>();
   /** Whether Michael's last turn showed open owner requests, per session, so
@@ -300,13 +288,6 @@ export class HookServer {
     private getKnowledge?: () => { active: boolean; cliPath?: string; root?: string; meaning?: { bin: string; palace: string } },
     /** The company profile as agents read it (companyProfileContext), or null. */
     private getCompanyProfile?: () => string | null,
-    /** Whether an agent's role reads the books (Oscar), which turns QuickBooks
-     *  on, Read only, until the owner chooses. Optional so tests can omit it. */
-    private roleReadsBooks?: (agentId: string) => boolean,
-    /** Whether a member is on the team now (roster agents or restorable), so a
-     *  Send only grant pauses when nobody reads its mailbox (shared-mailboxes.md,
-     *  EV1). Optional so tests can omit it: then the config alone decides. */
-    private memberPresent?: (agentId: string) => boolean,
     /** The office break's signals (issue 124): a status line's usage windows,
      *  a turn cut off by the usage limit, a prompt taken, a turn finished.
      *  Optional so tests can omit it. */
@@ -367,7 +348,7 @@ export class HookServer {
         // frame without one, or naming someone else, reaches no consumer; a
         // tool check from it is refused, never allowed.
         if (!this.authenticate(payload)) {
-          conn.end(JSON.stringify(payload.hook_event_name === 'PreToolUse' ? mcpDeny(HOOK_SENDER_UNCHECKED) : {}));
+          conn.end(JSON.stringify(payload.hook_event_name === 'PreToolUse' ? mcpDeny(HOOK_SENDER_UNCHECKED) : {}) + '\n');
           return;
         }
         let res: unknown = {};
@@ -375,7 +356,6 @@ export class HookServer {
         // call (connectors fail closed, D8) and never a web tool for anyone
         // but Research (issue #230).
         try { res = this.handle(payload); } catch (e) {
-          try { this.hive.failureObserver?.('hook-server', e); } catch { /* the verdict below still goes out */ }
           const pre = payload.hook_event_name === 'PreToolUse';
           res = pre && isMcpCall(payload.tool_name) ? mcpDeny(CONNECTOR_UNDECIDED)
             : pre && WEB_TOOLS.has(payload.tool_name ?? '') && payload.agent_id !== RESEARCH_ID ? mcpDeny(WEB_SETTINGS_UNREADABLE)
@@ -385,7 +365,8 @@ export class HookServer {
             : pre && isSharedTempSave(payload.tool_name ?? '', payload.tool_input, payload.cwd) ? mcpDeny(RESEARCH_UNCHECKED_TOOL)
             : {};
         }
-        conn.end(JSON.stringify(this.named(res ?? {})));
+        // The line break ends the answer: Windows closes a pipe about 50 ms later, and the hook programs don't wait for that.
+        conn.end(JSON.stringify(this.named(res ?? {})) + '\n');
       });
       conn.on('error', () => { /* shim hung up — ignore */ });
     });
@@ -703,7 +684,7 @@ export class HookServer {
     // renderer round-trip → can't hit the shim timeout). Slow human APPROVAL is
     // deliberately left to Claude's native permission prompt.
     if (event === 'PreToolUse' && agentId && this.control) {
-      const d = this.control.toolDecision(agentId, p.tool_name ?? '');
+      const d = this.control.toolDecision(agentId);
       if (d.deny) {
         this.emitRefused(agentId, event, p, 'paused');
         return {
@@ -765,126 +746,50 @@ export class HookServer {
       }
     }
 
-    // Claude connectors (docs/designs/claude-connectors.md, owner 2026-10-02):
-    // every MCP tool and MCP resource call is refused unless it reaches a
-    // connector the owner turned on and gave this agent, or the app's own
-    // md-mail (decided below by Capabilities > Email). QuickBooks keeps its own
-    // rules, next. A call with no agent id, the owner's own servers and plugins,
-    // and a connector the app cannot name are refused. Read per call, so a
-    // revoke takes effect on the next one.
-    // One config read for an MCP call's gates (connector, QuickBooks, md-mail).
-    let mcpCfg: HarnessConfig | undefined;
-    const mcpConfig = (): HarnessConfig => (mcpCfg ??= this.getConfig());
+    // Google, GitHub and local git are the only MCP servers (teamConnectors.ts);
+    // every other call is refused, one with no agent id too. Read per call, so
+    // a disconnect takes effect on the next one.
     if (event === 'PreToolUse' && isMcpCall(p.tool_name)) {
-      const cfg = mcpConfig();
-      const d = connectorAccess(cfg, agentId, p.tool_name ?? '', p.tool_input, agentId ? (this.roleReadsBooks?.(agentId) ?? false) : false);
-      if (!d.ok) {
-        console.log(`[connectors] refused ${p.tool_name} for ${agentId ?? 'no agent'}: ${d.reason}`);
+      const reason = mcpRefusal(agentId, p.tool_name ?? '');
+      if (reason) {
+        console.log(`[connectors] refused ${p.tool_name} for ${agentId ?? 'no agent'}: ${reason}`);
         this.emitRefused(agentId, event, p, 'connector');
-        return mcpDeny(d.reason);
+        return mcpDeny(reason);
       }
     }
 
-    // QuickBooks (owner, 2026-09-29): its row's switch in Settings > Connections >
-    // Claude connectors refuses everyone when off; then, per agent, off refuses
-    // every call and Read only refuses any call that could change the books. The
-    // connector gate above lets QuickBooks calls through to this one. The name
-    // check comes first so other tools never read config.
-    if (event === 'PreToolUse' && agentId && (isQuickBooksConnectorTool(p.tool_name ?? '') || isQuickBooksResourceCall(p.tool_name ?? '', p.tool_input))) {
-      const cfg = mcpConfig();
-      const cap = quickbooksCapability(cfg.agentCapabilities?.[agentId]?.quickbooks, this.roleReadsBooks?.(agentId) ?? false);
-      const d = quickbooksAccess(cfg.quickbooksClaude === true, cap, p.tool_name ?? '');
-      if (!d.ok) {
-        this.emitRefused(agentId, event, p, 'quickbooks');
-        return {
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'deny',
-            permissionDecisionReason: d.reason
-          }
-        };
-      }
-    }
-
-    // GitHub (docs/designs/github-connector-modes.md): the member's repo rows
-    // and their modes, after the connector gate above has checked the grant.
-    // A call GitHub's rule holds is refused now and filed on the owner's card;
+    // GitHub (docs/designs/github-connector-modes.md): the repos the connected
+    // account reaches. A write is refused now and filed on the owner's card;
     // once approved, the same call runs once (githubConnector.ts).
-    if (event === 'PreToolUse' && agentId && isMcpCall(p.tool_name)) {
-      const cfg = mcpConfig();
-      const target = mcpTarget(cfg, p.tool_name ?? '', p.tool_input);
-      const key = target.kind === 'connector' ? target.key : undefined;
-      const conn = key ? (cfg.claudeConnectors?.list ?? []).find((c) => c.key === key) : undefined;
-      // Or an MCP server the owner added with a token at GitHub's address.
-      const resServer = MCP_RESOURCE_TOOLS.has(p.tool_name ?? '') && p.tool_input && typeof p.tool_input === 'object' ? (p.tool_input as { server?: unknown }).server : undefined;
-      const mcpId = mcpIntegrationId(p.tool_name ?? '') ?? (typeof resServer === 'string' ? mcpIntegrationId(resServer) : null);
-      const mcpRec = mcpId ? (cfg.integrations ?? []).find((r) => r.id === mcpId && r.kind === 'mcp') : undefined;
-      const isGitHub = (!!key && (namesGitHub(key) || isGitHubConnectorUrl(conn?.url))) || isGitHubConnectorUrl(mcpRec?.baseUrl);
-      if (isGitHub) {
-        const deny = (reason: string, why: RefusalGate = 'github') => {
-          this.emitRefused(agentId, event, p, why);
-          console.log(`[github] refused ${p.tool_name} for ${agentId}: ${reason}`);
-          return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
-        };
-        if (MCP_RESOURCE_TOOLS.has(p.tool_name ?? '')) return deny('Use the GitHub tools for one of your repos, not its resources.');
-        const gate = this.github;
-        if (!gate) return deny(CONNECTOR_UNDECIDED);
-        const d = githubAccess({
-          cap: cleanGitHubCapability(cfg.agentCapabilities?.[agentId]?.github),
-          connectorUrl: mcpRec ? mcpRec.baseUrl : conn?.url,
-          toolName: p.tool_name ?? '',
-          input: p.tool_input,
-          trimmed: p.tool_input_trimmed === true,
-          visibility: (repo) => gate.visibility(repo)
-        });
-        if (d.kind === 'refuse') return deny(d.reason);
-        if (d.kind === 'hold') {
-          const input = p.tool_input && typeof p.tool_input === 'object' ? (p.tool_input as Record<string, unknown>) : {};
-          const r = gate.held.onHold(agentId, githubToolName(p.tool_name ?? ''), input, d, p.tool_use_id);
-          if (!r.run) return deny(r.reason);
-          console.log(`[github] approved write runs once: ${p.tool_name} for ${agentId} (${d.repo} ${d.branch})`);
-        } else {
-          console.log(`[github] allowed ${p.tool_name} for ${agentId}`);
-        }
+    if (event === 'PreToolUse' && agentId && isGitHubTool(p.tool_name ?? '')) {
+      const deny = (reason: string) => {
+        this.emitRefused(agentId, event, p, 'github');
+        console.log(`[github] refused ${p.tool_name} for ${agentId}: ${reason}`);
+        return mcpDeny(reason);
+      };
+      const gate = this.github;
+      const cap = githubFor(this.getConfig(), agentId);
+      if (!cap) return deny('GitHub is not connected for you. Tell Michael what you need.');
+      if (!gate) return deny(CONNECTOR_UNDECIDED);
+      const d = githubAccess({
+        cap,
+        toolName: p.tool_name ?? '',
+        input: p.tool_input,
+        trimmed: p.tool_input_trimmed === true,
+        visibility: (repo) => gate.visibility(repo)
+      });
+      if (d.kind === 'refuse') return deny(d.reason);
+      if (d.kind === 'hold') {
+        const input = p.tool_input && typeof p.tool_input === 'object' ? (p.tool_input as Record<string, unknown>) : {};
+        const r = gate.held.onHold(agentId, githubToolName(p.tool_name ?? ''), input, d, p.tool_use_id);
+        if (!r.run) return deny(r.reason);
+        console.log(`[github] approved write runs once: ${p.tool_name} for ${agentId} (${d.repo} ${d.branch})`);
+      } else {
+        console.log(`[github] allowed ${p.tool_name} for ${agentId}`);
       }
     }
     if ((event === 'PostToolUse' || event === 'PostToolUseFailure') && agentId && isMcpCall(p.tool_name) && this.github) {
       try { this.github.held.onEnd(p.tool_use_id, event === 'PostToolUse' && p.tool_is_error !== true); } catch { /* the approval stays in flight until the session ends */ }
-    }
-
-    // Mailboxes added in Settings (md-mail): the agent's Capabilities for the
-    // mailbox named in the call (the broker checks it again). The Claude
-    // account's Calendar is a connector like any other, above; its Gmail is
-    // always refused there.
-    if (event === 'PreToolUse' && agentId && /^mcp__md-mail__/.test(p.tool_name ?? '')) {
-      const cfg = mcpConfig();
-      const mdMail = /^mcp__md-mail__([a-z_]+)$/.exec(p.tool_name ?? '');
-      const op = mdMail ? MAIL_TOOL_OPS[mdMail[1]] : undefined;
-      const input = (p.tool_input ?? {}) as { mailbox?: unknown; proposal?: unknown; standing?: unknown; forward?: unknown; attach_from?: unknown };
-      // An approved proposal or a standing approval; the broker checks either.
-      const ticket = [input.proposal, input.standing].find((v) => typeof v === 'string' && v.trim());
-      const proposal = typeof ticket === 'string' ? ticket : undefined;
-      // The call's references, so a Send only member's forward or attachment is
-      // refused here too; its reply_to is checked against its own sends in the broker.
-      const named = (v: unknown): boolean => !!v && typeof v === 'object';
-      const refs = { forward: named(input.forward), attachFrom: Array.isArray(input.attach_from) && input.attach_from.some(named) };
-      const d = op ? mailAccess(cfg, agentId, typeof input.mailbox === 'string' ? input.mailbox : undefined, op, proposal, { refs, present: this.memberPresent }) : { ok: false as const, reason: 'Unknown mail tool.' };
-      if (!d.ok) {
-        this.emitRefused(agentId, event, p, 'mail');
-        return mcpDeny(d.reason);
-      }
-    }
-
-    // WhatsApp (md-whatsapp, docs/designs/whatsapp-channel.md): only the member
-    // who holds it on Capabilities, while the office has an account. The broker
-    // checks the same rule again. Refusals count with mail's on Pulse.
-    if (event === 'PreToolUse' && agentId && /^mcp__md-whatsapp__/.test(p.tool_name ?? '')) {
-      const m = /^mcp__md-whatsapp__([a-z_]+)$/.exec(p.tool_name ?? '');
-      const d = whatsappAccess(mcpConfig(), agentId, m ? WHATSAPP_TOOL_OPS[m[1]] : undefined);
-      if (!d.ok) {
-        this.emitRefused(agentId, event, p, 'mail');
-        return mcpDeny(d.reason);
-      }
     }
 
     // Google (md-google, shared/google.ts): the account
@@ -893,7 +798,7 @@ export class HookServer {
     if (event === 'PreToolUse' && agentId && /^mcp__md-google__/.test(p.tool_name ?? '')) {
       const m = /^mcp__md-google__([a-z_]+)$/.exec(p.tool_name ?? '');
       const input = p.tool_input && typeof p.tool_input === 'object' ? p.tool_input as Record<string, unknown> : {};
-      const d = googleAccess(mcpConfig(), agentId, m ? m[1] : '', input);
+      const d = googleAccess(this.getConfig(), agentId, m ? m[1] : '', input);
       if (!d.ok) {
         this.emitRefused(agentId, event, p, 'mail');
         return mcpDeny(d.reason);
@@ -1089,13 +994,9 @@ export class HookServer {
     let roster: string | null = null;
     if (wantsRoster && this.getConfig().businessFolder && typeof this.hive.teamRoster === 'function') {
       // Each member's real access, read per prompt, so a grant or a new
-      // mailbox changes the layout key and the full roster goes out again.
+      // account changes the layout key and the full roster goes out again.
       const cfg = this.getConfig();
-      const r = this.hive.teamRoster((id) => accessLine(agentAccessSummary(cfg, id, this.roleReadsBooks?.(id) ?? false, this.memberPresent)));
-      // Mailboxes nobody reads yet ride with the roster, and change its layout
-      // key, so Michael knows to name a reader (settings-links-in-replies.md).
-      const unheld = unheldMailboxesLine(cfg, this.memberPresent);
-      if (r && unheld) { r.full = `${r.full}\n${unheld}`; r.layoutKey = `${r.layoutKey}|${unheld}`; }
+      const r = this.hive.teamRoster((id) => connectedServices(cfg, id).join('; ') || null);
       const sessionId = p.session_id ?? null;
       const last = this.deliveredRosterByAgent.get(agentId!);
       if (r) {
@@ -1128,18 +1029,6 @@ export class HookServer {
     }
     // Why this conversation is a new one, once, to any member but Research (who reads neither the board nor the hive).
     const newConversation = event === 'SessionStart' && agentId && agentId !== RESEARCH_ID ? this.hive.takeNewConversationNote?.(agentId) ?? null : null;
-    // WhatsApp not connected (docs/designs/whatsapp-setup-review.md, E1): one
-    // line, team or solo business office, once per session and when it changes; after
-    // connecting, one closing line, as SOLO_ENDED.
-    //   line set,  new session or changed  -> send the line
-    //   line gone, this session had it     -> send WHATSAPP_CONNECTED_LINE
-    //   otherwise                          -> nothing
-    if (wantsRoster && this.getConfig().businessFolder) {
-      const d = whatsappLineDelivery(this.deliveredWhatsAppLineByAgent.get(agentId!), whatsappSetupLine(this.getConfig()), p.session_id ?? null, event === 'SessionStart');
-      if (d.text) roster = roster ? `${roster}\n${d.text}` : d.text;
-      this.deliveredWhatsAppLineByAgent.set(agentId!, d.next);
-    }
-
     // Standing goal (hire Briefing) — durable roster field, re-read every cycle so
     // an Edit Agent save is picked up on the next UserPromptSubmit without
     // restarting the worker. Deliver it once at SessionStart, then only when its
@@ -1211,15 +1100,11 @@ export class HookServer {
     if ((event === 'SessionStart' || event === 'UserPromptSubmit') && agentId && !isResearchAgent) {
       let text: string | null = null;
       try {
-        const cfg = this.getConfig();
-        const books = this.roleReadsBooks?.(agentId) ?? false;
-        const hasGitHub = (cfg.claudeConnectors?.list ?? []).some((c) => isGitHubKey(cfg, c.key) && connectorGranted(cfg, agentId, c.key, books))
-          || (cfg.integrations ?? []).some((r) => r.kind === 'mcp' && r.enabled && isGitHubConnectorUrl(r.baseUrl) && !!cfg.agentCapabilities?.[agentId]?.integrations?.[r.id]);
-        const cap = cleanGitHubCapability(cfg.agentCapabilities?.[agentId]?.github);
-        const codeDir = hasGitHub ? this.localGitCodeDir?.(agentId) ?? null : null;
-        const local = codeDir ? localGitContext(cap.repos.map((r) => r.repo), codeDir) : null;
+        const cap = githubFor(this.getConfig(), agentId);
+        const codeDir = cap ? this.localGitCodeDir?.(agentId) ?? null : null;
+        const local = codeDir && cap ? localGitContext(cap.repos.map((r) => r.repo), codeDir) : null;
         // With working copies, the GitHub note says git runs there (and only there).
-        const gh = hasGitHub ? githubContext(cap, !!local) : null;
+        const gh = cap ? githubContext(cap, !!local) : null;
         text = [gh, local].filter(Boolean).join('\n\n') || null;
       } catch { text = null; }
       const sessionId = p.session_id ?? null;

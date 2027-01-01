@@ -6,7 +6,7 @@
  * and are never shared with the team (owner, 2026-10-16: a member's memory is
  * private).
  */
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, rmdirSync, statSync, unlinkSync, type Stats } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, readSync, realpathSync, rmdirSync, statSync, unlinkSync, type Stats } from 'node:fs';
 import { openNoFollow } from './noFollow';
 import { dirname, join, sep } from 'node:path';
 

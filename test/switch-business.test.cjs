@@ -67,7 +67,7 @@ test('Switch now stops waiting quietly: nobody is told to go back to work, and t
   const mails = f.sent.length;
   const evs = f.events.length;
   f.ct.stopForSwitch();
-  assert.equal(f.ct.isActive(), false);
+  assert.equal(f.ct.active, false);
   assert.equal(f.sent.length, mails, 'no "back to work" mail');
   assert.equal(f.events.length, evs, 'no cancelled event: the bar stays until the app reopens');
   assert.ok(f.cleared.includes('god') && f.cleared.includes('pam'), 'unread closing steers are dropped');

@@ -5,7 +5,7 @@
  * return from a hook. This is how the floor exerts control WITHOUT typing into
  * the PTY: the decision rides Claude Code's own hook-return protocol.
  *
- *   - pause / gateTool (#7C.1) → PreToolUse returns permissionDecision:'deny'
+ *   - pause (#7C.1) → PreToolUse returns permissionDecision:'deny'
  *     (race-free, immediate — no renderer round-trip, so it can't hit the shim
  *     timeout). Slow human APPROVAL deliberately rides Claude's native prompt
  *     instead, per the spec's latency mitigation.
@@ -27,16 +27,12 @@ const MAX_PENDING_STEERS = 20;
 export interface AgentControlSnapshot {
   paused: boolean;
   halted: boolean;
-  autoDeliveryPaused: boolean;
-  gatedTools: string[];
   pendingSteers: number;
 }
 
 interface AgentControl {
   paused: boolean;
   halted: boolean;
-  autoDeliveryPaused: boolean;
-  gatedTools: Set<string>;
   steerQueue: string[];
 }
 
@@ -53,8 +49,6 @@ export class ControlRegistry {
       c = {
         paused: false,
         halted: false,
-        autoDeliveryPaused: false,
-        gatedTools: new Set(),
         steerQueue: []
       };
       this.map.set(id, c);
@@ -65,20 +59,6 @@ export class ControlRegistry {
   // ─── Operator actions (wired to IPC) ───────────────────────────────────────
 
   pause(id: string, on: boolean): void { this.ensure(id).paused = on; }
-  pauseAutoDelivery(id: string, on: boolean): void {
-    this.ensure(id).autoDeliveryPaused = on;
-  }
-  replaceAutoDeliveryPauses(ids: Iterable<string>): void {
-    const paused = new Set(ids);
-    for (const [id, control] of this.map) {
-      control.autoDeliveryPaused = paused.has(id);
-    }
-    for (const id of paused) this.ensure(id).autoDeliveryPaused = true;
-  }
-  gateTool(id: string, tool: string, on: boolean): void {
-    const c = this.ensure(id);
-    if (on) c.gatedTools.add(tool); else c.gatedTools.delete(tool);
-  }
   steer(id: string, text: string): void {
     const t = text.trim();
     if (!t) return;
@@ -105,22 +85,16 @@ export class ControlRegistry {
   /** Drop all queued-but-undelivered steer notes (e.g. closing time cancelled
    *  before a busy agent's next hook boundary consumed the instruction). */
   clearSteers(id: string): void { const c = this.map.get(id); if (c) c.steerQueue.length = 0; }
-  /** Clear pause + halt (lets a paused/halted agent run again). Keeps gates. */
+  /** Clear pause + halt (lets a paused/halted agent run again). */
   resume(id: string): void { const c = this.ensure(id); c.paused = false; c.halted = false; }
 
   // ─── Reads (used by HookServer) ────────────────────────────────────────────
 
   shouldHalt(id: string): boolean { return this.map.get(id)?.halted ?? false; }
-  isAutoDeliveryPaused(id: string): boolean {
-    return this.map.get(id)?.autoDeliveryPaused ?? false;
-  }
 
-  /** Whether a tool call should be denied (paused agent, or this tool gated). */
-  toolDecision(id: string, tool: string): { deny: boolean; reason?: string } {
-    const c = this.map.get(id);
-    if (!c) return { deny: false };
-    if (c.paused) return { deny: true, reason: 'Paused by operator. Resume from the floor to continue.' };
-    if (tool && c.gatedTools.has(tool)) return { deny: true, reason: `Tool ${tool} is gated by the operator.` };
+  /** Whether a tool call should be denied (a paused agent). */
+  toolDecision(id: string): { deny: boolean; reason?: string } {
+    if (this.map.get(id)?.paused) return { deny: true, reason: 'Paused by operator. Resume from the floor to continue.' };
     return { deny: false };
   }
 
@@ -132,8 +106,6 @@ export class ControlRegistry {
     return {
       paused: c?.paused ?? false,
       halted: c?.halted ?? false,
-      autoDeliveryPaused: c?.autoDeliveryPaused ?? false,
-      gatedTools: c ? Array.from(c.gatedTools) : [],
       pendingSteers: c?.steerQueue.length ?? 0
     };
   }

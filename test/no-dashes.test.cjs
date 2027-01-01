@@ -93,7 +93,7 @@ const UI_CODE = [
   'src/renderer/src/markdown',
   'src/renderer/src/scene/office/cafeteriaLines.ts',
   'src/renderer/src/hooks/useRestoreTeam.ts',
-  ...['updateState', 'toolCatalog', 'claudeCommands', 'codexCommands', 'hire', 'integrations',
+  ...['toolCatalog', 'claudeCommands', 'codexCommands',
     'manifestFields', 'imageTypes', 'triggers', 'agentDefinition', 'officePack', 'officeRoles',
     'teamPlan', 'businessProfile'].map((f) => `src/shared/${f}.ts`),
   ...['docText', 'docTextCli', 'agentFolders', 'git', 'control', 'breaker', 'hooks',

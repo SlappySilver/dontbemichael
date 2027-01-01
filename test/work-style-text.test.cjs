@@ -46,13 +46,6 @@ test('the instructions prompt carries the house prompting rules and the previous
 
 test('the wizard shows a picked job in plain words and hires with the instructions as written', () => {
   // Value: protects=the hire gets exactly the job the owner saw, with no second rewrite at Hire (work-style-change-request.md, D2); fails_when=Hire converts again or the picked job is not shown in plain words; why_new=the job became read only; seam=source pin
-  const modal = read('src/renderer/src/components/AddAgentModal.tsx');
-  assert.match(modal, /setInstructions\(copy\.workStyle, name\.trim\(\), copy\.title\);/);
-  assert.doesNotMatch(modal, /to: 'instructions'/);
-  const start = modal.indexOf('const submitHire = async');
-  const flow = modal.slice(start, modal.indexOf('\n  return (', start));
-  assert.match(flow, /const goal = instructions\.trim\(\);/);
-  assert.match(flow, /goalPlain: plainSaved && plain\.trim\(\) \? \{ text: plain\.trim\(\), of: jobFingerprint\(goal\) \} : undefined,/, 'the words the owner read are saved with the job (D5)');
   const main = read('src/main/workStyleConvert.ts');
   assert.match(main, /const INSTRUCTIONS_MODEL = 'claude-sonnet-5';/);
   assert.match(main, /noTools: true,/);
@@ -143,7 +136,7 @@ test('an object you leaves the words after it alone; only a you that opens a cla
 test('the Add and Edit agent views read a work style by role, never by the agent\'s name', () => {
   // Value: protects=no name reaches the plain description an owner edits and saves; fails_when=a view passes the agent's name to plainFallback or the rewrite; why_new=owner 2026-10-03: "fix the card job view to not use names either"; seam=source pin
   const read = (p) => require('node:fs').readFileSync(require('node:path').resolve(__dirname, '..', p), 'utf8');
-  for (const f of ['AddAgentModal', 'EditAgentModal']) {
+  for (const f of ['EditAgentModal']) {
     const src = read(`src/renderer/src/components/${f}.tsx`);
     assert.doesNotMatch(src, /plainFallback\([^)]*\b(agent\.name|pendingHire\.name|forName)\)/, `${f} passes a name`);
     assert.match(src, /plainFallback\([^\n]*roleLabel\(/, `${f} passes the role`);

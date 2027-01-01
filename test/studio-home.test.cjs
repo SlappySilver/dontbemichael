@@ -103,13 +103,8 @@ test('the app shows the studio, not the pixel floor', () => {
   assert.doesNotMatch(app, /<OfficeFloor \/>/);
 });
 
-test('only what is real: mail paths run to the person who watches the mailbox, and nothing is invented', () => {
+test('only what is real: the counts are the office\'s own, and nothing is invented', () => {
   const src = read('src/renderer/src/scene/studio/StudioStage.tsx');
-  // A mailbox's owner is whoever has it on their Capabilities (config.agentCapabilities).
-  assert.match(src, /c\.email\?\.enabled && c\.email\.mailboxes\?\.\[0\] === mailboxId/);
-  // A broken mailbox is the config's own needs-attention status, with a Fix into Settings.
-  assert.match(src, /m\.status === 'needs-attention'/);
-  assert.match(src, /section: 'Connections'/);
   // Counts come from the ledger and the hive log, never from sample numbers.
   assert.match(src, /e\.from !== 'god' \|\| e\.act !== 'request'/, 'delegated = Michael\'s requests today');
   assert.match(src, /const asks = shownQuestions\(t, foundations\)\.length; if \(asks\) forYouBy\[t\.assignee\]/, 'for you = the Ask me questions Needs you shows on that person\'s cards');
@@ -126,28 +121,24 @@ test('live tokens come from hive messages, only Michael escalates to the owner, 
   assert.match(src, /const \[x0, y0\] = HUB_TOP;/);
 });
 
-test('the studio moves on real events only: scheduled runs, mail, tools, done tasks (owner, 2026-09-30)', () => {
+test('the studio moves on real events only: scheduled runs, tools, done tasks (owner, 2026-09-30)', () => {
   const life = read('src/renderer/src/scene/studio/life.tsx');
   // A scheduled run is a hive message from the scheduler: the clock rings, then it travels.
   assert.match(life, /const scheduled = e\.from === 'scheduler';/);
   assert.match(life, /setClockRinging\(true\);/);
-  // Mail tool calls move an envelope on the watcher's mail wire; reads come in, the rest go out.
-  assert.match(life, /\/\^mcp__md-mail__\(\[a-z_\]\+\)\$\/\.exec\(e\.tool\)/);
-  assert.match(life, /const dir: 'in' \| 'out' = op === 'read' \? 'in' : 'out';/);
   assert.match(life, /window\.cth\.onHiveHookEvent\(onHook\)/);
-  // Blocked tool calls must not animate mail envelopes or tool glyphs.
+  // Blocked tool calls must not pop tool glyphs.
   assert.match(life, /if \(e\.blocked\) return;/);
   assert.ok(
   life.indexOf('if (e.blocked) return;') >= 0 &&
-  life.indexOf('const mail =') > life.indexOf('if (e.blocked) return;'),
-  'blocked events are ignored before mail-envelope animation',
+  life.indexOf('const glyph = toolGlyph') > life.indexOf('if (e.blocked) return;'),
+  'blocked events are ignored before a tool glyph pops',
   );
   // A done burst only for a task that newly reached Done, never on first load.
   assert.match(life, /if \(!before \|\| Date\.now\(\) - openedAt\.current < 6000 \|\| live\.current\.paused\) return;/);
   assert.match(life, /if \(\/\^Bash\$\|\^BashOutput\$\/\.test\(tool\)\) return 'terminal';/);
   const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
   // No standing wires: a mailbox wire only while mail moves, Michael's wire only as work starts.
-  assert.match(stage, /if \(!seat \|\| !life\.postActive\[m\.id\]\) return null;/);
   assert.match(stage, /plan\.pods\.map\(\(pod\) => kickoff\[pod\.members\[0\]\.id\] \? \(/);
   assert.doesNotMatch(stage, /dash="5 5"/, 'no standing red line from a broken mailbox');
   assert.match(stage, /busy=\{godBusy\} name=\{god\?\.name\} plateLit=\{[^}]+\} ringing=\{life\.clockRinging\}/);
@@ -337,7 +328,7 @@ test('the right column has no ground of its own; its cards sit on the office (ow
   assert.doesNotMatch(col, /background:|backdropFilter|boxShadow/);
   const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
   assert.match(stage, /const fitW = Math\.max\(200, box\.w - bleed\);/);
-  assert.match(stage, /right: -bleed, overflow: 'hidden'/);
+  assert.match(stage, /right: -bleed, overflow: 'clip'/);
 });
 
 test('a second pod never takes a slot another department prefers; job titles come from the hire', () => {
@@ -354,11 +345,6 @@ test('a second pod never takes a slot another department prefers; job titles com
   assert.equal(L.roleOf({ id: 'y', description: 'Keeps every supplier relationship warm and the shelves full' }), 'Keeps every supplier relat...');
   assert.equal(L.roleOf({ id: 'r', description: 'Research: looks things up on the internet for the team' }), 'Research', 'a titled line gives its title');
   assert.equal(L.roleOf({ id: 'z' }), '');
-  // Channel spots run along the front edge from the corner, never past the hub card.
-  const many = Array.from({ length: 9 }, (_, i) => ({ id: `m${i}`, kind: 'mail', ownerId: `a${i}` }));
-  const row = L.channelSpots(many);
-  assert.equal(row[0].gx, L.ROW_START);
-  assert.ok(row[row.length - 1].gx <= L.ROW_END + 1e-9, 'never past the end of the row');
 });
 
 test('the selected Michael card keeps its outline down the filled stats row (owner, 2026-10-01)', () => {
@@ -386,9 +372,9 @@ test('Michael\'s wall and hub card count Waiting: five columns in the Tasks orde
   const last = 0.47 - 0.32 * cw - 4 * 0.36 * cw;
   assert.ok(Math.abs(last - 0.04 * cw - -0.97) < 0.08, `the fifth column ends at the board's edge (${last.toFixed(3)})`);
   const stage = read('src/renderer/src/scene/studio/StudioStage.tsx');
-  assert.match(stage, /gridTemplateColumns: 'repeat\(5, 1fr\)'/);
+  assert.match(stage, /gridTemplateColumns: 'repeat\(5, auto\)', justifyContent: 'space-between'/);
   assert.match(stage, /\{col\(board\.doing, t\('studio\.doingCol'\), 'var\(--cth-blue\)'\)\}\n\s+\{col\(board\.waiting, t\('kanban\.colWaiting'\), 'var\(--cth-amber\)'\)\}\n\s+\{col\(board\.blocked/);
   const L = loadTs('src/renderer/src/scene/studio/layout.ts');
-  assert.equal(L.HUB_CARD.w, 212, 'five columns of at least 40 px ("Blocked" is 38.5 px)');
+  assert.equal(L.HUB_CARD.w, 233, 'the five labels take 186 px at 11 px, inside 22 px of padding');
   assert.match(read('src/renderer/src/scene/studio/OnboardingStudio.tsx'), /board=\{\{ todo: 0, doing: 0, waiting: 0, blocked: 0, done: 0 \}\}/);
 });

@@ -91,13 +91,12 @@ export interface WorkerWakeFacts {
   /** IDs of undrained inbox messages (empty → nothing to wake for). */
   inboxIds: readonly string[];
   /** ControlRegistry snapshot flags. */
-  autoDeliveryPaused: boolean;
   paused: boolean;
   halted: boolean;
 }
 
 /** Why the watchdog left a worker with mail alone on a beat. */
-export type HoldReason = 'orchestrator' | 'no terminal' | 'delivery paused' | 'paused' | 'halted'
+export type HoldReason = 'orchestrator' | 'no terminal' | 'paused' | 'halted'
   | 'no output yet' | 'terminal busy' | 'starting' | 'office opening' | 'at a prompt' | 'already nudged for this mail' | 'cooldown';
 
 export class WorkerWakeWatchdog {
@@ -176,7 +175,6 @@ export class WorkerWakeWatchdog {
   private holdReason(f: WorkerWakeFacts, inboxIds: Set<string>, now: number): HoldReason | null {
     if (f.isGod) return 'orchestrator';
     if (!f.ptyId) return 'no terminal';
-    if (f.autoDeliveryPaused) return 'delivery paused';
     if (f.paused) return 'paused';
     if (f.halted) return 'halted';
     if (f.lastOutputAt <= 0) return 'no output yet'; // still booting

@@ -16,7 +16,7 @@
  * can still win that race, but nothing it leaves in place is followed by the
  * app's next write.
  */
-import { closeSync, constants, fstatSync, ftruncateSync, openSync, readFileSync, realpathSync, writeSync } from 'node:fs';
+import { closeSync, constants, fstatSync, ftruncateSync, readFileSync, realpathSync, writeSync } from 'node:fs';
 import { openNoFollow } from './noFollow';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { writeFileAtomic, type AtomicFileOps } from './atomicFile';

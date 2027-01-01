@@ -131,7 +131,7 @@ export function SetupPanel({ onDone }: { onDone?: () => void } = {}) {
 
   const refresh = useCallback(async () => {
     setBusy(true);
-    // Only what this build uses: its engines, uv and MemPalace (SHOW_DEV_TOOLS).
+    // Only what this build uses: its engines, uv and MemPalace.
     try { setTools(prerequisiteRows(await window.cth.toolsStatus())); }
     catch { setTools([]); }
     finally { setBusy(false); }

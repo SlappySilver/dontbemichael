@@ -61,7 +61,7 @@ test('closing time refuses to start without a live Michael', (t) => {
   const r = f.ct.start();
   assert.equal(r.ok, false);
   assert.match(r.error, /orchestrator/i);
-  assert.equal(f.ct.isActive(), false);
+  assert.equal(f.ct.active, false);
 });
 
 test('an ACK counts only from a team member being waited on, and only when it reached Michael', (t) => {

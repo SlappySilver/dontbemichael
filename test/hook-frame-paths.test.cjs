@@ -30,8 +30,6 @@ const { HOOK_PATH_UNCHECKED, MAX_HOOK_FRAME_BYTES } = loadTs('src/shared/hookEve
 const F = loadTs('src/shared/folderAccess.ts');
 const R = loadTs('src/shared/research.ts');
 
-const unix = { skip: process.platform === 'win32' ? 'unix socket paths' : false };
-
 async function office(t) {
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'md-frame-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -51,7 +49,7 @@ async function office(t) {
   return { home, server, shim };
 }
 
-test('a big save keeps its path, padded or not, and the app still refuses another agent\'s folder', unix, async (t) => {
+test('a big save keeps its path, padded or not, and the app still refuses another agent\'s folder', async (t) => {
   // Value: protects=a save over the frame limit is judged on where it goes; fails_when=the hook program drops a long path when it trims, or the app allows a trimmed call with no path; why_new=red team pass 2 (reproduced: a padded path came through empty and was allowed); seam=none
   const { home, shim } = await office(t);
   const other = path.join(home, 'agent-tmp', 'jim') + '/./'.repeat(700) + 'x.md';
@@ -72,13 +70,13 @@ test('a big save keeps its path, padded or not, and the app still refuses anothe
   assert.equal(huge.permissionDecisionReason, HOOK_PATH_UNCHECKED);
 });
 
-test('a finished batch too big for one frame goes out with only its call ids, and the panel gets every one', unix, async (t) => {
+test('a finished batch too big for one frame goes out with only its call ids, and the panel gets every one', async (t) => {
   // Value: protects=the panel hears every batch end, refused calls included; fails_when=the hook program sends the batch's inputs and outputs, so a few big reads pass the frame limit and the app drops it; why_new=maintainer review of #401; seam=a plain socket in place of the app's
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'md-batch-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home);
   await hive.ensureAgent({ id: 'pam', name: 'Pam', cwd: home });
-  const sock = path.join(home, 'b.sock');
+  const sock = process.platform === 'win32' ? '\\\\.\\pipe\\md-batch-' + process.pid : path.join(home, 'b.sock');
   const frames = [];
   const server = net.createServer((conn) => {
     let buf = '';
@@ -147,7 +145,7 @@ async function listening(t) {
   return { home, hive, seen, uses, prompts, shim };
 }
 
-test('a long paste still starts the turn the app knows about', unix, async (t) => {
+test('a long paste still starts the turn the app knows about', async (t) => {
   // Value: protects=a prompt over the frame limit still reaches the app, so the turn gets its roster, goal and steer and the breaker's conversation clock moves; fails_when=the hook program sends the prompt text and the app drops the frame as too large; why_new=found in review (reproduced: a 300 KB prompt never arrived); seam=a stand in breaker
   const { hive, seen, prompts, shim } = await listening(t);
   await shim({ hook_event_name: 'UserPromptSubmit', prompt: 'p'.repeat(300_000) });
@@ -156,7 +154,7 @@ test('a long paste still starts the turn the app knows about', unix, async (t) =
   assert.deepEqual(hive.logTail(50, 'hook-frame-rejected'), [], 'no frame refused');
 });
 
-test('a big save still ends at the app, and keys in the loop check as it would whole', unix, async (t) => {
+test('a big save still ends at the app, and keys in the loop check as it would whole', async (t) => {
   // Value: protects=a Write over the frame limit still feeds the breaker, the wake watchdog and the end of a stuck episode, and a loop of big rewrites of one file still reads as a loop; fails_when=the hook program sends the whole input after the call and the app drops the frame, or trims it so two files share a key or one file keys differently than whole; why_new=found in review (reproduced: no PostToolUse for a 300 KB Write); seam=a stand in breaker, keyed with the real one
   const { home, hive, seen, uses, shim } = await listening(t);
   const key = (input) => new CircuitBreaker(() => ({})).toolKey('Write', input);

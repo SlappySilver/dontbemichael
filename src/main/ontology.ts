@@ -81,8 +81,6 @@ export interface OwnerFields {
   /** Reject: the owner's reason, shown to the team as an example. */
   why?: unknown;
 }
-
-export type DecideAction = 'approve' | 'reject' | 'merge';
 export type OntologyError = 'no-office' | 'unknown' | 'invalid' | 'gone';
 
 const questionText = (id: string): string | undefined => (isFoundationId(id) ? FOUNDATION_QUESTIONS[id].text : undefined);
@@ -106,7 +104,6 @@ export class Ontology {
   private nameOf(id: string): string { return id === 'owner' ? 'the owner' : this.d.nameOf ? this.d.nameOf(id) : id; }
   private godId(): string { return this.d.godId?.() ?? 'god'; }
   private isMichael(id: string): boolean { return id === this.godId() || id === 'god'; }
-  private michaelName(): string { return this.nameOf(this.godId()); }
 
   file(): string | null {
     const home = this.d.home();

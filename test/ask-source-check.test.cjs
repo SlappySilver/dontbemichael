@@ -123,7 +123,7 @@ test('every rule site tells members and Michael to keep and show sources', () =>
     'lists each one in that humanQA entry\\\'s "sources", so the owner opens it from the card instead of searching',
     'lists each place the team looked as {"label": "<the place, like HubSpot companies and contacts>", "searched": true}',
     'Folding a filing into a card, or several asks into one, keeps every source on the entry that stays.',
-    'its email: link goes in "sources" as the team member gave it',
+    'the email\\\'s link goes in "sources" as the team member gave it',
     '"q": "<one bold line with what happened and why it matters>", "sources": [<the email\\\'s link',
     'Name every page, record, post, email or file you tell the owner about with its link',
     'A standup or summary names each page, record, email or file it mentions with its link',

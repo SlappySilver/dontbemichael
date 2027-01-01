@@ -109,17 +109,6 @@ test('the preview: working, ok, clash, overlap, error and changed meanwhile, wit
   assert.match(src, /if \(runId\.current !== requestId\) return; \/\/ stopped, or a newer run/);
 });
 
-test('the hire wizard describes the job once, keeps a picked job\'s changes, and keeps its binding', () => {
-  // Value: protects=DR12 and DR13, D7 at hire, and finding 1 on a regenerate; fails_when=the hire drops the change list, sends the bare routing, or Next runs before Apply; why_new=T5; seam=source pin
-  const src = read('src/renderer/src/components/AddAgentModal.tsx');
-  assert.match(src, /current: \{ instructions, handles: routing \},/, 'bindings go to main with the routing and come back word for word');
-  assert.match(src, /if \(instructions\.trim\(\) && change\) setHireChanges\(\(c\) => \[\.\.\.c, \{ text: change, at: new Date\(\)\.toISOString\(\) \}\]\);/);
-  assert.match(src, /jobChanges: sourceCard && hireChanges\.length \? hireChanges : undefined,/);
-  assert.match(src, /box=\{\{ label: tr\('jobChange\.whatWillDo', \{ name: hireWho \}\)/);
-  assert.match(src, /box=\{\{ label: tr\('jobChange\.anythingChange'\)/);
-  assert.doesNotMatch(src, /suggestWorkStyle|workStyleSuggest/, 'Suggest me is retired');
-});
-
 test('a pack update is worked into the member\'s own job, and the card shows the exact lines', () => {
   // Value: protects=owner CEO review D2 to D4 (2026-11-07): no wholesale replace, no blind append, exact lines, analysis on open; fails_when=the card runs the pack text instead of the member's job, drops the update flag, or shows the old replaced warning; why_new=replaces the D7/D8 preview; seam=pure
   const def = JSON.parse(read('resources/packs/saas-consulting.json')).agents.find((a) => a.id === 'pam');
@@ -132,21 +121,8 @@ test('a pack update is worked into the member\'s own job, and the card shows the
   assert.match(offers[0].duties[1], /^Send replies the way your Sending setting/);
   // Deciding a newer one decides the older ones (eng review E1).
   assert.deepEqual(workStyleOffers(agents.slice(0, 1), cards, 'saas-consulting', { name: 'Sunrise' }, { 'pam-sending-2026-10:pam': 'keep' }), []);
-  const card = read('src/renderer/src/components/WorkStyleUpdateCards.tsx');
-  assert.match(card, /current: \{ instructions: effectiveWorkStyle\(agent\), handles: own\.roleDescription \}, changes: offer\.duties\?\.length \? offer\.duties : \[t\(offer\.whyKey\)\], update: true/);
-  assert.match(card, /applyLabel=\{t\('jobChange\.useIt'\)\}\s*sendsTask=\{false\}\s*autoRun/, 'no card is promised: Use it sends none');
-  assert.doesNotMatch(card, /packOlderEdits/, 'no "earlier edits will be replaced" (CEO review C3)');
-  assert.match(card, /Keep mine is on the card in every state/);
   const en = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).jobChange;
   assert.equal(en.updateAdds, "Adds to {{name}}'s job");
   assert.equal(en.updateRemoves, 'No longer in it');
 });
 
-test('the new strings have no dashes and say who, never "you" for a team member', () => {
-  // Value: protects=the no dashes rule and plain owner copy in every locale; fails_when=a dash or a hyphen used as one slips into the new copy; why_new=T3 copy; seam=pure
-  for (const loc of ['en']) {
-    const d = JSON.parse(read(`src/renderer/src/i18n/locales/${loc}.json`)).jobChange;
-    const flat = Object.entries(d).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : Object.entries(v).map(([k2, v2]) => [`${k}.${k2}`, v2])));
-    for (const [k, v] of flat) assert.doesNotMatch(v, /[—–]| - /, `${loc} ${k}`);
-  }
-});

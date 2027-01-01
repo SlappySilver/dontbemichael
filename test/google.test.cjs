@@ -18,9 +18,8 @@ const loadTs = require('./load-ts.cjs');
 const shared = loadTs('src/shared/google.ts');
 const auth = loadTs('src/main/googleAuth.ts');
 const google = loadTs('src/main/google.ts');
-const { IntegrationBroker } = loadTs('src/main/integrationBroker.ts');
-const { mcpTarget } = loadTs('src/shared/claudeConnectors.ts');
-const { agentAccessSummary } = loadTs('src/shared/agentAccess.ts');
+const { IntegrationBroker } = loadTs('src/main/broker.ts');
+const { connectedServices, mcpRefusal } = loadTs('src/shared/teamConnectors.ts');
 const SCRIPT = path.resolve(__dirname, '..', 'resources/md-google-mcp.cjs');
 
 const acct = (id, email, extra = {}) => ({ id, email, services: ['gmail', 'calendar', 'drive'], keyFingerprint: 'fp', status: 'connected', createdAt: 1, updatedAt: 1, ...extra });
@@ -48,18 +47,13 @@ test('the access rule: every account for the whole team but Research, and the ca
   assert.equal(shared.hasGoogleTools(two, 'ana'), true);
   assert.equal(shared.hasGoogleTools(two, 'research'), false);
   assert.equal(shared.hasGoogleTools({}, 'ana'), false);
-  assert.deepEqual(agentAccessSummary(two, 'ana', false).map((i) => i.email), ['office@example.com', 'sales@example.com']);
+  assert.deepEqual(connectedServices(two, 'ana'), ['Google office@example.com', 'Google sales@example.com']);
   assert.ok(!Object.keys(shared.GOOGLE_TOOLS).some((t) => /send|reply|forward|share|delete|trash|respond/.test(t)));
 });
 
 test('a service the owner unticked at Google is not counted as there', () => {
   assert.deepEqual(shared.servicesFromScopes(`openid ${shared.GOOGLE_SCOPES.drive} email`), ['drive']);
   assert.deepEqual(shared.servicesFromScopes(shared.googleScopes().join(' ')), ['gmail', 'calendar', 'drive']);
-});
-
-test('md-google is one of the app\'s own servers for the connector gate', () => {
-  assert.deepEqual(mcpTarget({}, 'mcp__md-google__calendar_list_events', {}), { kind: 'app' });
-  assert.deepEqual(mcpTarget({}, 'ListMcpResourcesTool', { server: 'md-google' }), { kind: 'app' });
 });
 
 /** A fake Google token endpoint. */
@@ -399,7 +393,6 @@ function post(url, token, body) {
 test('md-google relays tool calls through the broker with the member token', { timeout: 15_000 }, async (t) => {
   const calls = [];
   const broker = new IntegrationBroker({
-    getRecord: () => undefined,
     getSecret: () => undefined,
     google: async (agentId, op, body) => {
       calls.push({ agentId, op, body });
@@ -409,9 +402,8 @@ test('md-google relays tool calls through the broker with the member token', { t
   });
   await broker.start();
   t.after(() => broker.stop());
-  const token = broker.grant('pty-ana', [], 'ana');
-  const worker = broker.grant('pty-w', []);
-  assert.equal((await post(`${broker.url()}/google/list_accounts`, worker, {})).status, 404, 'a worker token never reaches Google');
+  const token = broker.grant('pty-ana', 'ana');
+
 
   const child = spawn(process.execPath, [SCRIPT], { env: { ...process.env, MD_BROKER_URL: broker.url(), MD_BROKER_TOKEN: token }, stdio: ['pipe', 'pipe', 'pipe'] });
   t.after(() => child.kill());
@@ -453,7 +445,6 @@ test('Claude\'s hook refuses a Google call the rule refuses, before the broker',
   const os = require('node:os');
   const { HookServer } = loadTs('src/main/hooks.ts');
   const { HiveManager } = loadTs('src/main/hive.ts');
-  const { connectorAccess } = loadTs('src/shared/claudeConnectors.ts');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-google-hook-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const hive = new HiveManager(() => home);
@@ -468,7 +459,7 @@ test('Claude\'s hook refuses a Google call the rule refuses, before the broker',
   assert.ok(denied(await call('ana', 'gmail_send')), 'a tool with no access rule is refused');
   cfg = office([]);
   assert.ok(denied(await call('ana', 'calendar_list_events')), 'a removed account is refused on the next call');
-  assert.deepEqual(connectorAccess({}, 'ana', 'mcp__md-google__list_accounts', {}, false), { ok: true });
+  assert.deepEqual(mcpRefusal('ana', 'mcp__md-google__list_accounts'), null);
 });
 
 test('index.ts starts a member with md-google once an account is connected, and the server is packaged', () => {

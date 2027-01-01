@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as 
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/components/Icon';
 import { nextIndex } from './businessMenuRows';
-import { useReportProblem } from './useReportProblem';
 import { keyText } from './shortcuts';
 
 declare const __APP_VERSION__: string;
@@ -14,7 +13,6 @@ export function AppMenu({ dark, onTheme, onOpenSettings }: { dark: boolean; onTh
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const rows = useRef<Array<HTMLButtonElement | null>>([]);
-  const problem = useReportProblem();
 
   const close = (refocus: boolean): void => { setOpen(false); if (refocus) button.current?.focus(); };
   useEffect(() => {
@@ -25,11 +23,9 @@ export function AppMenu({ dark, onTheme, onOpenSettings }: { dark: boolean; onTh
     return () => window.removeEventListener('mousedown', onDown);
   }, [open]);
 
-  const items: { icon: IconName; label: string; keys?: string; tip?: string; stay?: boolean; disabled?: boolean; run: () => void }[] = [
+  const items: { icon: IconName; label: string; keys?: string; run: () => void }[] = [
     { icon: 'gear', label: t('shell.settings'), keys: keyText(','), run: onOpenSettings },
     { icon: 'sparkle', label: dark ? t('shell.themeLight') : t('shell.themeDark'), run: onTheme },
-    // Stays open while it works, so a page that did not open is said on the row itself.
-    { icon: 'flag', label: problem.failed ? t('shell.reportProblemFailed') : t('shell.reportProblem'), tip: t('shell.reportProblemTip'), stay: true, disabled: problem.busy, run: () => { void problem.report().then((ok) => { if (ok) close(true); }); } },
     { icon: 'x', label: t('shell.closeOffice'), run: () => { void window.cth.requestQuit(); } }
   ];
   const onKey = (e: ReactKeyboardEvent): void => {
@@ -51,15 +47,13 @@ export function AppMenu({ dark, onTheme, onOpenSettings }: { dark: boolean; onTh
         <div role="menu" aria-label={t('shell.menu')} onKeyDown={onKey} style={menu}>
           {items.map((it, i) => (
             <button key={it.label} ref={(el) => { rows.current[i] = el; }} type="button" role="menuitem" className="cth-business-row"
-              title={it.tip} aria-description={it.tip} disabled={it.disabled}
-              onClick={() => { if (!it.stay) close(false); it.run(); }} style={row}>
+              onClick={() => { close(false); it.run(); }} style={row}>
               <Icon name={it.icon} />
               <span style={{ flex: 1 }}>{it.label}</span>
               {it.keys && <span style={quiet}>{it.keys}</span>}
             </button>
           ))}
           <div style={{ ...quiet, padding: '8px 13px 5px' }}>{t('shell.version', { version: __APP_VERSION__ })}</div>
-          <span className="cth-sr-only" aria-live="polite">{problem.failed ? t('shell.reportProblemFailed') : ''}</span>
         </div>
       )}
     </div>

@@ -1,7 +1,5 @@
 import type { ResearchConfig } from '../shared/research';
 import type { DataClassId, DataClassSetting } from '../shared/dataClasses';
-import type { MailboxRecord, AgentCapabilities } from '../shared/mailboxes';
-import type { WhatsAppAccount } from '../shared/whatsapp';
 import type { GoogleAccount } from '../shared/google';
 import type { CompanyProfile } from '../shared/companyProfile';
 import type { FloorSpots } from '../shared/floorSpots';
@@ -9,7 +7,6 @@ import { cleanTools, type Tool } from '../shared/tools';
 import { cleanProjects, type OfficePurpose, type Project } from '../shared/projects';
 import type { ScheduledMission, ScheduleRequest } from '../shared/missions';
 import type { HireRequest } from '../shared/officeControl';
-import type { ClaudeConnectorsState } from '../shared/claudeConnectors';
 import { app } from 'electron';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -22,7 +19,6 @@ import {
 import { MAX_AGENT_TOKEN_CAP } from '../shared/tokenCaps';
 import { expandTilde, normalizeHiveHome } from './fs';
 import { isHeldRename, RENAME_RETRY_MS, sleepSync, writeFileAtomic } from './atomicFile';
-import type { IntegrationRecord } from '../shared/integrations';
 import { randomUUID } from 'node:crypto';
 import { businessKeySet, installKeySet, officeIdIn, officesWith, pick, settingsIn, type OfficeEntry, type OfficeSettings } from './officeKeys';
 import { ensureOfficeId, readOfficeId } from './officeFile';
@@ -347,41 +343,12 @@ export interface HarnessConfig {
   /** The model GOD runs on. Unset falls back to the provider preset's
    *  `recommendedOrchestratorModel`, then MODEL_GOD. Default 'claude-opus-5-5'. */
   godModel?: string;
-  /** Read only: the default MCP switches an older build saved. Nothing writes
-   *  it now; the one-time Claude connectors carry-over reads its
-   *  'email-calendar' entry. */
-  mcpDefaults?: { [id: string]: { enabled: boolean } };
-  /** Mailboxes connected in Settings (docs/designs/multi-mailbox.md). Metadata
-   *  only; each app password lives in the secret store under `mail:<id>`. */
-  mailboxes?: MailboxRecord[];
-  /** The WhatsApp account through Bird (shared/whatsapp.ts). Metadata only;
-   *  the Bird key lives in the secret store under `whatsapp:<id>`. */
-  whatsapp?: WhatsAppAccount;
   /** Google accounts signed in with the app's own Google sign-in
    *  (shared/google.ts). Metadata only; each refresh token lives in the
    *  secret store under `google:<id>`. */
   google?: GoogleAccount[];
-  /** Per-agent Capabilities, keyed by agent id (Michael included). Missing means
-   *  no capabilities: every agent starts with email off (MB-6). */
-  agentCapabilities?: { [agentId: string]: AgentCapabilities };
-  /** The QuickBooks row's switch in Settings > Connections > Claude connectors:
-   *  agents may use the QuickBooks on the owner's Claude account (owner,
-   *  2026-09-29; one row in the connector list since 2026-10-02). Off or absent
-   *  refuses everyone. */
-  quickbooksClaude?: boolean;
   /** GitHub for the whole team (shared/teamConnectors.ts). */
   teamGithub?: { login: string; repos: Array<{ repo: string; visibility: 'public' | 'private' }> };
-  /** The last read of the connectors on the owner's Claude account
-   *  (shared/claudeConnectors.ts). Absent until the first read. */
-  claudeConnectors?: ClaudeConnectorsState;
-  /** Settings > Connections > Claude connectors: the ones the owner turned on,
-   *  by key. Off or absent refuses every agent. QuickBooks uses quickbooksClaude. */
-  connectorsOn?: { [key: string]: boolean };
-  /** The connector keys the owner has seen in Settings, so a new one opens the list. */
-  connectorsSeen?: string[];
-  /** One-time guard: the old QuickBooks and "Your Claude account" choices were
-   *  carried over to the connector list (owner, 2026-10-02, D9). */
-  connectorsMigrated?: boolean;
   /** Embedding model for the palace: lightweight 'minilm' or multilingual 'embeddinggemma'. */
   embeddingModel: 'minilm' | 'embeddinggemma';
   /** Recurring auto-dispatch missions handled by the scheduler. */
@@ -436,19 +403,11 @@ export interface HarnessConfig {
    *  budget, which sums all kinds). Set from each agent's card in the Command
    *  Center. */
   agentTokenCaps?: Record<string, number>;
-  /** Agent ids whose automatic inbox/queue delivery is paused. Pending messages
-   *  stay durable until the operator explicitly resumes delivery. */
-  autoDeliveryPausedAgents?: string[];
   /** Tool calls an agent may make per run (since its last prompt) when set;
    *  unset = no cap. Counted by the hook server (turnCap.ts), because Claude
    *  Code's `--max-turns` works in print mode only. A coarse runaway guard
    *  independent of the breaker. */
   maxTurns?: number;
-  /** Registered integrations (Phase 2) — labeled REST endpoints workers reach through
-   *  the loopback secret broker. METADATA ONLY: each record carries a `secretRef`
-   *  handle, never the secret value (secrets live encrypted in a separate file via
-   *  Electron safeStorage — see src/main/integrations.ts). Default []. */
-  integrations?: IntegrationRecord[];
   /** Circuit-breaker thresholds (Lane A #6.6b). Unset = conservative defaults. */
   circuitBreaker?: CircuitBreakerConfig;
   /** Company knowledge (the Knowledge Graph store). Default ON. */
@@ -462,10 +421,6 @@ export interface HarnessConfig {
    *  AC). Default OFF: the honest default is "survive sleep + catch up once on
    *  resume" (see the powerMonitor 'resume' handler), not "stay awake". */
   strongKeepalive?: boolean;
-  /** @deprecated Ignored since 2026-10-02: every installed build checks for
-   *  updates (updater.ts), and the switch is gone. Kept so older config files
-   *  still read. (Mirrored in preload + renderer config.) */
-  autoUpdate?: boolean;
   /** Terminal theme — mirrored into each agent's per-session Claude settings
    *  ("theme" key) at spawn so the TUI's truecolor palette matches. Scoped to
    *  harness agents only; the user's global Claude theme is never touched. */
@@ -484,7 +439,7 @@ export interface HarnessConfig {
    *  moved into `offices` (migrateToOfficeSettings). Its version, 1. */
   officesMigrated?: number;
   /** This business's identity came from its office.json when settings moved
-   *  per office, but its mailboxes, schedules, grants and connectors were
+   *  per office, but its schedules and connectors were
    *  another business's and were not carried over: tell the owner once, on
    *  first open (docs/designs/separate-businesses.md, D11). */
   setupNoticePending?: boolean;
@@ -504,7 +459,6 @@ const DEFAULTS: HarnessConfig = {
   // over the role-based tiers (modelForRole) in the spawn handler, so all agents
   // (incl. god) default to Fable 5. A per-agent model choice still overrides it.
   defaultModel: 'claude-fable-5',
-  integrations: [],
   embeddingModel: 'minilm',
   missions: [OPS_STANDUP_MISSION],
   // On from setup (owner, 2026-10-29); a saved choice, either way, is kept.
@@ -541,23 +495,31 @@ function dropRetiredMissions(cfg: HarnessConfig): HarnessConfig {
   return { ...cfg, missions: cfg.missions.filter((m) => !isRetiredMission(m)) };
 }
 
-/** What the removed webhook feature saved (owner, 2026-11-11). The fields held
- *  live secrets, so the first read drops them from config.json, saves it once,
- *  and deletes the webhook log (trigger-history.json) beside it. A failed save
- *  still hands back the stripped copy, and the next save writes it. */
-const REMOVED_WEBHOOK_FIELDS = ['webhookEnabled', 'webhookSecret', 'webhookPort', 'webhookTriggers'] as const;
+/** What removed features saved: webhooks (owner, 2026-11-11), mailboxes and
+ *  WhatsApp (owner, 2027-01-01). Some of it was secret or private, so the first
+ *  read drops it from config.json, every office's part included, saves once, and
+ *  deletes the files kept beside it. A failed save still hands back the stripped
+ *  copy, and the next save writes it. */
+const REMOVED_FIELDS = ['webhookEnabled', 'webhookSecret', 'webhookPort', 'webhookTriggers', 'mailboxes', 'whatsapp',
+  'agentCapabilities', 'quickbooksClaude', 'claudeConnectors', 'connectorsOn', 'connectorsSeen', 'connectorsMigrated', 'integrations', 'mcpDefaults', 'autoUpdate', 'autoDeliveryPausedAgents'];
+const REMOVED_FILES = ['trigger-history.json', 'mail-send-journal.json', 'mail-proposals.json', 'broker-write-journal.json'];
 
-function dropRemovedWebhookData<T>(p: string, parsed: T): T {
+function dropRemovedData<T>(p: string, parsed: T): T {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return parsed;
-  const rec = parsed as Record<string, unknown>;
-  if (!REMOVED_WEBHOOK_FIELDS.some((k) => k in rec)) return parsed;
-  const next: Record<string, unknown> = { ...rec };
-  for (const k of REMOVED_WEBHOOK_FIELDS) delete next[k];
+  const next = structuredClone(parsed) as Record<string, unknown> & { offices?: Record<string, { settings?: Record<string, unknown> }> };
+  const ids = Object.keys(next.offices ?? {});
+  let found = false;
+  for (const part of [next, ...ids.map((id) => next.offices![id]?.settings)]) {
+    for (const k of REMOVED_FIELDS) if (part && k in part) { delete part[k]; found = true; }
+  }
+  if (!found) return parsed;
   try {
     writeFileAtomic(p, JSON.stringify(next, null, 2));
-    rmSync(join(dirname(p), 'trigger-history.json'), { force: true });
+    for (const dir of [dirname(p), ...ids.map((id) => join(dirname(p), 'offices', id))]) {
+      for (const name of REMOVED_FILES) rmSync(join(dir, name), { force: true });
+    }
   } catch (e) {
-    console.warn('[config] could not remove the old webhook settings:', e);
+    console.warn('[config] could not remove what old features saved:', e);
   }
   return next as T;
 }
@@ -577,7 +539,7 @@ export function readStoredConfig(): HarnessConfig {
   if (!existsSync(p)) return { ...DEFAULTS };
   try {
     const raw = readFileSync(p, 'utf8');
-    const parsed = dropRemovedWebhookData(p, JSON.parse(raw));
+    const parsed = dropRemovedData(p, JSON.parse(raw));
     return offRetiredEngines(normalizeStoredHomes(dropRetiredMissions({ ...DEFAULTS, ...parsed })));
   } catch {
     return { ...DEFAULTS };
@@ -588,7 +550,7 @@ export function readStoredConfig(): HarnessConfig {
  * The config every reader sees. Before the move it is config.json as today.
  * After it, the install fields come from the top of config.json and the
  * business fields from the open office's own entry (its saved ones over the
- * defaults), so the same readConfig().businessName, .mailboxes or .missions
+ * defaults), so the same readConfig().businessName, .google or .missions
  * read the business that is open, and no reader can read another one's
  * (docs/designs/separate-businesses.md). Other businesses' entries are never
  * part of it.
@@ -625,7 +587,7 @@ export function officeDataPath(name: string): string {
 
 /** A business's own files in the app's data folder from before the move. */
 export const BUSINESS_DATA_FILES = [
-  'mail-send-journal.json', 'broker-write-journal.json', 'mail-proposals.json', 'owner-dock-keys.json', 'pastes', 'knowledge'
+  'broker-write-journal.json', 'owner-dock-keys.json', 'pastes', 'knowledge'
 ] as const;
 
 /**

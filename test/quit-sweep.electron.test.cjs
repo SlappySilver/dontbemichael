@@ -24,6 +24,7 @@
  * 0 after a smoke check (POSIX quits kill trees via pty-closure HUP instead).
  */
 
+require('./scratch.cjs');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');

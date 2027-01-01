@@ -223,12 +223,12 @@ test('a tool result outside the window is never searched for a refusal', async (
 test('office log points carry the past mark, and only a member\'s message is work', () => {
   // Value: protects=backfill isolation and attribution; fails_when=a backfilled point lacks bf, a message from the scheduler counts as a member's work, or an entry outside the window is read; why_new=owner proposal 3 backfill; seam=none; no_claim=none beyond protects
   const pts = logPoints([
-    { ts: 10, kind: 'mail-organize', agentId: 'pam', ids: [1, 2] },
     { ts: 10, kind: 'message', from: 'scheduler', to: 'pam' },
     { ts: 10, kind: 'message', from: 'god', act: 'request' },
-    { ts: 99, kind: 'mail-sent', agentId: 'dwight' }
+    { ts: 10, kind: 'message', from: 'pam', to: 'god', act: 'inform' },
+    { ts: 99, kind: 'message', from: 'god', act: 'request' }
   ], 0, 50, new Set(['pam', 'god']));
-  assert.deepEqual(pts.map((p) => [p.kind, p.agentId, p.value ?? null, p.attrs.bf]), [['email', 'pam', 2, 1], ['message', 'god', null, 1]]);
+  assert.deepEqual(pts.map((p) => [p.kind, p.agentId, p.value ?? null, p.attrs.bf]), [['message', 'god', null, 1], ['message', 'pam', null, 1]]);
 });
 
 test('the cost ledger folds with the restart rule and counts only growth inside the window', () => {
@@ -265,7 +265,7 @@ test('team memory reads each note\'s id, date, source and line, for the members 
 // ─── the plan's real cost, split by share of the work (owner, 2026-10-15) ──
 
 const { planFromAccount, planPrice, planCostFor, scaleSnapshot, usdPerMeterPoint, planRate, MIN_METER_POINTS, DAYS_PER_MONTH } = loadTs('src/shared/claudePlan.ts');
-const { readClaudePlan, forgetClaudePlan } = loadTs('src/main/claudeAccount.ts');
+const { readClaudePlan, } = loadTs('src/main/claudeAccount.ts');
 
 test('the plan comes from Claude Code\'s account record, and the owner\'s price wins over the list price', () => {
   // Value: protects=a realistic cost on a plan; fails_when=Max 20x reads as 5x, a team plan gets a made up price, or the owner's price is ignored; why_new=owner 2026-10-15; seam=none; no_claim=current list prices (the owner's figure covers drift)
@@ -288,12 +288,12 @@ test('the period\'s plan cost counts only the days that have passed, and the spl
   assert.ok(Math.abs(planCostFor(200, from, to, from + 3.5 * 86_400_000) - (200 * 3.5) / DAYS_PER_MONTH) < 1e-9);
   assert.ok(Math.abs(planCostFor(200, from, to, to + 86_400_000 * 9) - (200 * 7) / DAYS_PER_MONTH) < 1e-6, 'a past week counts whole');
   const snap = { totalUsd: 100, members: [
-    { agentId: 'a', usd: 75, share: 0.75, perPiece: { email: 2 }, costForWork: { kind: 'email', perPiece: 2, usual: 1, verdict: 'pricier', position: 0.9 } },
+    { agentId: 'a', usd: 75, share: 0.75, perPiece: { task: 2 }, costForWork: { kind: 'task', perPiece: 2, usual: 1, verdict: 'pricier', position: 0.9 } },
     { agentId: 'b', usd: 25, share: 0.25, perPiece: {}, costForWork: { kind: null, perPiece: null, usual: null, verdict: 'too-few', position: 0.5 } }
   ] };
   const s = scaleSnapshot(snap, 0.2);
   assert.deepEqual([s.totalUsd, s.members[0].usd, s.members[1].usd, s.members[0].share], [20, 15, 5, 0.75]);
-  assert.deepEqual([s.members[0].perPiece.email, s.members[0].costForWork.perPiece, s.members[0].costForWork.usual, s.members[1].costForWork.perPiece], [0.4, 0.4, 0.2, null]);
+  assert.deepEqual([s.members[0].perPiece.task, s.members[0].costForWork.perPiece, s.members[0].costForWork.usual, s.members[1].costForWork.perPiece], [0.4, 0.4, 0.2, null]);
 });
 
 test('the plan\'s rate comes from the weekly meter: the office\'s dollars per point, at its stretch nearest the office alone (owner, 2026-10-29)', () => {
@@ -322,13 +322,11 @@ test('the plan is read from plan fields only, and a missing or broken record is 
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, '.claude.json');
   fs.writeFileSync(file, JSON.stringify({ oauthAccount: { organizationType: 'claude_max', organizationRateLimitTier: 'default_claude_max_20x', emailAddress: 'owner@example.com' } }));
-  forgetClaudePlan();
-  assert.equal(readClaudePlan(1, file), 'max-20x');
+  const M = 3_600_000; // each read is past the minutes one answer is kept
+  assert.equal(readClaudePlan(M, file), 'max-20x');
   fs.writeFileSync(file, '{ not json');
-  forgetClaudePlan();
-  assert.equal(readClaudePlan(2, file), null);
-  forgetClaudePlan();
-  assert.equal(readClaudePlan(3, path.join(dir, 'missing.json')), null);
+  assert.equal(readClaudePlan(2 * M, file), null);
+  assert.equal(readClaudePlan(3 * M, path.join(dir, 'missing.json')), null);
   const src = fs.readFileSync(path.join(__dirname, '..', 'src/main/claudeAccount.ts'), 'utf8');
   assert.doesNotMatch(src, /accessToken|refreshToken|credentials/, 'never near a secret');
 });
@@ -390,10 +388,8 @@ test('a step stopped from the floor counts as paused in the backfill, as hooks.t
   const { ControlRegistry } = loadTs('src/main/control.ts');
   const c = new ControlRegistry();
   c.pause('dwight', true);
-  c.gateTool('pam', 'Bash', true);
-  const paused = c.toolDecision('dwight', 'Write');
-  const gated = c.toolDecision('pam', 'Bash');
-  assert.equal(paused.deny && gated.deny, true);
+  const paused = c.toolDecision('dwight');
+  assert.equal(paused.deny, true);
   assert.equal(gateOfTool('Write', paused.reason), 'paused');
-  assert.equal(gateOfTool('Bash', gated.reason), 'paused', 'a gated tool is a floor control, not the sandbox rule');
+  assert.equal(gateOfTool('Bash', 'Tool Bash is gated by the operator.'), 'paused', 'older records: a gated tool is a floor control, not the sandbox rule');
 });

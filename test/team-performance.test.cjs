@@ -13,7 +13,6 @@ const loadTs = require('./load-ts.cjs');
 
 const P = loadTs('src/shared/teamPerformance.ts');
 const F = loadTs('src/shared/costFold.ts');
-const { lifetimeUsdFromLedger } = loadTs('src/main/costLifetime.ts');
 
 const day = (agentId, d, o = {}) => ({ agentId, day: d, usd: 0, runUsd: 0, emails: 0, sent: 0, tasks: 0, checks: 0, checksNothing: 0, awayPieces: 0, ...o });
 // Thursday 16 Oct 2026, noon local.
@@ -55,9 +54,9 @@ test('Compare waits until the span before starts on or after the first live reco
 test('cost for the work compares like with like, and needs five pieces of a kind', () => {
   // Value: protects=D6 fairness; fails_when=unlike work is summed or a member with 4 pieces is compared; why_new=design D6; seam=none; no_claim=none beyond protects
   const days = [
-    day('pam', '2026-10-13', { usd: 10, emails: 50 }),       // $0.20 an email
-    day('kelly', '2026-10-13', { usd: 20, emails: 50 }),     // $0.40 an email
-    day('erin', '2026-10-13', { usd: 15, emails: 50 }),      // $0.30 an email (the median)
+    day('pam', '2026-10-13', { usd: 10, tasks: 50 }),       // $0.20 a task
+    day('kelly', '2026-10-13', { usd: 20, tasks: 50 }),     // $0.40 a task
+    day('erin', '2026-10-13', { usd: 15, tasks: 50 }),      // $0.30 a task (the median)
     day('oscar', '2026-10-13', { usd: 8, tasks: 4 }),        // too few tasks
     day('toby', '2026-10-13', { usd: 14, runUsd: 14, checks: 2, checksNothing: 12 })
   ];
@@ -98,7 +97,7 @@ test('speed leaves out held time, and your time and away share come from the rec
   const t = NOW - 86_400_000;
   const s = P.pulseSnapshot({
     period: 'this-week', now: NOW,
-    days: [day('nick', '2026-10-15', { tasks: 2, emails: 2, awayPieces: 1 })],
+    days: [day('nick', '2026-10-15', { tasks: 4, awayPieces: 1 })],
     cards: [{ id: 'x', assignee: 'nick', createdAt: t - 5 * 3600_000, doneAt: t, heldMs: 3 * 3600_000, reopened: false, excluded: false }],
     decisions: [],
     asks: [{ raisedBy: 'nick', askedAt: t, answeredAt: t + 30 * 60_000 }, { raisedBy: 'nick', askedAt: t }],
@@ -176,9 +175,6 @@ test('the cost fold counts a restart whole, the same rule as the lifetime ledger
   const fold = new F.CostFold();
   const incs = [0.5, 1.2, 0.3, 0.9].map((v) => fold.add('pam\ts1', v));
   assert.deepEqual(incs.map((x) => Math.round(x * 10) / 10), [0.5, 0.7, 0.3, 0.6]);
-  const ledger = [0.5, 1.2, 0.3, 0.9].map((usd) => JSON.stringify({ agent_id: 'pam', session_id: 's1', usd })).join('\n');
-  const total = incs.reduce((a, b) => a + b, 0);
-  assert.ok(Math.abs(lifetimeUsdFromLedger(ledger).get('pam') - total) < 1e-9, 'same total as the ledger fold');
   assert.equal(F.costIncrement(1, 1), 0);
 });
 

@@ -27,6 +27,9 @@ button, input, textarea, select {
   color: inherit;
 }
 
+/* The browser's own grey is 3.6 to 1 on a dark card. */
+::placeholder { color: var(--cth-ink-3); opacity: 1; }
+
 /* Belt + suspenders for the caret: follow the ink, never the UA scheme. */
 input, textarea { caret-color: var(--cth-ink-900); }
 
@@ -629,9 +632,6 @@ svg[data-calm] .cth-st-doing { animation: none; }
 
 /* The program mark on the studio platform's side (StudioStage): quiet at rest,
    full and underlined under the pointer or keyboard focus. */
-.cth-st-mark { text-decoration: none; cursor: pointer; opacity: var(--mark-op, 0.9); }
-.cth-st-mark:hover, .cth-st-mark:focus-visible { opacity: 1; text-decoration: underline; }
-.cth-st-mark:focus-visible { outline: 2px solid var(--cth-indigo); outline-offset: 2px; border-radius: 2px; }
 
 /* Michael's conversation dock (docs/designs/michael-replies.md, 21A): slides
    180 ms up from the composer's top edge; reduced motion snaps. */

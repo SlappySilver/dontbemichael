@@ -92,12 +92,9 @@ test('an ended job change names the startup question in its log line and report'
   const electron = require.resolve('electron');
   require.cache[electron] = require.cache[electron] ?? { id: electron, filename: electron, loaded: true, exports: {} };
   const W = loadTs('src/main/workStyleConvert.ts');
-  const R = loadTs('src/shared/failureReport.ts');
   const ended = { ok: false, error: 'no assistant response found in transcript' };
   assert.deepEqual(W.reviseLogReason({ ...ended, exitCause: 'trust-folder' }), { reason: 'ended without an answer: trust-folder', error: ended.error });
   assert.deepEqual(W.reviseLogReason({ ...ended, exitCause: 'other' }), { reason: 'ended without an answer', error: ended.error });
-  assert.deepEqual(R.classifyLogEvent({ kind: 'work-style-revise-failed', reason: 'ended without an answer: trust-folder' }), { kind: 'hidden-call-failed', detail: 'work-style-revise-failed:session-ended-trust-folder' });
-  assert.equal(R.classifyLogEvent({ kind: 'work-style-revise-failed', reason: 'ended without an answer: signed-out' }), null, 'a sign in is the owner\'s');
   assert.equal(H.hiddenExitCause('WARNING: Claude Code running in Bypass\x1b[1CPermissions mode\n❯ No, exit\n  Yes, I accept'), 'bypass-warning');
   assert.equal(H.hiddenExitCause('error: unknown option \'--tools\''), 'unknown-option');
   assert.equal(H.hiddenExitCause('Thinking about it'), 'other');

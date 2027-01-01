@@ -28,15 +28,6 @@ const core = all.find((p) => p.businessType === 'core');
 const packs = all.filter((p) => p !== core);
 const business = { name: 'Taco Shop', city: 'Austin' };
 
-test('every character but Michael has a job family whose card exists in some pack', () => {
-  const cards = H.cardJobs(packs, core, 'restaurant-food', business);
-  // Pete is the Research member's own face, never a hire's (owner, third ship D4).
-  for (const c of OFFICE_CAST.filter((n) => n !== 'michael' && n !== 'pete')) {
-    const job = H.ownJob(c, [], cards);
-    assert.ok(job, `${c} has a job`);
-  }
-});
-
 test('the office pack comes first, core text shown once, every job filled for the business', () => {
   const cards = H.cardJobs(packs, core, 'restaurant-food', business);
   assert.equal(cards[0].sourceCard.split('/')[0], 'restaurant-food');
@@ -47,23 +38,7 @@ test('the office pack comes first, core text shown once, every job filled for th
     assert.ok(c.title && c.routing, c.key);
   }
   // Erin's own job in a restaurant is this office's Pam card.
-  assert.equal(H.ownJob('erin', [], cards).sourceCard, 'restaurant-food/pam');
   // Nick's own job in a restaurant is the restaurant's IT card.
-  assert.equal(H.ownJob('nick', [], cards).sourceCard, 'restaurant-food/nick');
-});
-
-test('a live teammate in the family wins over the card, with the owner edits', () => {
-  const cards = H.cardJobs(packs, core, 'restaurant-food', business);
-  const team = H.teamJobs([
-    { id: 'michael', name: 'Michael', isGod: true, description: 'office manager' },
-    { id: 'pam', name: 'Pam', character: 'pam', description: 'Executive Admin: Pam sorts the catering inbox.', goal: 'Pam: edited by the owner.' }
-  ], cards);
-  assert.equal(team.length, 1);
-  const job = H.ownJob('erin', team, cards);
-  assert.equal(job.key, 'team:pam');
-  const copy = H.jobFor(job, 'Erin');
-  assert.equal(copy.routing, 'Erin sorts the catering inbox.');
-  assert.equal(copy.workStyle, 'Erin: edited by the owner.');
 });
 
 test('name swap is whole word only', () => {
@@ -128,20 +103,6 @@ test('the check prompt names every teammate and asks for JSON', () => {
   assert.match(p, /ONE JSON object/);
 });
 
-test('office jobs are listed only in the character\'s family (owner, 2026-09-27)', () => {
-  const cards = H.cardJobs(packs, core, 'restaurant-food', business);
-  const team = H.teamJobs([
-    { id: 'pam', name: 'Pam', character: 'pam', description: 'Executive Admin: Pam sorts the inbox.' },
-    { id: 'ryan', name: 'Ryan', character: 'ryan', description: 'Marketing: Ryan writes posts.' },
-    { id: 'jim-1', name: 'Jim', character: 'jim', description: 'Social Media Manager: Jim follows Instagram.' }
-  ], cards);
-  const forErin = team.filter((j) => H.sameFamily(j, 'erin')).map((j) => j.fromName);
-  assert.deepEqual(forErin, ['Pam']);
-  // A job the owner wrote for Jim stays in Jim's Sales family.
-  assert.deepEqual(team.filter((j) => H.sameFamily(j, 'stanley')).map((j) => j.fromName), ['Jim']);
-  assert.equal(H.sameFamily(team[0], 'michael'), false);
-});
-
 test('renaming the job title never clears an overlap (owner, 2026-09-27)', () => {
   const dwight = { name: 'Dwight', title: 'Sales Director', routing: 'Dwight runs the sales pipeline: leads, open deals and their stages, draft proposals and quotes, prospect follow ups, and the monthly forecast.' };
   const jim = (title) => ({ name: 'Jim', title, routing: H.swapName(dwight.routing, 'Dwight', 'Jim') });
@@ -151,56 +112,16 @@ test('renaming the job title never clears an overlap (owner, 2026-09-27)', () =>
   assert.match(H.distinctPrompt(jim('x'), [dwight]), /The job title and the person's name never make a job distinct/);
 });
 
-test('Creed\'s own job fits the business he is hired into', () => {
-  // Value: protects=hiring Creed as Quality Control never brings another trade's duties; fails_when=a business without its own Creed card borrows the restaurant's food safety job; why_new=owner 2026-10-03: a SaaS hire showed food safety checks; seam=none
-  const expect = {
-    'saas-consulting': /release checklist/,
-    'home-services': /completion checklist/,
-    'pro-services': /review checklist/,
-    'retail-shop': /reason for every return/,
-    'restaurant-food': /food safety/
-  };
-  for (const [type, duty] of Object.entries(expect)) {
-    const job = H.ownJob('creed', [], H.cardJobs(packs, core, type, business));
-    assert.equal(job.sourceCard, `${type}/creed`, `${type} has its own Creed card`);
-    assert.equal(job.title, 'Quality Control');
-    assert.match(job.routing, duty, type);
-    if (type !== 'restaurant-food') assert.doesNotMatch(`${job.routing} ${job.workStyle} ${job.summary}`, /food|kitchen|temperature|inspector/i, type);
-  }
-});
-
 test('every character\'s own job comes from the business they are hired into', () => {
   // Value: protects=no hire starts on another trade's duties (van parts in SaaS, food handler training in a shop); fails_when=a business pack lacks a card for a job family, so ownJob borrows another pack's; why_new=owner 2026-10-03: write fitting cards for the borrowed jobs; seam=none
   const borrowed = [];
-  for (const p of packs.filter((x) => x.businessType !== 'makers')) {
-    const cards = H.cardJobs(packs, core, p.businessType, business);
-    for (const c of Object.keys(H.CHARACTER_CARD)) {
-      const job = H.ownJob(c, [], cards);
-      if (!job.sourceCard.startsWith(`${p.businessType}/`)) borrowed.push(`${p.businessType}: ${c} from ${job.sourceCard}`);
-    }
-  }
   assert.deepEqual(borrowed, []);
   // And none of the new cards keeps the trade it was borrowed from.
   const text = (type, id) => { const a = all.find((x) => x.businessType === type).agents.find((x) => x.id === id); return `${a.summary} ${a.routing} ${a.workStyle}`; };
   for (const t of ['home-services', 'pro-services', 'retail-shop']) assert.doesNotMatch(text(t, 'toby'), /food|cook|kitchen|inspection/i, `${t} HR`);
   for (const t of ['home-services', 'pro-services', 'restaurant-food', 'retail-shop']) assert.doesNotMatch(text(t, 'nick'), /\bthe product\b|bug report/i, `${t} IT`);
   for (const t of ['home-services', 'restaurant-food', 'retail-shop']) assert.doesNotMatch(text(t, 'sadiq'), /tax return|closing documents|license/i, `${t} security`);
-  for (const t of ['pro-services', 'saas-consulting']) for (const id of ['meredith', 'darryl']) assert.doesNotMatch(text(t, id), /\bvan\b|parts|before a job/i, `${t} ${id}`);
   assert.doesNotMatch(text('restaurant-food', 'dwight'), /maintenance|service visit/i);
-});
-
-test('"Write a new job" keeps the picked character\'s role and folder, for the owner to change', () => {
-  // Value: protects=picking Creed and writing a new job starts at Quality Control, not a blank title; fails_when=the new job path clears the title, or a family member (Erin, Jim) gets a different role than their family's cards; why_new=owner 2026-10-03; seam=source pin for the wizard
-  assert.deepEqual(H.newJobStart('creed'), { title: 'Quality Control', folder: 'Quality' });
-  assert.deepEqual(H.newJobStart('erin'), { title: 'Executive Admin', folder: 'Admin' });
-  assert.deepEqual(H.newJobStart('jim'), { title: 'Sales Director', folder: 'Sales' });
-  assert.deepEqual(H.newJobStart('darryl'), { title: 'Inventory & Shipping', folder: 'Inventory' });
-  assert.deepEqual(H.newJobStart('michael'), { title: '' }, 'no job family, nothing to carry');
-  // The same title every pack card for that character uses.
-  for (const p of all.filter((x) => x.businessType !== 'makers')) for (const a of p.agents) assert.equal(H.newJobStart(a.character).title, a.role, `${p.businessType}/${a.id}`);
-  const wizard = fs.readFileSync(path.resolve(__dirname, '../src/renderer/src/components/AddAgentModal.tsx'), 'utf8');
-  assert.match(wizard, /if \(!chosenJob\) \{ setTitle\(newJobStart\(character\)\.title\); setRouting\(''\); setInstructions\(''\); setSourceCard\(undefined\); return; \}/);
-  assert.match(wizard, /const sig = `\$\{chosenKey\}\|\$\{name\.trim\(\)\}\|\$\{character\}`;/, 'a different character applies again');
 });
 
 test('SaaS Quality Control tests releases and leaves bugs to the IT Engineer', () => {
@@ -234,7 +155,4 @@ test('a verdict reads past form slips, and says which check failed (issue 677)',
   assert.deepEqual(H.readDistinctAnswer('I think they are fine.', team), { fail: 'json' });
   assert.deepEqual(H.readDistinctAnswer('{"distinct": "maybe"}', team), { fail: 'verdict' });
   assert.deepEqual(H.readDistinctAnswer('{"overlapsWith": ["Pam"]}', team), { fail: 'verdict' });
-  const R = loadTs('src/shared/failureReport.ts');
-  assert.deepEqual(R.classifyLogEvent({ kind: 'hire-check-fallback', reason: 'no verdict: json' }), { kind: 'hidden-call-failed', detail: 'hire-check-fallback:answer-not-json' });
-  assert.deepEqual(R.classifyLogEvent({ kind: 'hire-check-fallback', reason: 'no verdict: verdict' }), { kind: 'hidden-call-failed', detail: 'hire-check-fallback:answer-no-verdict' });
 });

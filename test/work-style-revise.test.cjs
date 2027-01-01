@@ -41,6 +41,8 @@ function stub(reply) {
   return calls;
 }
 
+const parseRevise = (...a) => { const r = T.readRevise(...a); return 'answer' in r ? r.answer : null; };
+
 test('the request is read as short strings, needs a name and a change, and nothing else is a revise', () => {
   // Value: protects=the renderer's payload can't push long or odd values into the prompt; fails_when=an empty change or a missing name reaches the model; why_new=T1 reader; seam=pure reader
   const req = W.readReviseRequest({ to: 'revise', requestId: 'r1', ctx: { name: 'Pam', title: 'Support' }, current: { instructions: 'x', handles: 'y' }, changes: [' Also refunds ', '', 7], lead: 'yes' });
@@ -119,7 +121,7 @@ test('a clash comes back as one question with two or three choices, one suggeste
   assert.equal(r.kind, 'question');
   assert.equal(r.choices.length, 3);
   assert.deepEqual(r.choices.map((c) => !!c.suggested), [true, false, false]);
-  assert.equal(T.parseRevise(JSON.stringify({ kind: 'question', question: 'Q?', choices: [{ label: 'only one' }] }), ctx), null);
+  assert.equal(parseRevise(JSON.stringify({ kind: 'question', question: 'Q?', choices: [{ label: 'only one' }] }), ctx), null);
 });
 
 test('binding lines never reach the model and are put back word for word on new duties', async () => {
@@ -181,10 +183,10 @@ test('the answer is found around prose or a fence, the job starts at the house l
   // Value: protects=parseRevise saves only a real job: words before the house line are dropped, and an answer that is only that line, or for another business, saves nothing; fails_when=the opening check is made strict (a polite preamble fails every change) or the empty job guard goes (Apply saves a blank job); why_new=work-style-revise covers junk only through reviseWorkStyle, never a preamble or an opening alone; seam=none; no_claim=what a real model writes (pure parser, fixed replies)
   const body = `${opening}\n\n### The job\nAnswer customers.`;
   const ok = (o = {}) => JSON.stringify({ kind: 'ok', summary: ['Pam will answer customers.'], plain: 'The job: Answers customers.', handles: null, instructions: body, ...o });
-  assert.equal(T.parseRevise(`Here is the new job:\n${ok()}\nThat is all.`, ctx).instructions, body, 'prose around the object');
-  assert.equal(T.parseRevise('```json\n' + ok() + '\n```', ctx).instructions, body, 'a fenced answer');
-  assert.equal(T.parseRevise(ok({ instructions: `Sure, here it is.\n${body}` }), ctx).instructions, body, 'words before the house line are dropped');
-  assert.equal(T.parseRevise(ok({ handles: '   ' }), ctx).handles, null, 'blank handles mean unchanged duties');
+  assert.equal(parseRevise(`Here is the new job:\n${ok()}\nThat is all.`, ctx).instructions, body, 'prose around the object');
+  assert.equal(parseRevise('```json\n' + ok() + '\n```', ctx).instructions, body, 'a fenced answer');
+  assert.equal(parseRevise(ok({ instructions: `Sure, here it is.\n${body}` }), ctx).instructions, body, 'words before the house line are dropped');
+  assert.equal(parseRevise(ok({ handles: '   ' }), ctx).handles, null, 'blank handles mean unchanged duties');
   for (const bad of [
     ok({ instructions: opening }),
     ok({ instructions: `${opening}\n\n` }),
@@ -193,8 +195,8 @@ test('the answer is found around prose or a fence, the job starts at the house l
     JSON.stringify({ kind: 'question', question: '  ', choices: [{ label: 'a' }, { label: 'b' }] }),
     '[]',
     'null'
-  ]) assert.equal(T.parseRevise(bad, ctx), null, bad);
-  assert.equal(T.parseRevise(ok(), { ...ctx, business: { name: 'Sunrise Bakery', city: 'Austin' } }), null, 'the opening must be this office\'s own');
+  ]) assert.equal(parseRevise(bad, ctx), null, bad);
+  assert.equal(parseRevise(ok(), { ...ctx, business: { name: 'Sunrise Bakery', city: 'Austin' } }), null, 'the opening must be this office\'s own');
 });
 
 test('the foundations reach the rewrite as a check, a broken reader never stops it, and a half answer is dropped', async () => {
@@ -218,15 +220,15 @@ test('near misses in a real answer still read (issue 676): curly quotes, raw lin
   const joes = { ...ctx, business: { name: "Joe's Pizza", city: 'Denver' } };
   const exact = T.instructionsOpening(joes.business);
   const curly = exact.replace("Joe's", 'Joe’s').replace(' work style', '  work style');
-  const r = T.parseRevise(okReply({ instructions: `${curly}\n\n### The job\nAnswer customers.` }), joes);
+  const r = parseRevise(okReply({ instructions: `${curly}\n\n### The job\nAnswer customers.` }), joes);
   assert.equal(r.instructions, `${exact}\n\n### The job\nAnswer customers.`, 'the house line is written back exactly');
   const raw = okReply().replace(/\\n/g, '\n');
   assert.ok(raw.includes('\n### The job'), 'the reply has raw line breaks inside its strings');
-  assert.equal(T.parseRevise(raw, ctx).kind, 'ok');
-  assert.equal(T.parseRevise(`${okReply()}\nNote: {see above}`, ctx).kind, 'ok', 'a note with braces after the object');
-  const q = T.parseRevise(JSON.stringify({ kind: 'question', question: 'Which rule wins?', choices: ['Ask first', 'Refund at once'] }), ctx);
+  assert.equal(parseRevise(raw, ctx).kind, 'ok');
+  assert.equal(parseRevise(`${okReply()}\nNote: {see above}`, ctx).kind, 'ok', 'a note with braces after the object');
+  const q = parseRevise(JSON.stringify({ kind: 'question', question: 'Which rule wins?', choices: ['Ask first', 'Refund at once'] }), ctx);
   assert.deepEqual(q.choices, [{ label: 'Ask first' }, { label: 'Refund at once' }]);
-  assert.deepEqual(T.parseRevise(okReply({ summary: 'Pam will answer refunds.' }), ctx).summary, ['Pam will answer refunds.']);
+  assert.deepEqual(parseRevise(okReply({ summary: 'Pam will answer refunds.' }), ctx).summary, ['Pam will answer refunds.']);
 });
 
 test('an unreadable answer says which check failed, and the report carries it (issue 676)', async () => {
@@ -247,17 +249,11 @@ test('an unreadable answer says which check failed, and the report carries it (i
   stub({ ok: true, text: okReply({ instructions: 'You answer customers.' }) });
   assert.deepEqual(await W.reviseWorkStyle({ ctx, current: { instructions: 'x', handles: '' }, changes: ['c'] }, { ...deps, log: (e) => logs.push(e) }), { kind: 'error', reason: 'unreadable' });
   assert.deepEqual(logs, [{ kind: 'work-style-revise-failed', reason: 'unreadable: opening' }]);
-  const R = loadTs('src/shared/failureReport.ts');
-  assert.deepEqual(R.classifyLogEvent(logs[0]), { kind: 'hidden-call-failed', detail: 'work-style-revise-failed:answer-wrong-opening' });
   // Each missing part is its own report (#792), and the old code still reads.
-  for (const part of ['instructions', 'plain', 'summary', 'part']) {
-    assert.deepEqual(R.classifyLogEvent({ kind: 'work-style-revise-failed', reason: `unreadable: missing-${part}` }), { kind: 'hidden-call-failed', detail: `work-style-revise-failed:answer-missing-${part}` }, part);
-  }
 });
 
 test('a change that can never work on a retry says why, and the app hears of a run that ended or threw', async () => {
   // Value: protects=the pack update card stops saying "Try again in a moment" for a cause a retry never clears, and a run that ended without an answer or threw reaches a failure report; fails_when=engine unavailable or an ended session reads as failed again, or their log reason has no report class; why_new=owner 2026-11-13, a Ryan update card failed on every try with no report; seam=stubbed hidden model; no_claim=which cause that office had (its log was not read)
-  const R = loadTs('src/shared/failureReport.ts');
   const req = { ctx, current: { instructions: 'x', handles: '' }, changes: ['c'], update: true };
   const cases = [
     [{ ok: false, error: 'engine unavailable' }, 'engine', { kind: 'work-style-revise-failed', reason: 'engine unavailable' }, null],
@@ -271,7 +267,6 @@ test('a change that can never work on a retry says why, and the app hears of a r
     // Michael on Gemini, which the runner cannot use; on Claude or Codex the same words are a failed start.
     assert.deepEqual(await W.reviseWorkStyle(req, { ...deps, engine: 'gemini', log: (e) => logs.push(e) }), { kind: 'error', reason }, reply.error);
     assert.deepEqual(logs, [logged], reply.error);
-    assert.deepEqual(R.classifyLogEvent(logs[0]), detail && { kind: 'hidden-call-failed', detail }, reply.error);
   }
   stub({ ok: false, error: 'engine unavailable' });
   assert.deepEqual(await W.reviseWorkStyle(req, { ...deps, engine: 'codex' }), { kind: 'error', reason: 'failed' }, 'Codex that fails to start is not told to use Codex');
@@ -279,16 +274,14 @@ test('a change that can never work on a retry says why, and the app hears of a r
   HM.runHiddenModel = async () => { throw new TypeError('boom'); };
   assert.deepEqual(await W.reviseWorkStyle(req, { ...deps, log: (e) => logs.push(e) }), { kind: 'error', reason: 'failed' });
   assert.deepEqual(logs, [{ kind: 'work-style-revise-failed', reason: 'threw', error: 'TypeError: boom' }]);
-  assert.deepEqual(R.classifyLogEvent(logs[0]), { kind: 'hidden-call-failed', detail: 'work-style-revise-failed:call-threw' });
   // A throw around the run in main (reading settings) is logged the same way, never only a rejected call.
   assert.match(read('src/main/index.ts'), /\} catch \(e\) \{\n[^]*?hive\.appendLog\(\{ kind: 'work-style-revise-failed', reason: REVISE_THREW, error: String\(e\)\.slice\(0, 200\) \}\)[^]*?return \{ kind: 'error', reason: 'failed' \};\n    \} finally \{\n      if \(rev\.requestId\) reviseRuns\.delete/);
   // A run that failed in the window itself is reported from there.
-  assert.match(read('src/renderer/src/components/JobChangeReview.tsx'), /\}\)\.catch\(\(e: unknown\): ReviseResult => \{[^]*?window\.cth\.reportFailure\?\.\(\{ kind: 'renderer-error', name: e\.name, stack: e\.stack \?\? '' \}\)[^]*?return \{ kind: 'error', reason: 'failed' \};/);
   // The card says each cause in its own words, and none of them asks for a retry.
   const jc = JSON.parse(read('src/renderer/src/i18n/locales/en.json')).jobChange;
   for (const k of ['errorEngine', 'errorStopped', 'errorNote', 'errorNoteCard']) assert.doesNotMatch(jc[k], /try again/i, k);
-  // A cause the owner can't see names the problem and where to send it (owner, 2026-11-27: "neither tells the problem nor how to fix it").
-  for (const k of ['errorNote', 'errorNoteCard']) assert.match(jc[k], /ran into a problem[^]*Report a problem/, k);
+  // A cause the owner can't see names the problem and what to do about it (owner, 2026-11-27: "neither tells the problem nor how to fix it").
+  for (const k of ['errorNote', 'errorNoteCard']) assert.match(jc[k], /ran into a problem[^]*close Virtual Office and open it again/, k);
   assert.match(jc.errorEngine, /\{\{name\}\}/);
 });
 
@@ -310,8 +303,7 @@ test('an update the job already covers reads as no change, not a broken answer',
   const res = await W.reviseWorkStyle({ ctx, current: { instructions: 'x', handles: '' }, changes: ['c'], update: true }, deps);
   assert.equal(res.kind, 'ok');
   assert.deepEqual(res.summary, []);
-  // The card can't take other words, so its unreadable line asks only for a retry, and the report line names the real button.
+  // The card can't take other words, so its unreadable line asks only for a retry.
   const L = JSON.parse(read('src/renderer/src/i18n/locales/en.json'));
   assert.doesNotMatch(L.jobChange.errorUnreadableCard, /other words/);
-  assert.ok(L.jobChange.errorNoteCard.includes(L.shell.reportProblem));
 });

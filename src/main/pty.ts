@@ -3,7 +3,7 @@ import type { WebContents } from 'electron';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, join, win32 } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ensureKilled, hardKillTree } from './procKill';
+import { endTree } from './procKill';
 import { expandTilde } from './fs';
 import { buildPtyEnv } from './ptyEnv';
 import { captureFromLoginShell, isSafeCommandName, userShellPath } from './shellEnv';
@@ -347,9 +347,6 @@ export type ShimRefusal = 'not-a-shim' | 'unknown-shape' | 'target-missing' | 'n
 export class PtyManager {
   private sessions = new Map<string, PtySession>();
   private webContents: WebContents | null = null;
-  /** A spawn that will silently lose something (the lossy cmd.exe fallback),
-   *  for the failure reporter (docs/designs/auto-report-failures.md). */
-  onFailure?: (kind: 'cmd-fallback', detail: `multiline:${ShimRefusal}`) => void;
   /** Fired when a PTY exits on its OWN (child finished/crashed/killed
    *  externally), so the main process can run the SAME lifecycle teardown
    *  (archive, worktree removal, map cleanup) that the explicit kill() path
@@ -451,7 +448,7 @@ export class PtyManager {
       // the first PATHEXT-eligible one (.CMD/.BAT/.EXE/…). NOTE: even .CMD/.BAT
       // files are not directly spawnable by node-pty's CreateProcess (error 193);
       // spawn() either decodes the shim to its real interpreter or, failing that,
-      // routes it through `cmd.exe /c` (see resolveWindowsShimSpawn below).
+      // routes it through `cmd.exe /c` (see windowsShimSpawn below).
       try {
         // No `shell:true`: `command` is proven metacharacter-free above, and
         // running `where` directly keeps cmd.exe from re-parsing the argument.
@@ -520,18 +517,12 @@ export class PtyManager {
    * npm-installed agent CLI's system prompt on Windows — agents booted fine and
    * then never messaged each other because they never learned inbox/outbox exist.
    *
-   * Returns null for anything not fully understood, and EVERY failure mode here
+   * Returns `refused` with a fixed word, never a path (the fallback's failure
+   * report carries it, issue 781), for anything not fully understood, and EVERY failure mode here
    * (not a shim, unreadable, unknown shape, script missing on disk, interpreter
    * not installed or itself not a real .exe) degrades to exactly today's cmd.exe
    * behaviour. Never throws.
    */
-  private resolveWindowsShimSpawn(resolved: string): { file: string; script: string | null } | null {
-    const r = this.windowsShimSpawn(resolved);
-    return 'refused' in r ? null : r;
-  }
-
-  /** resolveWindowsShimSpawn with the reason it said no, which the lossy
-   *  fallback's failure report carries (issue 781): a fixed word, never a path. */
   private windowsShimSpawn(resolved: string): { file: string; script: string | null } | { refused: ShimRefusal } {
     if (process.platform !== 'win32') return { refused: 'not-a-shim' };
     try {
@@ -610,7 +601,7 @@ export class PtyManager {
       const directExe = lower.endsWith('.exe') || lower.endsWith('.com');
       const needsCmd = isWin && !directExe;
       // Prefer decoding an npm shim to its interpreter over the cmd.exe route (see
-      // resolveWindowsShimSpawn). win32-only and null-on-anything-unexpected, so
+      // windowsShimSpawn). win32-only and null-on-anything-unexpected, so
       // macOS/Linux and every undecodable Windows target keep today's behaviour.
       // Skipped entirely for a shellScript spawn, which never executes `resolved`.
       const shimTry = needsCmd && typeof opts.shellScript !== 'string'
@@ -674,16 +665,14 @@ export class PtyManager {
         // Windows agent could look perfectly healthy while never having received
         // the hive protocol: cmd.exe cuts a multi-line argument at its first
         // newline, and the whole protocol block rides on one such argument.
-        // resolveWindowsShimSpawn returns null for any shim shape it does not
+        // windowsShimSpawn returns null for any shim shape it does not
         // fully understand, so this path is reachable on a real machine while
         // every unit test passes. Say so, loudly, with the two facts needed to
         // diagnose it: which target refused to decode, and whether a multi-line
         // argument is actually at risk in THIS spawn.
         if (needsCmd) {
           const multiline = (opts.args ?? []).some((a) => a.includes('\n'));
-          // The lossy case is a failure report too (docs/designs/auto-report-failures.md).
           const why: ShimRefusal = shimTry && 'refused' in shimTry ? shimTry.refused : 'not-a-shim';
-          if (multiline) { try { this.onFailure?.('cmd-fallback', `multiline:${why}`); } catch { /* never block a spawn */ } }
           console.warn(
             `[pty] Windows: "${resolved}" could not be decoded as an npm shim (${why}) — falling back to cmd.exe.` +
             (multiline
@@ -813,9 +802,7 @@ export class PtyManager {
     const s = this.sessions.get(id);
     if (!s) return { ok: false, error: `no pty: ${id}` };
     try {
-      const pid = s.proc.pid;
-      s.proc.kill();
-      ensureKilled(pid); // verify + sweep the process group so no PID leaks
+      endTree(s.proc.pid, () => s.proc.kill());
       this.sessions.delete(id);
       return { ok: true };
     } catch (e) {
@@ -855,31 +842,11 @@ export class PtyManager {
    *  individual agent lifecycle, so it suppresses the natural-exit teardown —
    *  we don't want to archive every agent or fire a storm of `git worktree
    *  remove` while the process is tearing down.
-   *
-   *  On Windows the tree sweep runs SYNCHRONOUSLY here, unlike kill():
-   *  ensureKilled's grace timer is unref'd, and on the quit path the main
-   *  process exits long before the 4s grace — so the deferred `taskkill /T /F`
-   *  never ran and agent trees survived the app. conpty's own kill is async and best-effort (and our
-   *  conpty patch degrades a failed console enumeration to killing nothing),
-   *  so the synchronous sweep is the only reliable reaper at quit. POSIX keeps
-   *  the graceful path: closing the pty HUPs the foreground process group, so
-   *  trees die without us SIGKILLing mid-cleanup. */
+   */
   killAll() {
     this.exitHandler = null;
-    const sweepNow = process.platform === 'win32';
     for (const s of this.sessions.values()) {
-      const pid = s.proc.pid;
-      if (sweepNow) {
-        // Capture and kill the intact Windows process tree before closing
-        // ConPTY: once the root exits, taskkill may no longer be able to find
-        // descendants by that PID. Keep node-pty cleanup independent so a
-        // failure in either operation cannot prevent the other.
-        try { hardKillTree(pid); } catch { /* noop */ }
-        try { s.proc.kill(); } catch { /* noop */ }
-      } else {
-        try { s.proc.kill(); } catch { /* noop */ }
-        ensureKilled(pid);
-      }
+      try { endTree(s.proc.pid, () => s.proc.kill()); } catch { /* noop */ }
     }
     this.sessions.clear();
   }

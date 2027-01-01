@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
     // ── screens ──
     private void show(View v) {
         if (v == offline) { root.removeCallbacks(retry); root.postDelayed(retry, RETRY_MS); }
-        if (v == offline) offlineWhy.setText(pending != null ? "Check that your PC is on with Don\u2019t Be Michael open, and that this phone is on the same Wi-Fi. The first connection works only there." : "Check that your PC is on with Don\u2019t Be Michael open, and that this phone " + (link.hasRelay() ? "has internet." : "is on your home Wi-Fi. This phone is paired for home only."));
+        if (v == offline) offlineWhy.setText(pending != null ? "Check that your PC is on with Virtual Office open, and that this phone is on the same Wi-Fi. The first connection works only there." : "Check that your PC is on with Virtual Office open, and that this phone " + (link.hasRelay() ? "has internet." : "is on your home Wi-Fi. This phone is paired for home only."));
         for (View x : new View[]{setup, offline, web}) x.setVisibility(x == v ? View.VISIBLE : View.GONE);
     }
 
@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher); logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         col.addView(logo, new LinearLayout.LayoutParams(dp(88), dp(88)));
-        col.addView(text("Don\u2019t Be Michael", 24, R.color.ink, true), gap());
+        col.addView(text("Virtual Office", 24, R.color.ink, true), gap());
         col.addView(text("See your office on this phone. On your PC, open Settings, then Phone view, turn it on and press Pair a phone. For this step this phone must be on the same Wi-Fi as your PC.", 16, R.color.ink2, false), gap());
         setupNote = text("", 15, R.color.bad, true); setupNote.setVisibility(View.GONE);
         col.addView(setupNote, gap());

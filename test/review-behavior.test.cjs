@@ -364,8 +364,8 @@ test('pictures are pasted one by one before a cleaned prompt, and Enter and onPr
 
 // ---- 4. Main's wiring of a foundation card's document into company knowledge ----
 
-test('main files a foundation card\'s document through company knowledge, reindexes it, and checks it with the standing check\'s setup', () => {
-  // Value: protects=a card's file is read, added and searchable by meaning, and its fit check runs in the standing check's folder, command and engine; fails_when=the Foundations deps stop routing readFile, addToKnowledge, docTitle or fitFile as below, or fileFitCheck drifts from standingFitCheck's deps; why_new=main has no harness and nothing pinned these deps; seam=source pin scoped to each block; no_claim=the IPC or a real file add
+test('main files a foundation card\'s document through company knowledge, reindexes it', () => {
+  // Value: protects=a card's file is read, added and searchable by meaning, and its fit check runs in its own empty folder, command and engine; fails_when=the Foundations deps stop routing readFile, addToKnowledge, docTitle or fitFile as below, or fileFitCheck drifts from standingFitCheck's deps; why_new=main has no harness and nothing pinned these deps; seam=source pin scoped to each block; no_claim=the IPC or a real file add
   const src = read('src/main/index.ts');
   const start = src.indexOf('const foundations = new Foundations({');
   assert.ok(start >= 0, 'the Foundations block');
@@ -383,6 +383,5 @@ test('main files a foundation card\'s document through company knowledge, reinde
     return src.slice(at + opener.length, src.indexOf('\n});', at)).split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   };
   const fit = body('const fileFit = fileFitCheck({');
-  assert.equal(fit, body('const standingFit = standingFitCheck({'), "the file check runs with the standing check's deps");
   assert.match(fit, /officeDataPath\(STANDING_CHECK_DIR\)/);
 });

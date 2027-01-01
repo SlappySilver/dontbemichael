@@ -16,13 +16,12 @@ test('links, named records and searched places read as their kinds, in order', (
   // Value: protects=the three source shapes Michael and members write; fails_when=a kind is misread or reordered; why_new=new reader; seam=none; no_claim=none beyond protects
   const r = of([
     { label: 'Our HubSpot consulting page', url: 'https://example.com/hubspot-consulting' },
-    { label: 'Dana Ortiz, 27 Oct', url: 'email:sales-example-com/%3Cabc%40mail.example.com%3E' },
     { label: 'Q3 pricing sheet', url: '/Users/owner/Office/Sales/q3-pricing.xlsx' },
     { label: 'Masa Global', id: 'HubSpot company 1234' },
     { label: 'HubSpot companies and contacts', searched: true },
     { label: 'The sales mailbox', searched: true }
   ]);
-  assert.deepEqual(r.items.map((x) => x.kind), ['web', 'email', 'file', 'named']);
+  assert.deepEqual(r.items.map((x) => x.kind), ['web', 'file', 'named']);
   assert.deepEqual(r.searched.map((x) => x.label), ['HubSpot companies and contacts', 'The sales mailbox']);
   assert.equal(S.hasUsableSource(r), true);
   // Windows and home paths are full paths too.
@@ -31,8 +30,8 @@ test('links, named records and searched places read as their kinds, in order', (
 });
 
 test('a link the card will not open keeps its label but counts for nothing', () => {
-  // Value: protects=only http(s), email: and full paths open, and a card whose only source was refused is still flagged; fails_when=a scheme slips through or a refused link counts; why_new=new reader; seam=none; no_claim=main's own scheme gate (separate)
-  for (const url of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'relative/page.html', 'email:not a link', 'https://', `https://example.com/${'a'.repeat(2100)}`]) {
+  // Value: protects=only http(s) and full paths open, and a card whose only source was refused is still flagged; fails_when=a scheme slips through or a refused link counts; why_new=new reader; seam=none; no_claim=main's own scheme gate (separate)
+  for (const url of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'relative/page.html', 'email:sales-example-com/x', 'https://', `https://example.com/${'a'.repeat(2100)}`]) {
     const r = of([{ label: 'Looks fine', url }]);
     assert.deepEqual(r.items, [{ kind: 'rejected', label: 'Looks fine' }], url.slice(0, 30));
     assert.equal(S.hasUsableSource(r), false, url.slice(0, 30));

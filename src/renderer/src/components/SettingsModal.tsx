@@ -15,7 +15,6 @@ import { agentModels, type HarnessConfig } from '@/store/config';
 import { useStore } from '@/store/store';
 import { clearLocalState, restoreLocalState, snapshotLocalState } from '@/store/localState';
 import { plainReasonKey } from '@/store/plainReason';
-import { SHOW_SIMPLE_MODE_SWITCH } from '@shared/buildFeatures';
 import { InfoTip } from './InfoTip';
 import { OfficeGuardNotice, type OfficeGuard } from './OfficeGuardNotice';
 import { YourBusinesses } from './YourBusinesses';
@@ -41,7 +40,7 @@ export interface SettingsModalProps {
    *  the tab that actually holds the field, rather than making the user hunt. */
   initialSection?: Section;
   /** A place named in agent text (settings-links-in-replies.md): the section,
-   *  a group to scroll to and highlight, and Mailboxes' Add form. A new seq
+   *  and a group to scroll to and highlight. A new seq
    *  moves an open Settings too. */
   place?: SettingsPlace;
 }
@@ -114,8 +113,8 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
   const [memoryErr, setMemoryErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>(initialSection && VISIBLE_SECTIONS.includes(initialSection) ? initialSection : 'General');
-  // The group a place asked for: switched to, scrolled into view, unfolded
-  // (Mailboxes) and highlighted for 2 s, once per seq.
+  // The group a place asked for: switched to, scrolled into view
+  // and highlighted for 2 s, once per seq.
   const [groupFocus, setGroupFocus] = useState<{ group: PlaceGroup; seq: number } | null>(null);
   useEffect(() => {
     if (!place) return;
@@ -225,12 +224,6 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
     const next = !keepAwake;
     setKeepAwake(next);
     stage({ strongKeepalive: next } as Partial<HarnessConfig>);
-  };
-  const [simpleMode, setSimpleMode] = useState<boolean>(cfgX.audience === 'non-technical');
-  const toggleSimpleMode = async () => {
-    const next = !simpleMode;
-    setSimpleMode(next);
-    stage({ audience: next ? 'non-technical' : 'technical' } as Partial<HarnessConfig>);
   };
   const [autoModeOn, setAutoModeOn] = useState<boolean>(cfgX.autoMode !== false);
   const toggleAutoMode = async () => {
@@ -840,20 +833,7 @@ export function SettingsModal({ config, onClose, initialSection, place }: Settin
                               {keepAwake ? t('common.on') : t('common.off')}
                             </PixelButton>
                           </div>
-                          {/* Hidden in this build (SHOW_SIMPLE_MODE_SWITCH); the saved audience still applies. */}
-                          {SHOW_SIMPLE_MODE_SWITCH && (
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <span style={fieldLabel}>{t('settings.general.simpleMode')}</span>
-                              <span style={hint}>
-                                {t('settings.general.simpleModeDesc')}
-                              </span>
-                            </div>
-                            <PixelButton variant={simpleMode ? 'primary' : 'secondary'} size="sm" onClick={toggleSimpleMode}>
-                              {simpleMode ? t('common.on') : t('common.off')}
-                            </PixelButton>
-                          </div>
-                          )}
+                          
                         </div>
                       </div>
 

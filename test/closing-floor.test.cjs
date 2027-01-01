@@ -45,7 +45,6 @@ test('the store, the stage and the app follow the rule, and Cancel brings everyt
   assert.match(stage, /const present = stillIn\(pod\.members, closing\?\.out \?\? NOBODY\);/);
   assert.match(stage, /className="cth-st-gone" aria-hidden="true" ref=\{\(el\) => el\?\.setAttribute\('inert', ''\)\}/);
   assert.match(stage, /away: away\.has\(a\.id\) \|\| !!closing\?\.out\.has\(a\.id\)/);
-  assert.equal((stage.match(/\|\| \(!!owner && !!closing\?\.out\.has\(owner\.id\)\)/g) ?? []).length, 2, 'post and tag dim (6A)');
   const css = read('src/renderer/src/design/global.css');
   assert.match(css, /\.cth-st-gone \{ pointer-events: none; animation: cth-st-gone 1\.4s var\(--cth-ease\) forwards; \}/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.cth-st-gone \{ animation: none;/);

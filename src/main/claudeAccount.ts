@@ -27,6 +27,3 @@ export function readClaudePlan(now = Date.now(), file = claudeAccountFile()): Cl
   cached = { at: now, plan };
   return plan;
 }
-
-/** Forget the cached reading (tests, and after the owner signs in again). */
-export function forgetClaudePlan(): void { cached = null; }

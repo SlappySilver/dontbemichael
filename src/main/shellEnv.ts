@@ -109,22 +109,6 @@ export function userShellPath(): string {
   return fallback;
 }
 
-let cachedDnt: boolean | null = null;
-
-/** DO_NOT_TRACK as the user's shell sets it: a Mac app opened from the Dock
- *  never sees an export in ~/.zshrc. Kept once a read works; null when the
- *  shell could not be read, so the caller holds sending and tries again. */
-export function userShellDoNotTrack(): boolean | null {
-  if (cachedDnt !== null) return cachedDnt;
-  if (process.platform === 'win32') return (cachedDnt = false);
-  // printenv works in every shell (fish cannot parse ${VAR:-}).
-  const out = captureFromLoginShell('printenv DO_NOT_TRACK');
-  if (out === null) return null;
-  const v = out.trim();
-  cachedDnt = v !== '' && v !== '0' && !v.includes('\n');
-  return cachedDnt;
-}
-
 /** Resolve a bare command (e.g. 'claude') against the user's PATH + common
  *  install locations. Returns the input unchanged if it already looks like a path. */
 /** A plain executable name — the only shape we resolve against the user's PATH.

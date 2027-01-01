@@ -3,7 +3,7 @@
  * Round dbm5, the owner: "the office needs way more space, it's getting too
  * crowded. Every manager should have his own little cubicle section too with his
  * team surrounding him." The floor's geometry: every pod stands in a walled
- * cubicle; no two cubicles, Michael's glass office, the channel row or any open
+ * cubicle; no two cubicles, Michael's glass office or any open
  * name card overlap; a manager's helper desks sit inside his own cubicle; the
  * whole floor fits the stage.
  */
@@ -34,7 +34,12 @@ const hub = (() => { const o = []; for (const a of [-1.6, 1.6]) for (const b of 
 /** Convex hull of the hub's points. */
 const hull = (pts) => { const s = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = []; for (const p of s) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } const up = []; for (const p of s.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
 const hubHull = hull(hub);
-const chan = (() => { const o = []; for (const gx of [L.ROW_START - 0.4, L.ROW_END + 0.4]) for (const gy of [L.POST_GY - 0.5, L.POST_GY + 0.5]) for (const z of [0, 90]) o.push(iso.P(gx, gy, z)); return hull(o); })();
+
+/** The box an open card covers on the stage at the opening view (cardRect is where it is drawn). */
+const cardBox = (slot, members) => {
+  const { left, top, w, h } = L.cardRect(slot, members); const k = L.FIT_K;
+  return slot.mode === 'above' ? { l: left, t: top + h - h / k, r: left + w / k, b: top + h } : { l: left, t: top, r: left + w / k, b: top + h / k };
+};
 
 const SCENES = {
   'nine departments of four': Array(9).fill(4),
@@ -44,16 +49,15 @@ const SCENES = {
 };
 
 for (const [name, sizes] of Object.entries(SCENES)) {
-  test(`cubicles: ${name}: no cubicle overlaps another, Michael, the channel row or any open card`, () => {
+  test(`cubicles: ${name}: no cubicle overlaps another, Michael or any open card`, () => {
     const plan = office(sizes);
     assert.equal(plan.compact, false);
     const cubs = L.cubicles(plan);
     assert.equal(cubs.length, plan.pods.length);
     const hulls = cubs.map((c) => L.cubicleHull(c));
-    const cards = plan.pods.map((p) => rect(L.cardBox(p.slot, p.members.length)));
+    const cards = plan.pods.map((p) => rect(cardBox(p.slot, p.members.length)));
     hulls.forEach((h, i) => {
       assert.ok(gap(h, hubHull) > 0, `cubicle ${i} touches Michael's office`);
-      assert.ok(gap(h, chan) > 0, `cubicle ${i} touches the channel row`);
       assert.ok(gap(cards[i], hubHull) > 0, `card ${i} covers Michael's office`);
       hulls.forEach((g, j) => {
         if (j > i) assert.ok(gap(h, g) > 0, `cubicles ${i} and ${j} overlap`);
@@ -78,21 +82,15 @@ for (const [name, sizes] of Object.entries(SCENES)) {
       all.forEach((s) => assert.ok(inBox(s), `seat ${s} of cubicle ${i} outside its walls`));
       all.forEach((s, a) => all.slice(a + 1).forEach((t) => assert.ok(Math.abs(iso.P(...s)[0] - iso.P(...t)[0]) >= 64 || Math.abs(iso.P(...s)[1] - iso.P(...t)[1]) >= 38, `two desks on one spot in cubicle ${i}`)));
       assert.ok(inBox(c.label) || c.label[1] <= y + d, 'label on the front edge');
-      // helperSpots and helperLayouts hand back exactly these seats, on the stage.
-      const pods = plan.pods.map((p) => ({ slot: p.slot, members: p.members.length, open: true }));
-      const r = L.helperSpots(pods, i, 8);
-      assert.equal(r.shown, 8);
-      r.at.forEach((pt, k) => { const g = iso.G(pt[0], pt[1]); assert.ok(Math.abs(g[0] - c.helperSeats[k][0]) < 1e-9 && Math.abs(g[1] - c.helperSeats[k][1]) < 1e-9, 'seat order'); assert.ok(inBox(g), 'helper outside his manager\'s cubicle'); });
     });
-    // Two managers with a full eight helpers each never share a spot.
-    const pods = plan.pods.map((p) => ({ slot: p.slot, members: p.members.length, open: true }));
-    const lays = L.helperLayouts(pods, pods.map((_, i) => (i < 2 ? 8 : 0)));
-    assert.equal(lays.slice(0, 2).reduce((n, l) => n + l.shown, 0), 8 * Math.min(2, pods.length));
+    // No two managers' helpers share a spot.
+    const spots = cubs.flatMap((c) => c.helperSeats.map((g) => iso.P(...g)));
+    spots.forEach((p, i) => spots.slice(i + 1).forEach((q) => assert.ok(Math.abs(p[0] - q[0]) >= 64 || Math.abs(p[1] - q[1]) >= 38, 'two helpers on one spot')));
     // The whole floor and every cubicle, and a two-person card, lie inside the stage.
     const A = L.FLOOR_A;
     for (const [gx, gy] of [[-A, -A], [A, -A], [A, A], [-A, A]]) { const [px, py] = iso.P(gx, gy); assert.ok(px >= 0 && px <= iso.STAGE_W && py >= 0 && py + 60 <= iso.STAGE_H, `platform corner ${gx},${gy}`); }
     cubs.forEach((c, i) => { L.cubicleHull(c).forEach(([px, py]) => assert.ok(px >= 0 && px <= iso.STAGE_W && py >= 0 && py <= iso.STAGE_H, `cubicle ${i} off the stage`)); const { x, y, w, d } = c.box; assert.ok(x >= -A && x + w <= A && y >= -A && y + d <= A, `cubicle ${i} off the platform`); });
-    plan.pods.forEach((p) => { if (p.members.length <= 2) { const b = L.cardBox(p.slot, p.members.length); assert.ok(b.l >= 0 && b.r <= iso.STAGE_W && b.t >= 0 && b.b <= iso.STAGE_H, `a card of ${p.dept} off the stage`); } });
+    plan.pods.forEach((p) => { if (p.members.length <= 2) { const b = cardBox(p.slot, p.members.length); assert.ok(b.l >= 0 && b.r <= iso.STAGE_W && b.t >= 0 && b.b <= iso.STAGE_H, `a card of ${p.dept} off the stage`); } });
   });
 }
 

@@ -2,7 +2,6 @@ import type { HireRequest } from '@shared/officeControl';
 import type { ResearchKept } from '@shared/researchKept';
 import { useSyncExternalStore } from 'react';
 import type { ScheduleRequest } from '@shared/missions';
-import type { MailProposal } from '@shared/mailProposals';
 import type { HeldWrite } from '@shared/github';
 import type { OwnerRequest } from '@shared/ownerRequests';
 import type { WorkStyleOffer } from '@shared/workStyleUpdates';
@@ -13,7 +12,6 @@ import { openReportIndexes } from '@shared/askMeRouting';
 import { silentCards, type SilentEpisode } from '@shared/silentEngine';
 import { foundationAsk, isSettled, isSnoozed, type FoundationsView } from '@shared/foundations';
 import type { OntologyView } from '@shared/ontology';
-import { updateCardShown, updateNeed, type UpdateNeed } from '@shared/updateState';
 import { cliUpdateToastVisible, type CliUpdateStatus } from '@shared/cliUpdate';
 import type { DegradedNotice } from '@shared/degradedNotices';
 
@@ -45,7 +43,6 @@ export interface NeedsYouFeed {
   /** New default job descriptions offered to the owner (shared/workStyleUpdates.ts). */
   offers: WorkStyleOffer[];
   /** Emails waiting for the owner's approval (send-on-approval.md). */
-  proposals: MailProposal[];
   /** GitHub writes held for the owner (github-connector-modes.md). */
   githubHeld: HeldWrite[];
   /** Where Michael's engine stands (get-michael-ready.md); null until read. */
@@ -55,12 +52,6 @@ export interface NeedsYouFeed {
   /** Members whose engine isn't reporting to the app (issue #326); each card
    *  (one per engine version, and Michael's) is one in `count`. */
   silent: SilentEpisode[];
-  /** A new version of the app waiting for a restart or a download: Michael's
-   *  update card (UpdateCard). Kept until a newer actionable status replaces
-   *  it, so a re-check never takes it away; null until one arrives. */
-  update: UpdateNeed | null;
-  /** The version the owner put off with Later, until the app starts again. */
-  updateLater: string | null;
   /** Claude Code updated underneath the team: live agents still run the older
    *  version (src/shared/cliUpdate.ts). Michael's team upgrade card on Ask me
    *  (docs/designs/team-upgrade-card.md); null when nobody is behind. */
@@ -68,15 +59,6 @@ export interface NeedsYouFeed {
   /** The installed Claude Code version the owner put off with Later: the card
    *  stays off until a newer one is installed (owner D2, 2026-11-05). */
   cliUpdateLater: string | null;
-  /** A case study prepared in the background waits for the owner to open it:
-   *  Michael's card on Ask me (CaseStudyCard), until opened or put off. */
-  caseStudyWaiting: boolean;
-  /** The case study screen is open, so its card steps aside and does not count
-   *  (setCaseStudyScreenOpen, from App.tsx). */
-  caseStudyOpen: boolean;
-  /** A restart from the update card is under way, so the card steps aside and
-   *  does not count until the restart is called off (setUpdateRestarting). */
-  updateRestarting: boolean;
   /** Open asks, passed-on schedule requests, job description offers, emails to
    *  approve, one for an engine Michael cannot start on, one for a stop only
    *  the owner can fix (out of credit, sign in), one for an update, and one for a
@@ -109,7 +91,7 @@ const CLI_LATER_KEY = 'cth.cliUpdateLaterFor';
 function readCliLater(): string | null {
   try { return window.localStorage.getItem(CLI_LATER_KEY); } catch { return null; }
 }
-let feed: NeedsYouFeed = { status: 'unknown', tasks: [], hires: [], requests: [], researchKept: [], ownerRequests: [], offers: [], proposals: [], githubHeld: [], engineSetup: null, stop: null, silent: [], update: null, updateLater: null, cliUpdate: null, cliUpdateLater: readCliLater(), caseStudyWaiting: false, caseStudyOpen: false, updateRestarting: false, count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
+let feed: NeedsYouFeed = { status: 'unknown', tasks: [], hires: [], requests: [], researchKept: [], ownerRequests: [], offers: [], githubHeld: [], engineSetup: null, stop: null, silent: [], cliUpdate: null, cliUpdateLater: readCliLater(), count: 0, reports: 0, researchNotice: false, knowledgeNotice: false, setupNotice: false, degraded: [], foundations: null, ontology: null };
 // The offers need the team and the packs, which this module does not import;
 // the app hands it the reader at start (App.tsx).
 let offersSource: (() => Promise<WorkStyleOffer[]>) | null = null;
@@ -139,7 +121,6 @@ const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let offRequests: (() => void) | null = null;
 let offHires: (() => void) | null = null;
-let offProposals: (() => void) | null = null;
 let offGitHub: (() => void) | null = null;
 let offEngine: (() => void) | null = null;
 let engineReads = 0;
@@ -152,14 +133,13 @@ const ENGINE_SETTLED_EVERY_MS = 10 * 60_000;
  *  team restarts however that happened (useHive), not only from the card. */
 export const ENGINE_READY_EVENT = 'cth:engine-ready';
 let engineReadAt = 0;
-let proposalReads = 0;
 let githubReads = 0;
 // A read that started before a newer read or a local change must not land.
 let taskReads = 0;
 let requestReads = 0;
 let ownerReads = 0;
 
-function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'hires' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'proposals' | 'githubHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'update' | 'updateLater' | 'cliUpdate' | 'cliUpdateLater' | 'caseStudyWaiting' | 'caseStudyOpen' | 'updateRestarting'>>): void {
+function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'hires' | 'requests' | 'researchKept' | 'ownerRequests' | 'offers' | 'githubHeld' | 'engineSetup' | 'stop' | 'silent' | 'researchNotice' | 'knowledgeNotice' | 'setupNotice' | 'degraded' | 'foundations' | 'ontology' | 'cliUpdate' | 'cliUpdateLater'>>): void {
   // A poll that brings nothing new changes nothing, so nobody re-renders.
   const changed = (Object.keys(next) as Array<keyof typeof next>).some((k) => JSON.stringify(next[k]) !== JSON.stringify(feed[k]));
   if (!changed) return;
@@ -167,7 +147,7 @@ function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'hires' |
   const merged = { ...feed, ...next };
   feed = {
     ...merged,
-    count: merged.tasks.reduce((n, t) => n + shownQuestions(t, merged.foundations).length, 0) + merged.hires.length + merged.requests.length + merged.researchKept.length + merged.offers.length + merged.proposals.length + merged.githubHeld.length,
+    count: merged.tasks.reduce((n, t) => n + shownQuestions(t, merged.foundations).length, 0) + merged.hires.length + merged.requests.length + merged.researchKept.length + merged.offers.length + merged.githubHeld.length,
     reports: merged.tasks.reduce((n, t) => n + openReportIndexes(t.humanQA).length, 0) + (merged.researchNotice ? 1 : 0) + (merged.knowledgeNotice ? 1 : 0) + (merged.setupNotice ? 1 : 0) + merged.degraded.length
   };
   // One more while Michael cannot start for want of his engine (get-michael-ready.md),
@@ -178,10 +158,7 @@ function publish(next: Partial<Pick<NeedsYouFeed, 'status' | 'tasks' | 'hires' |
   // One per not reporting card (DESIGN.md §7.6b, SD1).
   const silent = silentCards(merged.silent).length;
   if (silent) feed = { ...feed, count: feed.count + silent };
-  // The update and case study cards count only while Ask me shows them.
-  if (updateCardShown(merged.update, merged.updateLater) && !merged.updateRestarting) feed = { ...feed, count: feed.count + 1 };
   if (cliUpdateToastVisible(merged.cliUpdate, merged.cliUpdateLater)) feed = { ...feed, count: feed.count + 1 };
-  if (merged.caseStudyWaiting && !merged.caseStudyOpen) feed = { ...feed, count: feed.count + 1 };
   for (const l of [...listeners]) l();
   // Ready after Michael could not start: hand the terminals that could not
   // start to useHive, which restarts exactly those (agents at work keep going).
@@ -300,12 +277,6 @@ function readEngine(force = true): void {
     .catch(() => { /* keep the last value */ });
 }
 
-function readProposals(): void {
-  const mine = ++proposalReads;
-  void window.cth.listMailProposals?.()
-    .then((all) => { if (mine === proposalReads) publish({ proposals: Array.isArray(all) ? all : [] }); })
-    .catch(() => { /* keep the last value */ });
-}
 
 function readGitHubHeld(): void {
   const mine = ++githubReads;
@@ -333,40 +304,7 @@ let offSilent: (() => void) | null = null;
 let offDegraded: (() => void) | null = null;
 let offFoundations: (() => void) | null = null;
 let offOntology: (() => void) | null = null;
-let offUpdate: (() => void) | null = null;
-let offCaseStudy: (() => void) | null = null;
 let offCli: (() => void) | null = null;
-let caseStudyReads = 0;
-/** Whether main holds a prepared case study the owner has not opened yet. */
-function readCaseStudy(): void {
-  const mine = ++caseStudyReads;
-  void window.cth.caseStudyStatus?.()
-    .then((p) => { if (mine === caseStudyReads) publish({ caseStudyWaiting: p?.state === 'ready' && p.waiting === true }); })
-    .catch(() => { /* keep the last value */ });
-}
-/** Only a status the owner acts on replaces the card's: a re-check or a
- *  download error pushed after it must not take it off Ask me. */
-function takeUpdate(s: unknown): void {
-  const need = updateNeed(s as Parameters<typeof updateNeed>[0]);
-  if (need) publish({ update: need });
-}
-
-/** Later on Michael's update card: off Ask me for this version until the app
- *  starts again. The title bar badge and Settings still offer it. */
-export function putOffUpdate(version: string): void {
-  publish({ updateLater: version });
-}
-
-/** The case study screen opened or closed: the card steps aside while it is open. */
-export function setCaseStudyScreenOpen(open: boolean): void {
-  publish({ caseStudyOpen: open });
-}
-
-/** A restart from the update card started, or was called off. */
-export function setUpdateRestarting(restarting: boolean): void {
-  publish({ updateRestarting: restarting });
-}
-
 /** Later on Michael's team upgrade card: off Ask me until a newer Claude Code
  *  is installed (owner D2, 2026-11-05). Nothing else offers it meanwhile. */
 export function putOffCliUpdate(version: string): void {
@@ -394,12 +332,10 @@ export function subscribeNeedsYou(listener: () => void): () => void {
     readTasks();
     readRequests();
     readHires();
-    readProposals();
     readGitHubHeld();
     timer = setInterval(readTasks, POLL_MS);
     offRequests = window.cth.onScheduleRequestsUpdated(readRequests);
     offHires = window.cth.onHireRequestsUpdated?.(readHires) ?? null;
-    offProposals = window.cth.onMailProposalsUpdated?.(readProposals) ?? null;
     offGitHub = window.cth.onGitHubHeldUpdated?.(readGitHubHeld) ?? null;
     offEngine = window.cth.onEngineSetupChanged?.(() => readEngine()) ?? null;
     readStop();
@@ -410,13 +346,6 @@ export function subscribeNeedsYou(listener: () => void): () => void {
     offDegraded = window.cth.onDegradedChanged?.((list) => publish({ degraded: list })) ?? null;
     offFoundations = window.cth.onFoundationsChanged?.(() => readFoundations()) ?? null;
     offOntology = window.cth.onOntologyChanged?.(() => readOntology()) ?? null;
-    // Main may have found the update before this window listened: read the
-    // last status once, then follow each push. A push that lands first wins
-    // over the read, which may be older.
-    offUpdate = window.cth.onUpdateStatus?.(takeUpdate) ?? null;
-    void window.cth.updateCurrent?.().then((cur) => { if (!feed.update) takeUpdate(cur); }).catch(() => { /* nothing to show */ });
-    readCaseStudy();
-    offCaseStudy = window.cth.onCaseStudyWaiting?.(readCaseStudy) ?? null;
     // The team upgrade: follow each push; read the last status once in case
     // main found it before this window listened.
     offCli = window.cth.onCliUpdateStatus?.(takeCliUpdate) ?? null;
@@ -431,8 +360,6 @@ export function subscribeNeedsYou(listener: () => void): () => void {
       offRequests = null;
       offHires?.();
       offHires = null;
-      offProposals?.();
-      offProposals = null;
       offGitHub?.();
       offGitHub = null;
       offEngine?.();
@@ -447,10 +374,6 @@ export function subscribeNeedsYou(listener: () => void): () => void {
       offFoundations = null;
       offOntology?.();
       offOntology = null;
-      offUpdate?.();
-      offUpdate = null;
-      offCaseStudy?.();
-      offCaseStudy = null;
       offCli?.();
       offCli = null;
     }
@@ -482,7 +405,6 @@ export function refreshNeedsYou(): void {
   readTasks();
   readRequests();
   readKept();
-  readProposals();
   readGitHubHeld();
   readOffers();
   readNotices();

@@ -1097,7 +1097,7 @@ test('the Research agent is Pete by default, the owner may rename it, and the ap
   assert.doesNotMatch(read('src/main/index.ts'), /name\.trim\(\) !== RESEARCH_NAME/, 'no rename refusal');
   assert.doesNotMatch(read('src/renderer/src/hooks/useRestoreTeam.ts'), /RESEARCH_NAME/, 'a restore keeps the saved name');
   assert.doesNotMatch(read('src/renderer/src/components/EditAgentModal.tsx'), /readOnly value=\{agent\.name\}/, 'the name field is editable');
-  assert.match(read('src/main/hooks.ts'), /conn\.end\(JSON\.stringify\(this\.named\(res \?\? \{\}\)\)\)/, 'refusals name the current name');
+  assert.match(read('src/main/hooks.ts'), /conn\.end\(JSON\.stringify\(this\.named\(res \?\? \{\}\)\) \+/, 'refusals name the current name');
   // A note the trust layer sends back names the current name.
   const { hive: h2 } = await office(t, { on: false });
   h2.renameAgent('research', 'Robin');
@@ -1144,7 +1144,6 @@ test('nobody else takes the Research agent\'s name, and its name reaches it unle
   await h2.ensureAgent({ id: 'pete-1', name: 'Pete', provider: 'claude', cwd: home2 });
   await h2.ensureAgent({ id: 'research', name: 'Pete', provider: 'claude', cwd: path.join(home2, 'research-desk'), isResearch: true });
   assert.equal(h2.registry().agents.research.name, 'Research', 'an office that already has a Pete calls the Research agent by its role');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'src/renderer/src/components/AddAgentModal.tsx'), 'utf8'), /const nameTaken = \(n: string\) => isReservedName\(n, undefined, \{ \[RESEARCH_ID\]: \{ name: researchName \} \}\) \|\|/);
 });
 
 test('every locale names the Research agent by its current name, never a fixed one', () => {

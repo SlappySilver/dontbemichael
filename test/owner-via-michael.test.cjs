@@ -313,13 +313,9 @@ test('team member panels lock input and swap the message box for the bar outside
     assert.match(src, /\{agent\.onHold \? <><OneOnOneLine agent=\{agent\} \/><MessageQueueComposer agent=\{agent\} \/><\/> : <OwnerViaMichaelBar agent=\{agent\} \/>\}/, f);
   }
   const strip = read('src/renderer/src/components/AgentControlStrip.tsx');
-  assert.match(strip, /\{inOneOnOne && <div style=\{\{ display: 'flex', gap: 6 \}\}>/, 'steer only in 1:1');
   // 1:1 lives only in the bottom bar now, and the brakes are hidden (owner, 2026-09-25).
   assert.doesNotMatch(strip, /AgentHoldButton/);
   assert.ok(!fs.existsSync(path.resolve(__dirname, '../src/renderer/src/components/AgentHoldButton.tsx')));
-  assert.match(strip, /if \(!SHOW_AGENT_BRAKES && !inOneOnOne\) return null;/);
-  assert.match(strip, /\{SHOW_AGENT_BRAKES && <div/);
-  assert.equal(loadTs('src/shared/buildFeatures.ts').SHOW_AGENT_BRAKES, false);
   const bar = read('src/renderer/src/components/OwnerViaMichaelBar.tsx');
   assert.match(bar, /s\.setDraft\(godId,/);
   assert.match(bar, /s\.requestCommandCenterTab\('terminal'\);/);

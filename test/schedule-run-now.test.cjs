@@ -17,7 +17,6 @@ const { scheduledRunBody, relayRunBody } = loadTs('src/shared/scheduleMessage.ts
 
 const HOUR = 3_600_000;
 const at = (y, m, d, h = 0, min = 0, s = 0) => new Date(Date.UTC(y, m - 1, d, h, min, s)).getTime();
-const ctx = { standupId: 'ops-standup', standupFiredThisLaunch: true };
 const mk = (over = {}) => ({ id: 'm1', label: 'Check the support inbox', intervalMs: HOUR, to: 'kelly', body: '', enabled: true, ...over });
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 /** main's missions:runNow handler, from its first line to its closing brace. */
@@ -99,7 +98,7 @@ test('after a run now an interval job counts from that run, on the row and on th
   const after = mk({ lastFiredAt: runNow });
   assert.equal(M.nextRunAt(mk({ lastFiredAt: ranAt }), runNow), at(2026, 10, 15, 11, 0), 'before: next at 11:00');
   assert.equal(M.nextRunAt(after, runNow), at(2026, 10, 15, 11, 30), 'after: the row says 11:30');
-  assert.deepEqual(M.armPlan(after, runNow, ctx), { type: 'interval', firstDelayMs: HOUR, everyMs: HOUR }, 'and a re-armed timer waits the same hour');
+  assert.deepEqual(M.armPlan(after, runNow), { type: 'interval', firstDelayMs: HOUR, everyMs: HOUR }, 'and a re-armed timer waits the same hour');
   assert.match(runNowHandler(), /sendMission\(check\.mission\);[\s\S]*syncMissions\(\);/, 'main re-arms after the send');
 });
 
@@ -107,9 +106,9 @@ test('after a run now a job on the clock keeps its slots, and a missed slot is n
   // Value: protects=a run now is one extra run that neither moves Monday 09:00 nor doubles a slot it already covered; fails_when=run now changes the stored times or the catch up ignores lastFiredAt
   const monday9 = { days: [1], minute: 540 };
   const runNow = at(2026, 9, 21, 9, 30); // Monday 09:30, the 09:00 slot was missed
-  assert.equal(M.armPlan(mk({ weekly: monday9 }), runNow, ctx).firstDelayMs, 0, 'before: the missed slot would run now');
+  assert.equal(M.armPlan(mk({ weekly: monday9 }), runNow).firstDelayMs, 0, 'before: the missed slot would run now');
   const after = mk({ weekly: monday9, lastFiredAt: runNow });
-  assert.equal(M.armPlan(after, runNow, ctx).firstDelayMs, at(2026, 9, 28, 9, 0) - runNow, 'after: it waits for next Monday');
+  assert.equal(M.armPlan(after, runNow).firstDelayMs, at(2026, 9, 28, 9, 0) - runNow, 'after: it waits for next Monday');
   assert.equal(M.nextRunAt(after, runNow), at(2026, 9, 28, 9, 0));
 });
 

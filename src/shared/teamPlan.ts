@@ -26,14 +26,6 @@ export interface FolderSuggestions {
 
 const trimSlash = (p: string) => p.replace(/[\\/]+$/, '');
 
-/** Michael's folder: the owner's pick, or the suggested business folder. */
-export function michaelFolderFor(
-  suggestions: FolderSuggestions | undefined,
-  overrides: Record<string, string>
-): string | undefined {
-  return overrides[OFFICE_KEY] ?? suggestions?.root;
-}
-
 /** True once the suggestions were worked out for the Michael folder now picked. */
 function suggestionsCurrent(suggestions: FolderSuggestions | undefined, overrides: Record<string, string>): boolean {
   const picked = overrides[OFFICE_KEY];

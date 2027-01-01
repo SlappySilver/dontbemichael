@@ -87,7 +87,6 @@ Object.assign(w.cth, {
   },
   listScheduleRequests: async () => [],
   listMissions: async () => (useStore.getState().godStatus === 'ready' ? MISSIONS : []),
-  listMailProposals: async () => [],
   // The three weeks behind Pulse belong to the last scenes: on the first
   // morning, Needs you's day summary has nothing to sum yet.
   pulseSnapshot: async (period: Parameters<typeof pulse>[0]) => pulse(period, pulseLive),
@@ -225,8 +224,8 @@ let setSetup: (s: SetupScript | null) => void = () => {};
 let hum: number | undefined;
 function officeHum() {
   const beats = [
-    () => tool('pam', 'mcp__md-mail__search'),
-    () => tool('dwight', 'mcp__md-mail__send'),
+    () => tool('pam', 'mcp__md-google__gmail_search'),
+    () => tool('dwight', 'mcp__md-google__gmail_save_draft'),
     () => tool('oscar', 'Read'),
     () => msg('pam', 'oscar', 'inform', 'Statement copies for the Hendersons'),
     () => msg('dwight', 'god', 'query', 'Referral source for Sam Reyes'),
@@ -370,7 +369,7 @@ async function play() {
   board = board.map((t) => (t.id === ANSWERED_ID ? { ...t, status: 'doing' } : t));
   const kelly = (action: string) => store().updateAgent('kelly', { status: 'working', action } as never);
   kelly("Reading Margaret Chen's email");
-  tool('kelly', 'mcp__md-mail__search');
+  tool('kelly', 'mcp__md-google__gmail_search');
   await wait(2400);
   kelly("Finding the custodian's beneficiary form");
   tool('kelly', 'Read');
@@ -378,7 +377,7 @@ async function play() {
   kelly('Writing to Margaret Chen');
   await wait(2200);
   kelly('Sending from clients@');
-  tool('kelly', 'mcp__md-mail__send');
+  tool('kelly', 'mcp__md-google__gmail_save_draft');
   await wait(2400);
   board = board.map((t) => (t.id === ANSWERED_ID ? { ...t, status: 'done' } : t));
   msg('kelly', 'god', 'done', 'Margaret Chen, IRA beneficiary');

@@ -18,6 +18,7 @@ const path = require('node:path');
 const loadTs = require('./load-ts.cjs');
 
 const { CATALOG_URL, loadModelCatalog } = loadTs('src/main/modelCatalog.ts');
+const { REPO_URL } = loadTs('src/shared/version.ts');
 const shipped = fs.readFileSync(path.resolve(__dirname, '../docs/model-catalog.json'), 'utf8');
 
 const tmpDirs = [];
@@ -30,7 +31,7 @@ const tmpCache = () => {
 const claudeIds = (r) => r.catalog.providers.claude.map((m) => m.id);
 
 test('the model list is fetched from this repo, not upstream', () => {
-  assert.equal(CATALOG_URL, 'https://raw.githubusercontent.com/agentvivekkumar/dontbemichael/main/docs/model-catalog.json');
+  assert.equal(CATALOG_URL, REPO_URL.replace('github.com', 'raw.githubusercontent.com') + '/own-version/docs/model-catalog.json');
 });
 
 test('the published list offers Opus 5.5, the manager model setup recommends', () => {

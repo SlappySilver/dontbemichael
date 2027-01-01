@@ -57,7 +57,7 @@ test('a member nobody started this session starts with his own id, folder, comma
   assert.deepEqual(await startMember('pam-7'), { ok: true });
   assert.equal(f.spawned().length, 1);
   const [s] = f.spawned();
-  assert.deepEqual([s.id, s.cwd, s.command, s.args, s.resume, s.isolate], ['pty-pam-7', 'C:/biz/pam', 'claude', ['--model', 'sonnet'], true, false]);
+  assert.deepEqual([s.id, s.cwd, s.command, s.args, s.resume], ['pty-pam-7', 'C:/biz/pam', 'claude', ['--model', 'sonnet'], true]);
   assert.deepEqual([s.hive.id, s.hive.name, s.hive.cwd], ['pam-7', 'Pam', 'C:/biz/pam']);
   assert.deepEqual([ids('agents'), ids('restorableAgents')], [['pam-7'], []]);
   const card = useStore.getState().agents[0];

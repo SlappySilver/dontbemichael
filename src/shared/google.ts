@@ -120,3 +120,8 @@ export function servicesFromScopes(scope: string | undefined): GoogleService[] {
 
 /** What every sign in asks for. */
 export const googleScopes = (): string[] => [...GOOGLE_IDENTITY_SCOPES, ...GOOGLE_SERVICES.map((s) => GOOGLE_SCOPES[s])];
+
+/** True when this member can read mail: a working account with Gmail. */
+export function canReadMail(cfg: { google?: GoogleAccount[] }, agentId: string): boolean {
+  return hasGoogleTools(cfg, agentId) && (cfg.google ?? []).some((a) => a.status === 'connected' && a.services.includes('gmail'));
+}

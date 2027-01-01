@@ -40,10 +40,9 @@ test('strings shown on every platform do not name a Mac', () => {
   }
 });
 
-test('the setup fallback text and the mailbox error stay platform neutral too', () => {
+test('the setup fallback text stays platform neutral too', () => {
   // The <Trans> children are what renders if the key is ever missing.
   const wizard = read('src/renderer/src/components/OnboardingWizard.tsx');
   const fallback = wizard.slice(wizard.indexOf('i18nKey="onboarding.orchestrator.cliAgent"'));
   assert.doesNotMatch(fallback.slice(0, fallback.indexOf('</Trans>')), /\bMac\b/);
-  assert.doesNotMatch(read('src/main/mail.ts'), /securely on this Mac/);
 });

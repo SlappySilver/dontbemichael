@@ -16,7 +16,6 @@ import { useTranslation } from 'react-i18next';
 import type { Advice } from '@shared/teamAdvice';
 import { pickAllClearTip, snoozeTip, answerShort, todayRecap, type AllClearTip } from '@shared/allClearTip';
 import type { Outcome } from '@shared/teamPerformance';
-import { connectorGranted, connectorOn, isEmailCalendarKey, isMailConnectorKey, isQuickBooksKey } from '@shared/claudeConnectors';
 import { MICHAEL_ID } from '@shared/askMeRouting';
 import { useStore } from '@/store/store';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
@@ -92,15 +91,8 @@ export function AllClearTipCard({ godName }: { godName: string }) {
 
   const tip: AllClearTip | null = useMemo(() => {
     if (advice === null || !config) return null;
-    // Connectors the owner switched on, mail, calendar and QuickBooks left
-    // out (they are granted by other switches), and whether any member on
-    // the team may use each.
-    const connectorsOn = (config.claudeConnectors?.list ?? [])
-      .filter((c) => connectorOn(config, c.key) && !isMailConnectorKey(c.key) && !isEmailCalendarKey(c.key) && !isQuickBooksKey(c.key))
-      .map((c) => ({ key: c.key, label: c.key }));
-    const grantedKeys = new Set(connectorsOn.filter((c) => agents.some((a) => connectorGranted(config, a.id, c.key, false))).map((c) => c.key));
-    return pickAllClearTip({ advice, connectorsOn, grantedKeys, snoozed, now: Date.now() });
-  }, [advice, config, agents, snoozed]);
+    return pickAllClearTip({ advice, snoozed, now: Date.now() });
+  }, [advice, config, snoozed]);
 
   if (done) return <div role="status" style={{ padding: '0 2px', fontSize: 12, lineHeight: '18px', color: 'var(--cth-ink-3)' }}>{done}</div>;
   if (!tip) {
@@ -131,7 +123,7 @@ export function AllClearTipCard({ godName }: { godName: string }) {
   const notNow = (): void => { const next = snoozeTip(snoozed, tip.id, Date.now()); writeSnoozed(next); setSnoozed(next); };
 
   let title: string, body: string, action: string, act: () => void | Promise<void>, member: string | null = null;
-  if (tip.kind === 'save') {
+  {
     const a = tip.advice;
     const name = nameOf(a.agentId);
     const job = missions.find((m) => m.id === a.missionId)?.label ?? '';
@@ -166,18 +158,13 @@ export function AllClearTipCard({ godName }: { godName: string }) {
         setDone(t('pulse.applyFailed'));
       } finally { setBusy(false); }
     };
-  } else {
-    title = t('allClearTip.connectorTitle', { name: tip.label });
-    body = t('allClearTip.connectorBody');
-    action = t('allClearTip.openConnections');
-    act = () => { window.dispatchEvent(new CustomEvent('cth:open-settings', { detail: { section: 'Connections' } })); };
   }
 
   return (
     <section aria-label={title} style={card}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span style={chip}><AgentAvatar id={MICHAEL_ID} name={godName} size={16} />{godName}</span>
-        <span style={{ ...tag, ...(tip.kind === 'save' ? saveTag : ideaTag) }}>{t(tip.kind === 'save' ? 'allClearTip.save' : 'allClearTip.idea')}</span>
+        <span style={{ ...tag, ...saveTag }}>{t('allClearTip.save')}</span>
       </div>
       <div style={{ marginTop: 10, fontSize: 13.5, fontWeight: 600, lineHeight: '19px', letterSpacing: '-0.01em', color: 'var(--cth-ink)' }}>{title}</div>
       <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: '18px', color: 'var(--cth-ink-2)' }}>{body}</p>
@@ -204,7 +191,6 @@ const chip: CSSProperties = {
 };
 const tag: CSSProperties = { fontSize: 12, fontWeight: 600, padding: '1px 7px', borderRadius: 'var(--cth-r-pill)' };
 const saveTag: CSSProperties = { background: 'var(--cth-green-soft)', color: 'var(--cth-green-text)' };
-const ideaTag: CSSProperties = { background: 'var(--cth-indigo-soft)', color: 'var(--cth-indigo-text)' };
 const todayTag: CSSProperties = { background: 'var(--cth-neutral-soft)', color: 'var(--cth-ink-2)' };
 const linkButton: CSSProperties = {
   padding: 0, border: 'none', background: 'transparent', cursor: 'pointer',

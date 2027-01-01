@@ -13,64 +13,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const loadTs = require('./load-ts.cjs');
-
-const { MailService, handleMailRequest, labelProblem } = loadTs('src/main/mail.ts');
 const { catchUpRequests, answerKey, blockedWithNothingAsked } = loadTs('src/shared/ownerRequests.ts');
 const { PromptSubmits } = loadTs('src/shared/submitConfirm.ts');
 const { mergeHumanQA, answerMessages } = loadTs('src/shared/askMeRouting.ts');
 const { parseStarterSchedule, starterMissionsFor } = loadTs('src/shared/starterJobs.ts');
 const read = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 
-function mailSetup(folders) {
-  const state = { flags: [], moved: [], created: [], audit: [] };
-  const imap = {
-    usable: true, async connect() {}, async logout() {},
-    async list() { return folders; }, async getMailboxLock() { return { release() {} }; },
-    async search() { return [11, 12]; },
-    async messageFlagsAdd(uids, flags, opts) { state.flags.push({ uids, flags, labels: !!opts?.useLabels }); },
-    async messageMove(uids, to) { state.moved.push({ uids, to }); },
-    async mailboxCreate(p) { state.created.push(p); }
-  };
-  const server = { host: 'h', port: 993, secure: true };
-  const config = {
-    mailboxes: [{ id: 'ceo', address: 'ceo@example.com', provider: 'gmail', imap: server, smtp: server, status: 'connected', createdAt: 1, updatedAt: 1 }],
-    agentCapabilities: { pam: { email: { enabled: true, mailboxes: ['ceo'], send: false } } }
-  };
-  const deps = { getConfig: () => config, getPassword: () => 'x', markStatus() {}, createImap: () => imap, audit: (e) => state.audit.push(e) };
-  const svc = new MailService(deps);
-  return { state, call: (op, body) => handleMailRequest(svc, deps, 'pam', op, { mailbox: 'ceo', ...body }) };
-}
-
 const GMAIL = [
   { path: 'INBOX' }, { path: '[Gmail]/All Mail', specialUse: '\\All' }, { path: '[Gmail]/Spam', specialUse: '\\Junk' },
   { path: '[Gmail]/Trash', specialUse: '\\Trash' }, { path: 'Bin', specialUse: '\\Trash' }, { path: 'Papierkorb', specialUse: '\\Trash', delimiter: '/' }
 ];
-
-test('an archive label that names trash, junk or another system folder is refused, and nothing is touched', async () => {
-  // Value: protects=archive never becomes a hidden delete or junk; fails_when=a \Trash label or a reserved name reaches IMAP, or a refused call still marks mail read; why_new=security review, ship 2026-10-03; seam=fake IMAP
-  for (const bad of ['\\Trash', 'Trash', '[Gmail]/Trash', 'Spam', 'INBOX', 'inbox/junk', 'Sent', 'All Mail', 'a*b', 'Deleted Items/old', 'Trash/x', 'INBOX.Trash.x', 'Junk/later']) {
-    assert.ok(labelProblem(bad), bad);
-  }
-  for (const ok of ['Finance', 'Waiting', 'Clients/Northwind', 'Receipts 2026']) assert.equal(labelProblem(ok), null, ok);
-  const { state, call } = mailSetup(GMAIL);
-  for (const label of ['\\Trash', 'Trash', 'Bin', 'Bin/old', 'bin.later', 'Papierkorb', 'papierkorb/alt']) {
-    const res = await call('archive', { ids: ['11'], label });
-    assert.equal(res.status, 400, label);
-  }
-  assert.deepEqual([state.flags, state.moved, state.audit], [[], [], []], 'no label applied, nothing marked read or moved, nothing logged');
-});
-
-test('every mail move is written to the office log with who, where and which messages', async () => {
-  // Value: protects=the owner can see what an agent cleared from the inbox; fails_when=the audit hook is not called or misses the label or ids; why_new=security review, ship 2026-10-03; seam=fake IMAP
-  const { state, call } = mailSetup(GMAIL);
-  await call('archive', { ids: ['11', '99'], label: 'Finance' });
-  await call('mark_junk', { ids: ['12'] });
-  assert.deepEqual(state.audit, [
-    { kind: 'mail-organize', agentId: 'pam', mailbox: 'ceo', action: 'archive', ids: ['11'], label: 'Finance' },
-    { kind: 'mail-organize', agentId: 'pam', mailbox: 'ceo', action: 'mark_junk', ids: ['12'] }
-  ]);
-  assert.match(read('src/main/index.ts'), /audit: \(event\) => \{ try \{ hive\.appendLog\(event\); \}/);
-});
 
 test('the launch catch-up relays only answers the app recorded, as one request per card to Michael', () => {
   // Value: protects=an agent cannot write an answer into a card and have it reach Michael as the owner's; fails_when=an unrecorded or undated answer is relayed, the raiser's name is lost, or the raiser gets a copy; why_new=security review, ship 2026-10-03; seam=none

@@ -1,37 +1,18 @@
 /**
- * Release-note digest — turns a GitHub release body into 3-5 short lines.
+ * "What's new": this version's notes from CHANGELOG.md as 3 to 5 short plain
+ * lines. Bullets wrap across source lines, so continuations are folded back
+ * before clipping; links collapse to their label, images go, and emphasis
+ * markers go only when they are emphasis (`first_run` survives).
  *
- * The updater has always carried `notes` (electron-updater's
- * `info.releaseNotes`, i.e. the release body) on the `available` /
- * `downloaded` / `available-manual` states, and the UI has always thrown it
- * away. The update toast is the only notification this app ever raises, so the
- * one moment we have someone's attention we were spending on a version number.
- *
- * Why this is not just `body.slice(0, 280)`:
- *
- *   1. The body is RELEASE.md (see .github/workflows/release.yml → `body_path`),
- *      which is ~200 lines: a tagline, a link, download tables for three
- *      platforms, build-from-source instructions, a "Previously" list. The
- *      actual news sits under a `## What's new in <version>` heading a third of
- *      the way down. Taking "the first lines" of that body gives you the
- *      product tagline — text the user has already read. So when the body has a
- *      "what's new" heading we start there, and stop at the next heading or
- *      horizontal rule so we don't bleed into "Still new in 0.4.2".
- *
- *   2. It is markdown, and the toast renders plain text. Links have to collapse
- *      to their label (a raw `https://github.com/...` eats the whole budget),
- *      images and badges have to disappear entirely, and emphasis markers have
- *      to go — but ONLY when they are emphasis. `DO_NOT_TRACK` and `first_run`
- *      are real strings in this project's release notes and must survive.
- *
- *   3. Release bullets wrap across source lines. Splitting on `\n` and clipping
- *      would cut a sentence at the author's line break, which is arbitrary, so
- *      continuation lines are folded back into their bullet before clipping.
- *
- * Deliberately pure and electron-free (same contract as updateState.ts): no DOM,
- * no `window`, no imports. The toast and the Settings block both call it, and
- * test/release-notes.test.cjs pins the behaviour without booting anything.
+ * Pure: the build puts the notes in the app (electron.vite.config.ts) and the
+ * popover clips them.
  */
+
+/** One version's section of the changelog, without its heading; '' when it has none. */
+export function notesOf(changelog: string, version: string): string {
+  const mine = changelog.replace(/\r\n/g, '\n').split(/^## \[/m).find((p) => p.startsWith(`${version}]`));
+  return mine ? mine.slice(mine.indexOf('\n') + 1).trim() : '';
+}
 
 /** At most this many lines in the digest — a toast, not a changelog. */
 export const RELEASE_NOTES_MAX_BULLETS = 5;

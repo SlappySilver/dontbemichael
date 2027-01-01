@@ -2,7 +2,7 @@
 name: md-hive-sync
 version: 1.0.0
 description: |
-  Don't Be Michael hive sync: runs the start-of-task hive protocol steps:
+  Virtual Office hive sync: runs the start-of-task hive protocol steps:
   checks inbox/ for new messages, and reminds you how to add notes worth
   keeping to your memory inbox before ending.
   Use when asked to "sync with the hive", "check my inbox", "hive status",

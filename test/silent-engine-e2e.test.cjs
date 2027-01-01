@@ -38,7 +38,7 @@ const inbox = (hive, id) => {
 };
 const post = (hive, from, msg, name) => fs.writeFileSync(path.join(hive.root(), 'agents', from, 'outbox', name), JSON.stringify(msg));
 
-test('fake engines through the real socket, watch and router: card, held mail, late check in, hookless and short silence (R5)', { skip: process.platform === 'win32' ? 'unix socket paths' : false }, async (t) => {
+test('fake engines through the real socket, watch and router: card, held mail, late check in, hookless and short silence (R5)', async (t) => {
   // Value: protects=the wiring between the hook socket, the watch and the router; fails_when=hook events never reach the watch, a silent member's mail is not held, a late check in does not clear it, a hookless command or a short silence raises a card; why_new=#326 asks for it (R5); seam=none; no_claim=real Claude, Codex or Gemini binaries (fake engine)
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'md-silent-e2e-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -94,8 +94,8 @@ test('fake engines through the real socket, watch and router: card, held mail, l
   assert.equal(watch.episode('pam'), undefined, 'silence shorter than the check in time does nothing');
 
   // Kelly's new mail is held for Michael; Pam's still reaches Pam.
-  post(hive, 'dwight', { to: 'kelly', act: 'inform', subject: 'Invoice 4471', body: 'Please reply to Maria' }, 'm1.json');
-  post(hive, 'dwight', { to: 'pam', act: 'inform', subject: 'Board packet', body: 'Numbers are in' }, 'm2.json');
+  post(hive, 'god', { to: 'kelly', act: 'inform', subject: 'Invoice 4471', body: 'Please reply to Maria' }, 'm1.json');
+  post(hive, 'god', { to: 'pam', act: 'inform', subject: 'Board packet', body: 'Numbers are in' }, 'm2.json');
   const held = () => inbox(hive, 'god').some((m) => /^\[held: "Kelly" isn't reporting to the app/.test(m.subject) && /Invoice 4471/.test(m.subject));
   const toPam = () => inbox(hive, 'pam').some((m) => m.subject === 'Board packet');
   await until(() => { hive.routeOnce(); return held() && toPam(); }, 'both messages to be routed');
@@ -107,6 +107,6 @@ test('fake engines through the real socket, watch and router: card, held mail, l
   run('kelly', { HOOK_AFTER_MS: '0' });
   await until(() => watch.episode('kelly') === undefined, "kelly's late check in");
   assert.deepEqual(events.filter((e) => e[1] === 'kelly').map((e) => e[0]), ['opened', 'resolved']);
-  post(hive, 'dwight', { to: 'kelly', act: 'inform', subject: 'Follow up', body: 'Thanks' }, 'm3.json');
+  post(hive, 'god', { to: 'kelly', act: 'inform', subject: 'Follow up', body: 'Thanks' }, 'm3.json');
   await until(() => { hive.routeOnce(); return inbox(hive, 'kelly').some((m) => m.subject === 'Follow up'); }, 'mail to reach kelly again');
 });

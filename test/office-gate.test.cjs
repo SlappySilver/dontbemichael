@@ -30,7 +30,7 @@ const sentence = (r) => assert.ok(r.reason && /[.:]$/.test(r.reason) && !r.reaso
 
 test('no helpers started: nothing is refused', () => {
   const m = member();
-  for (const [t, i] of [['Write', { file_path: OUTSIDE }], ['mcp__md-mail__send', {}], ['mcp__md-git__git_push', {}], ['Bash', { command: 'git push origin x' }]])
+  for (const [t, i] of [['Write', { file_path: OUTSIDE }], ['mcp__md-google__gmail_save_draft', {}], ['mcp__md-git__git_push', {}], ['Bash', { command: 'git push origin x' }]])
     assert.equal(m.ev('PreToolUse', t, i).deny, false, t);
 });
 
@@ -39,7 +39,7 @@ test('Michael is never refused, even with a bad helper launch and a delivery', (
   assert.equal(m.launch('opus').r.deny, false);
   assert.equal(m.launch('sonnet').r.deny, false);
   assert.equal(write(m, OUTSIDE).deny, false);
-  assert.equal(m.ev('PreToolUse', 'mcp__md-mail__send', {}, { subagent: true }).deny, false);
+  assert.equal(m.ev('PreToolUse', 'mcp__md-google__gmail_save_draft', {}, { subagent: true }).deny, false);
 });
 
 test('helper models: only haiku or sonnet; a missing model says which to use', () => {
@@ -119,12 +119,12 @@ test('no builder while a scout is still running', () => {
 
 test('delivery waits for a reported builder (writes, mail, whatsapp, push)', () => {
   const m = member(); m.scoutDone();
-  for (const [t, i] of [['Write', { file_path: OUTSIDE }], ['mcp__md-mail__draft', {}], ['mcp__md-whatsapp__suggest_reply', {}], ['mcp__md-git__git_push', {}], ['Bash', { command: 'git push' }]]) {
+  for (const [t, i] of [['Write', { file_path: OUTSIDE }], ['mcp__md-google__calendar_create_event', {}], ['mcp__md-git__git_push', {}], ['Bash', { command: 'git push' }]]) {
     const r = m.ev('PreToolUse', t, i); assert.equal(r.deny, true, t); sentence(r);
   }
   m.builderDone();
   assert.equal(write(m, OUTSIDE).deny, false);
-  assert.equal(m.ev('PreToolUse', 'mcp__md-mail__send', {}).deny, false);
+  assert.equal(m.ev('PreToolUse', 'mcp__md-google__gmail_save_draft', {}).deny, false);
 });
 
 test('no delivery while a builder is running', () => {
@@ -155,7 +155,7 @@ test('helpers write only on the board and files named in their brief', () => {
 test('helpers never send, pay or delete', () => {
   const m = member(); m.builderDone();
   const sub = { subagent: true };
-  for (const [t, i] of [['mcp__md-mail__send', {}], ['mcp__md-git__git_push', {}], ['mcp__md-google__drive_create_file', {}], ['mcp__shop__delete_order', {}], ['Bash', { command: 'rm -rf x' }], ['Bash', { command: 'git push' }]]) {
+  for (const [t, i] of [['mcp__md-google__gmail_save_draft', {}], ['mcp__md-git__git_push', {}], ['mcp__md-google__drive_create_file', {}], ['mcp__shop__delete_order', {}], ['Bash', { command: 'rm -rf x' }], ['Bash', { command: 'git push' }]]) {
     const r = m.ev('PreToolUse', t, i, sub); assert.equal(r.deny, true, t); sentence(r);
   }
   assert.equal(m.ev('PreToolUse', 'Read', { file_path: OUTSIDE }, sub).deny, false, 'reading is free');
